@@ -11,7 +11,6 @@ import (
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/commands/resolveexplain"
 	"github.com/qlustered/qctl/internal/terminal"
-	"github.com/qlustered/qctl/internal/warnings"
 )
 
 // writeStagedKeyword reports a keyword change staged by an approved resolution.
@@ -22,16 +21,10 @@ func writeStagedKeyword(out io.Writer, ctx *cmdutil.CommandContext, p *change_pr
 	if writeRecordedStaging(out, p) {
 		return
 	}
-	var noun string
-	var issueID int
-	switch {
-	case p.Operation == api.ChangeReviewOperationAlertResolve && p.AlertItemID != nil:
-		noun, issueID = "alert", *p.AlertItemID
-	case p.Operation == api.ChangeReviewOperationWarningResolve && p.WarningItemID != nil:
-		noun, issueID = "warning", *p.WarningItemID
-	default:
+	if p.Operation != api.ChangeReviewOperationAlertResolve || p.AlertItemID == nil {
 		return
 	}
+	issueID := *p.AlertItemID
 	response, _ := (*p.ExecutionResult)["response"].(map[string]interface{})
 	id, _ := response["dataset_rule_suggestion_id"].(string)
 	suggestionID, err := uuid.Parse(id)
@@ -39,19 +32,11 @@ func writeStagedKeyword(out io.Writer, ctx *cmdutil.CommandContext, p *change_pr
 		return
 	}
 	staged := resolveexplain.Staged(ctx, *p.DatasetID, &suggestionID)
-	token := ctx.Credential.AccessToken
-	resolved := false
-	if noun == "alert" {
-		var issue *alerts.AlertFull
-		issue, err = alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).GetAlert(token, issueID)
-		resolved = err == nil && issue.Resolved != nil && *issue.Resolved
-	} else {
-		var issue *warnings.WarningFull
-		issue, err = warnings.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).GetWarning(token, issueID)
-		resolved = err == nil && issue.Resolved != nil && *issue.Resolved
-	}
-	rerun := fmt.Sprintf("qctl %s resolve -f <file.yaml> # the same PAYLOAD shown above", noun)
-	fmt.Fprint(out, terminal.Sanitize(staged.Report(noun, issueID, resolved, err, rerun)))
+	issue, err := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).
+		GetAlert(ctx.Credential.AccessToken, issueID)
+	resolved := err == nil && issue.Resolved != nil && *issue.Resolved
+	rerun := "qctl alert resolve -f <file.yaml> # the same PAYLOAD shown above"
+	fmt.Fprint(out, terminal.Sanitize(staged.Report("alert", issueID, resolved, err, rerun)))
 }
 
 func writeRecordedStaging(out io.Writer, p *change_proposals.Proposal) bool {

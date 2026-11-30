@@ -1,18 +1,15 @@
 package apply
 
 import (
-	"context"
 	"fmt"
 	"io"
-	"time"
 
 	"github.com/qlustered/qctl/internal/alerts"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/cmdutil"
+	"github.com/qlustered/qctl/internal/commands/rulewait"
 	"github.com/qlustered/qctl/internal/dataset_rules"
 	"github.com/qlustered/qctl/internal/datasets"
-	"github.com/qlustered/qctl/internal/dry_runs"
-	"github.com/qlustered/qctl/internal/notifications"
 	"github.com/qlustered/qctl/internal/rule_suggestions"
 	"github.com/qlustered/qctl/internal/terminal"
 	"github.com/spf13/cobra"
@@ -26,19 +23,14 @@ type tableRuleApplyOptions struct {
 	wait *tableRuleWait
 }
 
-// tableRuleWait is --wait for a TableRule document: its timeout, and the
-// clients a wait reads beyond the rule itself.
+// tableRuleWait is --wait for a TableRule document: the shared validation
+// wait, and what a passed rule's draft-migration follow-up reads.
 type tableRuleWait struct {
-	// cmd is the command a wait's cmdutil.StartWait runs under.
-	cmd     *cobra.Command
-	timeout time.Duration
+	*rulewait.Waiter
 	// canPrompt is cmdutil.CanPrompt(), which decides the --yes suffix of a
 	// suggested apply_migration line.
-	canPrompt     bool
-	dryRuns       *dry_runs.Client
-	notifications *notifications.Client
-	alerts        *alerts.Client
-	datasets      *datasets.Client
+	canPrompt bool
+	alerts    *alerts.Client
 }
 
 // tableRuleOptions builds the apply options and clients.
@@ -54,13 +46,9 @@ func tableRuleOptions(cmd *cobra.Command, ctx *cmdutil.CommandContext) (tableRul
 		return opts, err
 	}
 	opts.wait = &tableRuleWait{
-		cmd:           cmd,
-		timeout:       timeout,
-		canPrompt:     cmdutil.CanPrompt(),
-		dryRuns:       dry_runs.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity),
-		notifications: notifications.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity),
-		alerts:        alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity),
-		datasets:      datasets.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity),
+		Waiter:    rulewait.New(cmd, ctx, timeout),
+		canPrompt: cmdutil.CanPrompt(),
+		alerts:    alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity),
 	}
 	return opts, nil
 }
@@ -121,7 +109,7 @@ func waitForCreatedTableRule(out, errOut io.Writer, client *dataset_rules.Client
 		return created, nil
 	}
 
-	snapshot, outcome, err := awaitTableRuleValidation(errOut, client, token, created, wait)
+	snapshot, outcome, err := wait.Await(errOut, client, token, created, nil)
 	latest := created
 	if snapshot != nil && snapshot.Rule != nil {
 		latest = snapshot.Rule
@@ -135,92 +123,7 @@ func waitForCreatedTableRule(out, errOut io.Writer, client *dataset_rules.Client
 		renderValidatedMigrationFollowUp(out, token, snapshot.Rule, wait)
 	}
 	fmt.Fprintln(out)
-	return latest, dataset_rules.ValidationVerdict(snapshot, outcome, validationReason(token, snapshot, outcome, wait))
-}
-
-// awaitTableRuleValidation is dataset_rules.WaitForValidation for created,
-// writing progress to errOut, inside a cmdutil.StartWait on wait.cmd whose
-// banner names dataset_rules.ValidationCheckCommand, and returns what
-// Waiter.Ended makes of the wait's error.
-func awaitTableRuleValidation(errOut io.Writer, client *dataset_rules.Client, token string,
-	created *dataset_rules.DatasetRuleDetail, wait *tableRuleWait,
-) (*dataset_rules.ValidationSnapshot, dataset_rules.ValidationOutcome, error) {
-	ctx, w := cmdutil.StartWait(wait.cmd, cmdutil.WaitSpec{
-		Kind:      cmdutil.WaitUntilDone,
-		Budget:    wait.timeout,
-		SelfTimed: true,
-		Doing:     fmt.Sprintf("waiting for table rule %s to finish validation", created.InstanceName),
-		Next:      dataset_rules.ValidationCheckCommand(created),
-		NextVerb:  "check with",
-	})
-	defer w.Stop()
-	ruleID := created.ID.String()
-	snapshot, outcome, err := dataset_rules.WaitForValidation(ctx, created,
-		func(ctx context.Context) (*dataset_rules.DatasetRuleDetail, error) {
-			return client.GetDatasetRuleDetailContext(ctx, token, ruleID)
-		},
-		func(ctx context.Context, jobID int) (*api.DryRunJobFullSchema, error) {
-			return wait.dryRuns.GetDryRunJobContext(ctx, token, jobID)
-		},
-		dataset_rules.ValidationWaitOptions{
-			Timeout:  wait.timeout,
-			Progress: func(s *dataset_rules.ValidationSnapshot) { dataset_rules.WriteValidationProgress(errOut, s) },
-			LockedPeriod: func(ctx context.Context, datasetID int) (*datasets.LockedPeriod, error) {
-				table, err := wait.datasets.GetDatasetContext(ctx, token, datasetID)
-				if err != nil {
-					return nil, err
-				}
-				return datasets.LockedPeriodOf(table), nil
-			},
-		})
-	return snapshot, outcome, w.Ended(err)
-}
-
-// validationReason gathers what ValidationVerdict reports for an outcome that
-// did not pass: the caller's validation_failed notification for the rule, for
-// a failed rule, one with no validation queued or one held by a locked
-// period, and the rule's validation
-// dry run -- the snapshot's, or for a failed rule, read by id. A read that
-// fails leaves its part out.
-func validationReason(token string, s *dataset_rules.ValidationSnapshot, outcome dataset_rules.ValidationOutcome, wait *tableRuleWait) dataset_rules.ValidationReason {
-	if outcome.Passed() {
-		return dataset_rules.ValidationReason{}
-	}
-	reason := dataset_rules.ValidationReason{Job: s.Job}
-	switch outcome {
-	case dataset_rules.ValidationFailed, dataset_rules.ValidationNotQueued, dataset_rules.ValidationHeldLocked:
-		reason.Notification = validationFailedNotification(token, s.Rule, wait.notifications)
-	}
-	if reason.Job == nil && outcome == dataset_rules.ValidationFailed && s.Rule.ValidationDryRunJobID != nil {
-		if job, err := wait.dryRuns.GetDryRunJob(token, *s.Rule.ValidationDryRunJobID); err == nil {
-			reason.Job = job
-		}
-	}
-	return reason
-}
-
-// validationNotificationLimit is the notification listing's maximum page
-// size.
-const validationNotificationLimit = 100
-
-// validationFailedNotification is the msg of the caller's validation_failed
-// notification for rule, dismissed ones included, or "" when the first page
-// holds none.
-func validationFailedNotification(token string, rule *dataset_rules.DatasetRuleDetail, client *notifications.Client) string {
-	list, err := client.List(token, notifications.ListOptions{
-		Types:            []notifications.Type{api.ValidationFailed},
-		IncludeDismissed: true,
-		Limit:            validationNotificationLimit,
-	})
-	if err != nil {
-		return ""
-	}
-	for _, n := range list.Results {
-		if n.DatasetRuleID != nil && *n.DatasetRuleID == rule.ID && n.Msg != nil {
-			return *n.Msg
-		}
-	}
-	return ""
+	return latest, dataset_rules.ValidationVerdict(snapshot, outcome, wait.Reason(token, snapshot, outcome))
 }
 
 // renderValidatedMigrationFollowUp prints the draft's review alert or its lookup,
@@ -230,7 +133,7 @@ func renderValidatedMigrationFollowUp(out io.Writer, token string, rule *dataset
 	applyMigration := string(api.AlertActionApplyMigration)
 	alertID, found := wait.alerts.FindMigrationReviewAlert(token, rule.DatasetID, migrationID)
 	if !found {
-		if table, err := wait.datasets.GetDataset(token, rule.DatasetID); err == nil {
+		if table, err := wait.Datasets.GetDataset(token, rule.DatasetID); err == nil {
 			if locked := datasets.LockedPeriodOf(table); locked != nil {
 				renderLockedMigrationFollowUp(out, rule.DatasetID, locked, wait.canPrompt)
 				return

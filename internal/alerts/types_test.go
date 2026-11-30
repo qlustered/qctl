@@ -157,7 +157,6 @@ func TestBuildBodyInfoPreservesFieldsAndEmptySemantics(t *testing.T) {
 	recommended := interface{}("utf-8")
 	body := &api.AlertBodySchema{
 		FileName:                     alertPtr("data.csv"),
-		AnomalyScore:                 alertPtr(85),
 		AllowedValues:                alertPtr([]string{"a", "b"}),
 		TopSuggestedValues:           alertPtr([]api.ValueRecommendationTinySchema{{Value: "a", Strong: alertPtr(true)}}),
 		RulePath:                     alertPtr([]string{"schema", "email"}),
@@ -166,14 +165,14 @@ func TestBuildBodyInfoPreservesFieldsAndEmptySemantics(t *testing.T) {
 		DuplicatesHeaders:            alertPtr(map[string]string{"email": "email_2"}),
 		InvalidChars:                 alertPtr([]string{"?"}),
 		RecommendedSettingsFieldName: alertPtr("encoding"),
-		RecommendedSettingsValue:     &recommended,
+		RecommendedSettingsValue:     recommended,
 	}
 
 	got := buildBodyInfo(&AlertFull{Body: body})
 	if got == nil {
 		t.Fatal("populated body returned nil")
 	}
-	if got.FileName != "data.csv" || got.AnomalyScore == nil || *got.AnomalyScore != 85 {
+	if got.FileName != "data.csv" {
 		t.Fatalf("scalar body mapping = %#v", got)
 	}
 	if !reflect.DeepEqual(got.AllowedValues, []string{"a", "b"}) || !reflect.DeepEqual(got.RulePath, []string{"schema", "email"}) {
@@ -460,7 +459,7 @@ func TestBuildBodyInfoCarriesTheRecommendedModule(t *testing.T) {
 	module := api.SettingsModulesDataSet
 	got := buildBodyInfo(&AlertFull{Body: &api.AlertBodySchema{
 		RecommendedSettingsFieldName:      alertPtr("migration_policy"),
-		RecommendedSettingsValue:          &value,
+		RecommendedSettingsValue:          value,
 		RecommendedSettingsModuleToUpdate: &module,
 	}})
 	if got == nil {

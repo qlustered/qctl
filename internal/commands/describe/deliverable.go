@@ -18,8 +18,8 @@ func NewDeliverableCommand() *cobra.Command {
 		Long: `Read one deliverable by exact slug or name, full UUID, or a UUID prefix of at
 least 8 hex digits. Deliverables in the trash match too.
 
-The default view shows its fields, whether it is in the trash, its enabled
-revision's release, its draft releases and its latest run. -o json or -o yaml
+The default view shows its fields, due warnings, whether it is in the trash,
+its enabled revision's release, its draft releases and its latest run. -o json or -o yaml
 emits the API records behind that view: {deliverable, revisions, latest_run}.`,
 		Annotations: cmdutil.WithFormats(catalog.For("deliverable"), "table", "json", "yaml"),
 		Args:        cobra.ExactArgs(1),

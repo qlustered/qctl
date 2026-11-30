@@ -54,7 +54,7 @@ func newTableUpdateApplyTest(t *testing.T) (*testutil.TestEnv, *testutil.MockAPI
 	return env, mock, existing
 }
 
-func tableUpdateManifest(env *testutil.TestEnv, anomaly int) string {
+func tableUpdateManifest(env *testutil.TestEnv, maxRetry int) string {
 	return env.CreateFile("table.yaml", `
 apiVersion: qluster.ai/v1
 kind: Table
@@ -68,7 +68,7 @@ spec:
   migration_policy: apply_asap
   data_loading_process: append
   backup_settings_id: 1
-  anomaly_threshold: `+strconv.Itoa(anomaly)+`
+  max_retry_count: `+strconv.Itoa(maxRetry)+`
 `)
 }
 
@@ -94,7 +94,7 @@ func TestApplyTableUpdateRequiresConfirmationBeforePatch(t *testing.T) {
 	if !strings.Contains(err.Error(), "re-run with --yes (-y)") {
 		t.Errorf("error does not explain the non-interactive path: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "Changes to apply:\n  spec.anomaly_threshold: 10 → 12") {
+	if !strings.Contains(stdout.String(), "Changes to apply:\n  spec.max_retry_count: 2 → 12") {
 		t.Errorf("apply did not print the preview before refusing:\n%s", stdout.String())
 	}
 	if requests := mock.Requests(); !reflect.DeepEqual(requests, []string{
@@ -118,7 +118,7 @@ func TestApplyTableUpdateConfirmationSendsPreparedPatch(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		existing.AnomalyThreshold = 12
+		existing.MaxRetryCount = 12
 		testutil.RespondJSON(w, http.StatusOK, existing)
 	})
 
@@ -131,11 +131,11 @@ func TestApplyTableUpdateConfirmationSendsPreparedPatch(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatalf("confirmed table update: %v", err)
 	}
-	if body.AnomalyThreshold == nil || *body.AnomalyThreshold != 12 || body.VersionID != existing.VersionID {
-		t.Errorf("PATCH body anomaly/version = %v/%d", body.AnomalyThreshold, body.VersionID)
+	if body.MaxRetryCount == nil || *body.MaxRetryCount != 12 || body.VersionID != existing.VersionID {
+		t.Errorf("PATCH body max_retry_count/version = %v/%d", body.MaxRetryCount, body.VersionID)
 	}
 	for _, text := range []string{
-		"Changes to apply:\n  spec.anomaly_threshold: 10 → 12",
+		"Changes to apply:\n  spec.max_retry_count: 2 → 12",
 		"Updating table orders...",
 		"table/orders updated",
 	} {
@@ -174,7 +174,7 @@ func TestApplyTableUnchangedDoesNotPromptOrPatch(t *testing.T) {
 	env, mock, _ := newTableUpdateApplyTest(t)
 	cmdutil.ResetReader()
 	t.Cleanup(cmdutil.ResetReader)
-	manifestPath := tableUpdateManifest(env, 10)
+	manifestPath := tableUpdateManifest(env, 2)
 
 	root := setupApplyRoot()
 	root.SilenceErrors = true

@@ -52,6 +52,7 @@ type Summary struct {
 	QuarantineByValidation *datasets.QuarantineValidation `json:"quarantine_by_validation,omitempty" yaml:"quarantine_by_validation,omitempty"`
 	QuarantineByHold       *datasets.QuarantineHolds      `json:"quarantine_by_hold,omitempty" yaml:"quarantine_by_hold,omitempty"`
 	QuarantineNotLoaded    *int                           `json:"quarantine_not_loaded,omitempty" yaml:"quarantine_not_loaded,omitempty"`
+	QuarantinePlaceholders *int                           `json:"quarantine_placeholder_rows,omitempty" yaml:"quarantine_placeholder_rows,omitempty"`
 }
 
 // Intake is a series source's own period bounds and broker due days, as
@@ -135,6 +136,25 @@ func SetOverrides(body []byte) ([]string, error) {
 	return names, nil
 }
 
+// writeRowLines writes the Rows line, then the Quarantine, Not loaded and
+// Placeholders lines for the counts s carries.
+func writeRowLines(line func(label, value string), s *Summary) {
+	rows := fmt.Sprintf("%s clean / %s quarantined", formatCount(s.CleanRowsCount), formatCount(s.BadRowsCount))
+	if q := s.QuarantineByValidation; q != nil {
+		rows += fmt.Sprintf(" (%d passed validation, %d failed validation)", q.PassedValidation, q.FailedValidation)
+	}
+	line("Rows:", rows)
+	if h := s.QuarantineByHold; h != nil {
+		line("Quarantine:", datasets.FormatQuarantineHolds(*h))
+	}
+	if n := s.QuarantineNotLoaded; n != nil && *n > 0 {
+		line("Not loaded:", datasets.FormatQuarantineNotLoaded(*n))
+	}
+	if n := s.QuarantinePlaceholders; n != nil && *n > 0 {
+		line("Placeholders:", datasets.FormatQuarantinePlaceholderRows(*n))
+	}
+}
+
 // RenderSummary writes s as aligned text, followed by the commands for the
 // manifest and the table's settings.
 func RenderSummary(out io.Writer, s *Summary) {
@@ -162,17 +182,7 @@ func RenderSummary(out io.Writer, s *Summary) {
 		lastIngest = timeutil.FormatRelative(*s.LastSync)
 	}
 	line("Last ingest:", lastIngest)
-	rows := fmt.Sprintf("%s clean / %s quarantined", formatCount(s.CleanRowsCount), formatCount(s.BadRowsCount))
-	if q := s.QuarantineByValidation; q != nil {
-		rows += fmt.Sprintf(" (%d passed validation, %d failed validation)", q.PassedValidation, q.FailedValidation)
-	}
-	line("Rows:", rows)
-	if h := s.QuarantineByHold; h != nil {
-		line("Quarantine:", datasets.FormatQuarantineHolds(*h))
-	}
-	if n := s.QuarantineNotLoaded; n != nil && *n > 0 {
-		line("Not loaded:", datasets.FormatQuarantineNotLoaded(*n))
-	}
+	writeRowLines(line, s)
 	line("Alerts:", fmt.Sprintf("%d unresolved", s.UnresolvedAlerts))
 	if s.DeltaAppliedCursor != nil {
 		line("Delta cursor:", fmt.Sprintf("%d", *s.DeltaAppliedCursor))

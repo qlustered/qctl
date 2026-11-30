@@ -59,8 +59,8 @@ func TestAlertSubmitSendsTheCrossProduct(t *testing.T) {
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		IssueItemIds: []int{8817},
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
-			{RowID: 1043, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
+			{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
 		},
 	})
 
@@ -83,7 +83,7 @@ func TestAlertSubmitCarriesSuggestions(t *testing.T) {
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		IssueItemIds: []int{8817},
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
 		},
 	})
 
@@ -109,8 +109,8 @@ func TestAlertSubmitPartialFailureIsExitZeroWithStderr(t *testing.T) {
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		IssueItemIds: []int{8817},
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
-			{RowID: 1050, Status: api.RowNotFound, FieldNames: []string{"amount"},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
+			{RowID: 1050, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"},
 				Detail: strPtr("Not a live quarantined row of this dataset, or its flagged values changed, or it is being reprocessed.")},
 		},
 	})
@@ -135,7 +135,7 @@ func TestAlertSubmitAllRowsNotFoundIsExitThree(t *testing.T) {
 	var got map[string]interface{}
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1050, Status: api.RowNotFound, FieldNames: []string{"amount"}},
+			{RowID: 1050, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}},
 		},
 	})
 
@@ -285,7 +285,8 @@ func assertSubmitBody(t *testing.T, got map[string]interface{}, fields []string,
 	}
 }
 
-func assertRetractBody(t *testing.T, got map[string]interface{}, issueItemID int, rows ...int) {
+func assertRetractBody(t *testing.T, got map[string]interface{}, rows ...int) {
+	const issueItemID = 8817
 	t.Helper()
 	if got["issue_item_id"] != float64(issueItemID) {
 		t.Errorf("wire issue_item_id = %v, want %d", got["issue_item_id"], issueItemID)
@@ -310,8 +311,8 @@ func TestAlertRetractLearnsTheTableFromTheAlert(t *testing.T) {
 	registerAlertRetract(mock, &got, api.UserSubmittedIssueRetractResponseSchema{
 		IssueResolved: true,
 		Results: []api.UserSubmittedIssueRetractResultSchema{
-			{RowID: 1042, Status: api.Retracted},
-			{RowID: 1043, Status: api.Retracted},
+			{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted},
+			{RowID: 1043, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted},
 		},
 	})
 
@@ -326,7 +327,7 @@ func TestAlertRetractLearnsTheTableFromTheAlert(t *testing.T) {
 	if !strings.Contains(stdout, "auto-resolved") {
 		t.Errorf("issue_resolved was not reported: %q", stdout)
 	}
-	assertRetractBody(t, got, 8817, 1042, 1043)
+	assertRetractBody(t, got, 1042, 1043)
 }
 
 // Retracting a rule or ingestion alert would come back as every row not_found,
@@ -411,8 +412,8 @@ func TestAlertRetractPartialFailureIsExitZeroWithStderr(t *testing.T) {
 	registerAlertRetract(mock, &got, api.UserSubmittedIssueRetractResponseSchema{
 		IssueResolved: false,
 		Results: []api.UserSubmittedIssueRetractResultSchema{
-			{RowID: 1042, Status: api.Retracted},
-			{RowID: 1050, Status: api.NotFound},
+			{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted},
+			{RowID: 1050, Status: api.UserSubmittedIssueRetractResultSchemaStatusNotFound},
 		},
 	})
 
@@ -427,7 +428,7 @@ func TestAlertRetractPartialFailureIsExitZeroWithStderr(t *testing.T) {
 	if !strings.Contains(stderr, "row 1050: not_found") {
 		t.Errorf("stderr = %q", stderr)
 	}
-	assertRetractBody(t, got, 8817, 1042, 1050)
+	assertRetractBody(t, got, 1042, 1050)
 }
 
 func TestAlertRetractNothingRetractedIsExitThree(t *testing.T) {
@@ -435,7 +436,7 @@ func TestAlertRetractNothingRetractedIsExitThree(t *testing.T) {
 	registerGetAlert8817(mock, userSubmittedAlert())
 	var got map[string]interface{}
 	registerAlertRetract(mock, &got, api.UserSubmittedIssueRetractResponseSchema{
-		Results: []api.UserSubmittedIssueRetractResultSchema{{RowID: 1050, Status: api.NotFound}},
+		Results: []api.UserSubmittedIssueRetractResultSchema{{RowID: 1050, Status: api.UserSubmittedIssueRetractResultSchemaStatusNotFound}},
 	})
 
 	_, _, err := runAlertCommandSplit(t, "alert", "retract", "8817", "--row", "1050", "--yes")
@@ -445,7 +446,7 @@ func TestAlertRetractNothingRetractedIsExitThree(t *testing.T) {
 	if code := qerrors.GetExitCode(err); code != qerrors.ExitNotFound {
 		t.Errorf("exit code = %d, want %d", code, qerrors.ExitNotFound)
 	}
-	assertRetractBody(t, got, 8817, 1050)
+	assertRetractBody(t, got, 1050)
 }
 
 func TestAlertRetractRejectsANonNumericID(t *testing.T) {
@@ -517,8 +518,8 @@ func registerRowProbe(mock *testutil.MockAPIServer, quarantined, clean [][]inter
 			testutil.RespondJSON(w, http.StatusOK, api.DataWithCellHistorySchema{
 				DatasetName: "orders",
 				Fields:      fields,
-				Labels:      fields,
-				FieldTypes:  types,
+				Labels:      testutil.Ptrs(fields...),
+				FieldTypes:  testutil.Ptrs(types...),
 				Results:     rows,
 				TotalRows:   len(rows),
 			})
@@ -534,7 +535,7 @@ func TestAlertSubmitExplainsARowStillBeingReprocessed(t *testing.T) {
 	var got map[string]interface{}
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.RowNotFound, FieldNames: []string{"amount"},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"},
 				Detail: strPtr("Not a live quarantined row of this dataset, or its flagged values changed, or it is being reprocessed.")},
 		},
 	})
@@ -577,7 +578,7 @@ func registerSubmitRefusingRow(t *testing.T, mock *testutil.MockAPIServer) {
 	var got map[string]interface{}
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.RowNotFound, FieldNames: []string{"amount"}},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}},
 		},
 	})
 }
@@ -679,8 +680,8 @@ func TestAlertSubmitKeepsTheQuarantineVerdictWhenTheCleanReadFails(t *testing.T)
 			testutil.RespondJSON(w, http.StatusOK, api.DataWithCellHistorySchema{
 				DatasetName: "orders",
 				Fields:      []string{"id", "awaiting_processing_"},
-				Labels:      []string{"id", "awaiting_processing_"},
-				FieldTypes:  []api.FieldType{"integer", "boolean"},
+				Labels:      testutil.Ptrs("id", "awaiting_processing_"),
+				FieldTypes:  testutil.Ptrs[api.FieldType]("integer", "boolean"),
 			})
 		})
 
@@ -712,7 +713,7 @@ func TestAlertSubmitSurvivesAFailedProbe(t *testing.T) {
 	var got map[string]interface{}
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.RowNotFound, FieldNames: []string{"amount"}},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}},
 		},
 	})
 
@@ -742,9 +743,9 @@ func TestAlertSubmitJSONPrintsTheResponse(t *testing.T) {
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		IssueItemIds: []int{8817},
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817),
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817),
 				ID: &recordID},
-			{RowID: 1050, Status: api.RowNotFound, FieldNames: []string{"amount"}, Detail: strPtr("gone")},
+			{RowID: 1050, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}, Detail: strPtr("gone")},
 		},
 	})
 
@@ -785,9 +786,9 @@ func TestAlertSubmitNamePrintsEachAlert(t *testing.T) {
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		IssueItemIds: []int{8818, 8817},
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: intPtr(8818)},
-			{RowID: 1043, Status: api.AlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
-			{RowID: 1044, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: intPtr(8818)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: intPtr(8818)},
+			{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817)},
+			{RowID: 1044, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: intPtr(8818)},
 		},
 	})
 
@@ -811,7 +812,7 @@ func TestAlertSubmitAllFailedPrintsNoDocument(t *testing.T) {
 	registerAlertSubmit(mock, &got, api.UserSubmittedIssueCreateResponseSchema{
 		IssueItemIds: []int{},
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1050, Status: api.RowNotFound, FieldNames: []string{"amount"}, Detail: strPtr("gone")},
+			{RowID: 1050, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}, Detail: strPtr("gone")},
 		},
 	})
 
@@ -834,9 +835,9 @@ func TestAlertSubmitNamesTheDiscussionThread(t *testing.T) {
 	result := api.UserSubmittedIssueCreateResponseSchema{
 		IssueItemIds: []int{8817},
 		Results: []api.UserSubmittedIssueResultSchema{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817),
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817),
 				ThreadID: &thread},
-			{RowID: 1050, Status: api.AlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817),
+			{RowID: 1050, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: intPtr(8817),
 				ThreadID:    &original,
 				SubmittedBy: &api.UserInfoTinySchema{FirstName: "Dana", LastName: "Ray", Email: "dana@x.io"}},
 		},

@@ -33,7 +33,7 @@ func TestGetRuleSuggestionsShowParamsReadsOnlyTheSelectedPage(t *testing.T) {
 			mock := newRuleSuggestionsTestEnv(t)
 			first, second := sampleSuggestionTiny(), sampleSuggestionTiny()
 			first.Action = api.SuggestionActionCreate
-			first.Source = api.Profiling
+			first.Source = api.SuggestionSourceProfiling
 			second.ID = uuid.MustParse("77777777-7777-7777-7777-777777777777")
 			base := "/api/orgs/" + suggestionsTestOrgID + "/datasets/8/rule-suggestions"
 			listReads, detailReads := 0, 0
@@ -195,7 +195,7 @@ func sampleSuggestionTiny() api.DatasetRuleSuggestionTinySchema {
 		InstanceName: "high_confidence_dedupe",
 		Action:       api.SuggestionActionUpdate,
 		State:        api.SuggestionStatePending,
-		Source:       api.User,
+		Source:       api.SuggestionSourceUser,
 		Severity:     api.RuleSeverityBlocker,
 		CreatedAt:    time.Now().Add(-2 * time.Hour),
 	}

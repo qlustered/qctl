@@ -25,8 +25,8 @@ type flaggedByGroup struct {
 	seenFld  map[string]bool
 }
 
-// RenderFlaggedByPlain renders the FLAGGED BY footer section for an alert or
-// warning's user_submitted_issues, as plain lines.
+// RenderFlaggedByPlain renders the FLAGGED BY footer section for an alert's
+// user_submitted_issues, as plain lines.
 //
 // Records are grouped by flagger, thread and state ("[retracted <date>]",
 // "[detached <date>]" or live), live groups first, each set in

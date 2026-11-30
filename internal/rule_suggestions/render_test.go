@@ -16,7 +16,7 @@ func renderable(mutate func(*Suggestion)) *Suggestion {
 		InstanceName: "email_check",
 		DatasetID:    42,
 		Action:       api.SuggestionActionUpdate,
-		Source:       api.User,
+		Source:       api.SuggestionSourceUser,
 		State:        api.SuggestionStatePending,
 		CreatedAt:    time.Now().Add(-2 * time.Hour),
 	}

@@ -29,6 +29,9 @@ func TestParseManifestRejectsBadInput(t *testing.T) {
 		{"null receiver_label", deliverableManifestHeader + deliverableManifestBasics + "  receiver_label: null\n", `use "" for none`},
 		{"blank period_param", deliverableManifestHeader + deliverableManifestBasics + "  period_param: \" \"\n", "spec.period_param"},
 		{"empty period_param", deliverableManifestHeader + deliverableManifestBasics + "  period_param: \"\"\n", "spec.period_param"},
+		{"negative due_days", deliverableManifestHeader + deliverableManifestBasics + "  due_days: -1\n", "spec.due_days"},
+		{"due_days above 366", deliverableManifestHeader + deliverableManifestBasics + "  due_days: 367\n", "spec.due_days"},
+		{"fractional due_days", deliverableManifestHeader + deliverableManifestBasics + "  due_days: 1.5\n", "spec.due_days"},
 		{"empty release", deliverableManifestHeader + deliverableManifestBasics + "  release: \"\"\n", "spec.release"},
 		{"null release", deliverableManifestHeader + deliverableManifestBasics + "  release: null\n", "spec.release"},
 		{"release over 100 runes", deliverableManifestHeader + deliverableManifestBasics + "  release: " + strings.Repeat("é", 101) + "\n", "spec.release"},
@@ -67,6 +70,7 @@ func TestParseManifestAcceptsValidInput(t *testing.T) {
 		{"blank name, filename_pattern and release, as atlas accepts them", deliverableManifestHeader + "  name: \" \"\n  filename_pattern: \" \"\n  release: \"\\t\"\n"},
 		{"empty receiver_label", deliverableManifestHeader + deliverableManifestBasics + "  receiver_label: \"\"\n"},
 		{"null period_param", deliverableManifestHeader + deliverableManifestBasics + "  period_param: null\n"},
+		{"due_days at 366", deliverableManifestHeader + deliverableManifestBasics + "  due_days: 366\n"},
 		{"release of 100 runes", deliverableManifestHeader + deliverableManifestBasics + "  release: " + strings.Repeat("é", 100) + "\n"},
 		{"release with description", deliverableManifestHeader + deliverableManifestBasics + "  release: v2\n  description: null\n"},
 		{"xlsm template acknowledged", deliverableManifestHeader + deliverableManifestBasics + "  release: v2\n  template: ./Carrier.XLSM\n  acknowledge_lossy: false\n"},
@@ -157,7 +161,7 @@ func TestFromAPIRoundTripsWithoutARevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range []string{"period_param: null", `receiver_label: ""`} {
+	for _, line := range []string{"period_param: null", "due_days: null", `receiver_label: ""`} {
 		if !strings.Contains(string(data), line) {
 			t.Fatalf("export lacks %q:\n%s", line, data)
 		}

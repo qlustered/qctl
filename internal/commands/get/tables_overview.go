@@ -29,6 +29,10 @@ period being collected, and series whose rules await approval. --view trash
 lists deleted tables individually, including their series and period
 membership.
 
+RULE-APPROVAL shows the series' rule approval state where available. With
+--columns, include can_approve_rules, rule_approval_requested_at or
+waiting_reports_count for the caller's approval summary.
+
 Series totals and latest periods cover the accessible periods selected by the
 state, destination, loading-process and table-kind filters. Search matches a
 series name or its periods without reducing the series totals to search hits.
@@ -119,7 +123,7 @@ func printTablesOverview(cmd *cobra.Command, items []api.TablesOverviewListSchem
 		}
 		return nil
 	}
-	columns := "reference,name,period,period_count,periods_needing_attention,clean_rows_count,bad_rows_count,attention_score,top_alert"
+	columns := "reference,name,period,period_count,periods_needing_attention,clean_rows_count,bad_rows_count,attention_score,top_alert,rule_approval"
 	if verbosity, _ := cmd.Flags().GetCount("verbose"); verbosity > 0 {
 		columns += ",approved_rows_count,on_hold_rows_count,rows_with_issues_count,needs_approval"
 	}

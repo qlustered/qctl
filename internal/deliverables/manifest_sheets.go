@@ -385,6 +385,15 @@ func derefText(text *string) string {
 	return *text
 }
 
+// derefTexts returns texts with each nil element as "".
+func derefTexts(texts []*string) []string {
+	out := make([]string, len(texts))
+	for i, text := range texts {
+		out[i] = derefText(text)
+	}
+	return out
+}
+
 // markWritten marks table, header_rows, data_start_row, each of series,
 // instruction_row_count, row_filter and columns that is non-nil, and row_order
 // when it is non-empty. It indexes the columns, skipping a key that names no

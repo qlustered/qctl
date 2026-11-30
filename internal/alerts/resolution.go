@@ -180,7 +180,9 @@ func (s AlertResolutionSpec) PresentFields() actionfields.Present {
 	return p
 }
 
-// Validate checks the spec's request fields.
+// Validate checks the spec's request fields against the blocker field
+// contract, for when no issue is in hand; ValidateFor checks them against the
+// fetched issue's own contract.
 func (s AlertResolutionSpec) Validate() error {
 	if s.Action == "" {
 		return s.validateFieldNames()
@@ -205,6 +207,63 @@ func (s AlertResolutionSpec) Validate() error {
 		}
 	}
 	return nil
+}
+
+// ValidateFor checks the spec's action fields against the field contract of
+// a's severity, then applies CheckRuleOutputs. A spec with no action passes.
+func (s AlertResolutionSpec) ValidateFor(a *AlertFull) error {
+	if a == nil {
+		return qerrors.NewBadUsage("no alert to validate the spec against")
+	}
+	if s.Action == "" {
+		return nil
+	}
+	if err := actionfields.Validate(s.Action, api.ActionFieldsFor(a.Severity, s.Action), s.PresentFields()); err != nil {
+		return err
+	}
+	return CheckRuleOutputs(a, s.Action, s.FieldNameToValue)
+}
+
+// CheckRuleOutputs refuses, with exit 2, a field_name_to_value key that is not
+// one of a's rule_output_columns when action is overwrite_rule_outputs. It
+// passes every other action, and an issue whose rule_output_columns is null.
+func CheckRuleOutputs(a *AlertFull, action string, fieldNameToValue map[string]string) error {
+	if action != string(api.AlertActionOverwriteRuleOutputs) || a == nil || a.RuleOutputColumns == nil {
+		return nil
+	}
+	allowed := *a.RuleOutputColumns
+	var unknown []string
+	for name := range fieldNameToValue {
+		if !slices.Contains(allowed, name) {
+			unknown = append(unknown, name)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	slices.Sort(unknown)
+	if len(allowed) == 0 {
+		return qerrors.NewBadUsagef(
+			"alert %d's rule writes no column, so overwrite_rule_outputs has nothing to write; %s refused",
+			a.ID, quoteList(unknown))
+	}
+	return qerrors.NewBadUsagef(
+		"%s not an output column of alert %d's rule; overwrite_rule_outputs writes only: %s",
+		quoteList(unknown), a.ID, strings.Join(allowed, ", "))
+}
+
+// quoteList renders names quoted and comma-separated, followed by "is" or
+// "are" to agree with how many there are.
+func quoteList(names []string) string {
+	quoted := make([]string, len(names))
+	for i, name := range names {
+		quoted[i] = fmt.Sprintf("%q", name)
+	}
+	verb := "is"
+	if len(names) > 1 {
+		verb = "are"
+	}
+	return strings.Join(quoted, ", ") + " " + verb
 }
 
 // noKeyColumns reports whether spec.no_key_columns is true, the only value
@@ -280,7 +339,8 @@ func (s AlertResolutionSpec) ToRequest() api.AlertResolveSchema {
 	return req
 }
 
-// Skeleton renders the manifest for one action of one alert: an envelope, the
+// Skeleton renders the manifest for one action of one alert, of either
+// severity, from that severity's field contract: an envelope, the
 // action, its required and one-of keys emitted BARE, the optional keys a
 // manifest can set commented out, and a comment block carrying everything the
 // alert already knows.
@@ -322,7 +382,7 @@ func ProposeSkeleton(a *AlertFull, action string, detail *datasets.TableSchemaDe
 }
 
 func skeleton(a *AlertFull, action string, detail *datasets.TableSchemaDetail, next string) string {
-	fields := api.AlertActionFields[action]
+	fields := api.ActionFieldsFor(a.Severity, action)
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "# alert %d", a.ID)
@@ -334,6 +394,10 @@ func skeleton(a *AlertFull, action string, detail *datasets.TableSchemaDetail, n
 	writeSkeletonFact(&b, "field_value", a.FieldValue)
 	writeSkeletonFact(&b, "another_field_name", a.AnotherFieldName)
 	writeSkeletonFact(&b, "another_field_value", a.AnotherFieldValue)
+	if action == string(api.AlertActionOverwriteRuleOutputs) && a.RuleOutputColumns != nil {
+		columns := strings.Join(*a.RuleOutputColumns, ", ")
+		writeSkeletonFact(&b, "rule_output_columns", &columns)
+	}
 	b.WriteString(PrefixCandidatesComment(a.Body))
 	b.WriteString(MaskedFactsComment(SkeletonFacts{
 		MaskedFields: a.MaskedFields, FieldName: a.FieldName, FieldValue: a.FieldValue,

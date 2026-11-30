@@ -36,13 +36,13 @@ func TestYAMLCommentKeepsIndentation(t *testing.T) {
 // No line may end in whitespace: a "# " written over an empty line is exactly
 // the trailing space a reviewer or a linter flags next.
 func TestYAMLCommentWritesNoTrailingWhitespace(t *testing.T) {
-	got := YAMLComment("\nNEXT ACTIONS\n\n  qctl warning resolve 55 --action not_anomaly\n")
+	got := YAMLComment("\nNEXT ACTIONS\n\n  qctl alert resolve 55 --action ignore_issue_for_value\n")
 	for _, line := range strings.Split(got, "\n") {
 		if line != "" && line[len(line)-1] == ' ' {
 			t.Errorf("line %q ends in whitespace, in:\n%s", line, got)
 		}
 	}
-	if want := "\n# NEXT ACTIONS\n\n#   qctl warning resolve 55 --action not_anomaly\n"; got != want {
+	if want := "\n# NEXT ACTIONS\n\n#   qctl alert resolve 55 --action ignore_issue_for_value\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

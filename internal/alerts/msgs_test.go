@@ -26,7 +26,7 @@ func TestMsgsList_ReturnsMessagesByID(t *testing.T) {
 		})
 	})
 
-	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{8817, 8818})
+	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{8817, 8818}, nil)
 	if err != nil {
 		t.Fatalf("MsgsList() error = %v", err)
 	}
@@ -49,7 +49,7 @@ func TestMsgsList_UnansweredIDIsAbsentNotEmpty(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, []api.AlertsMsgsListResponseSchema{{ID: 8817, Msg: "Not a valid email"}})
 	})
 
-	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{8817, 9999})
+	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{8817, 9999}, nil)
 	if err != nil {
 		t.Fatalf("MsgsList() error = %v", err)
 	}
@@ -69,7 +69,7 @@ func TestMsgsList_EmptyIDsMakesNoRequest(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, []api.AlertsMsgsListResponseSchema{})
 	})
 
-	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, nil)
+	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, nil, nil)
 	if err != nil {
 		t.Fatalf("MsgsList() error = %v", err)
 	}
@@ -89,7 +89,7 @@ func TestMsgsList_PropagatesAnError(t *testing.T) {
 		})
 	})
 
-	if _, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{1}); err == nil {
+	if _, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{1}, nil); err == nil {
 		t.Fatal("expected an error for a 403")
 	}
 }
@@ -116,7 +116,7 @@ func TestMsgsList_ChunksLongIDSets(t *testing.T) {
 	for i := range ids {
 		ids[i] = i + 1
 	}
-	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, ids)
+	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, ids, nil)
 	if err != nil {
 		t.Fatalf("MsgsList() error = %v", err)
 	}
@@ -150,7 +150,7 @@ func TestMsgsList_KeepsUserSubmittedIssues(t *testing.T) {
 		]`))
 	})
 
-	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{8817, 8818})
+	msgs, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{8817, 8818}, nil)
 	if err != nil {
 		t.Fatalf("MsgsList() error = %v", err)
 	}
@@ -167,5 +167,37 @@ func TestMsgsList_KeepsUserSubmittedIssues(t *testing.T) {
 	}
 	if msgs[8818].Msg != "Unexpected value" || msgs[8818].UserSubmittedIssues != nil {
 		t.Errorf("alert 8818 = %+v, want its message and no flags", msgs[8818])
+	}
+}
+
+// severity reaches the wire as the severity query param, and nil sends none:
+// an omitted severity answers for both.
+func TestMsgsList_SendsSeverityOnlyWhenGiven(t *testing.T) {
+	warning := api.IssueSeverityWarning
+	for name, tc := range map[string]struct {
+		severity *api.IssueSeverity
+		want     string
+		present  bool
+	}{
+		"warning": {&warning, "warning", true},
+		"nil":     {nil, "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			mock := testutil.NewMockAPIServer()
+			defer mock.Close()
+			var got string
+			var present bool
+			mock.RegisterHandler("POST", msgsListPath, func(w http.ResponseWriter, r *http.Request) {
+				got = r.URL.Query().Get("severity")
+				present = r.URL.Query().Has("severity")
+				testutil.RespondJSON(w, http.StatusOK, []api.AlertsMsgsListResponseSchema{{ID: 8817, Msg: "m"}})
+			})
+			if _, err := NewClient(mock.Server.URL, testOrgID, 0).MsgsList("test-token", 42, []int{8817}, tc.severity); err != nil {
+				t.Fatalf("MsgsList() error = %v", err)
+			}
+			if present != tc.present || got != tc.want {
+				t.Errorf("severity param = %q (present %v), want %q (present %v)", got, present, tc.want, tc.present)
+			}
+		})
 	}
 }

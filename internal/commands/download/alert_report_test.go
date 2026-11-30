@@ -104,19 +104,21 @@ func TestDownloadAlertReportWritesTheWorkbookAndMarksItRead(t *testing.T) {
 	}
 }
 
-// include_warnings is always set; every other field is non-null only when its
-// flag was given, so the server's defaults stay the server's.
+// Every field is non-null only when its flag was given, so the server's
+// defaults stay the server's: severity is null (both severities) unless
+// --include-warnings=false asks for blockers only.
 func TestDownloadAlertReportSendsOnlyTheFieldsGiven(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		flags []string
 		want  string
 	}{
-		{"defaults", nil, `{"include_warnings":true}`},
-		{"no warnings", []string{"--include-warnings=false"}, `{"include_warnings":false}`},
-		{"key order kept", []string{"--key", "b", "--key", "a"}, `{"include_warnings":true,"key":["b","a"]}`},
-		{"no key", []string{"--no-key"}, `{"include_warnings":true,"key":[]}`},
-		{"source", []string{"--data-source-model-id", "3"}, `{"data_source_model_id":3,"include_warnings":true}`},
+		{"defaults", nil, `{}`},
+		{"warnings kept", []string{"--include-warnings"}, `{}`},
+		{"no warnings", []string{"--include-warnings=false"}, `{"severity":"blocker"}`},
+		{"key order kept", []string{"--key", "b", "--key", "a"}, `{"key":["b","a"]}`},
+		{"no key", []string{"--no-key"}, `{"key":[]}`},
+		{"source", []string{"--data-source-model-id", "3"}, `{"data_source_model_id":3}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newAlertReportTestServer(t, reportFilename)
@@ -128,6 +130,9 @@ func TestDownloadAlertReportSendsOnlyTheFieldsGiven(t *testing.T) {
 			_, body := f.sent()
 			if got := sentFields(t, body); got != tc.want {
 				t.Errorf("non-null body fields = %s, want %s", got, tc.want)
+			}
+			if strings.Contains(string(body), "include_warnings") {
+				t.Errorf("body carries the removed include_warnings field: %s", body)
 			}
 		})
 	}

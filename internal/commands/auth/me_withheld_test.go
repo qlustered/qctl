@@ -52,7 +52,7 @@ func runMeWithheld(t *testing.T, output string, withheld *[]api.AppPermission) s
 func TestAuthMeShowsWithheldPermissions(t *testing.T) {
 	withheld := []api.AppPermission{"dataset:data:write", "source:data:write"}
 	out := runMeWithheld(t, "table", &withheld)
-	want := "Withheld Permissions:   dataset:data:write, source:data:write (your role grants them; the organization turned them off)\n"
+	want := "Withheld Permissions:   dataset:data:write, source:data:write (your role grants them; the organization or this deployment turned them off)\n"
 	if !strings.Contains(out, want) {
 		t.Errorf("missing %q:\n%s", want, out)
 	}

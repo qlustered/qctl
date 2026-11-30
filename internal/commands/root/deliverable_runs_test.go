@@ -148,7 +148,7 @@ func newRunTestServer(t *testing.T, run string) *runTestServer {
 	} {
 		s.RegisterHandler("GET", deliverableTestPath+"/"+id+"/runs", func(w http.ResponseWriter, r *http.Request) {
 			checkDeliverableToken(t, r)
-			s.runQueries = append(s.runQueries, r.URL.RawQuery)
+			s.runQueries = append(s.runQueries, r.URL.Query().Encode())
 			testutil.RespondJSON(w, http.StatusOK, json.RawMessage(body))
 		})
 	}
@@ -164,7 +164,7 @@ func (s *runTestServer) answerReadiness(t *testing.T, status int, body string) {
 	t.Helper()
 	s.RegisterHandler("GET", runTestPath+"41/readiness", func(w http.ResponseWriter, r *http.Request) {
 		checkDeliverableToken(t, r)
-		s.readinessQueries = append(s.readinessQueries, r.URL.RawQuery)
+		s.readinessQueries = append(s.readinessQueries, r.URL.Query().Encode())
 		testutil.RespondJSON(w, status, json.RawMessage(body))
 	})
 }

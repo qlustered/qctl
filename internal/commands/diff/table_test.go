@@ -32,7 +32,7 @@ func tableForDiff() datasets.DatasetFull {
 		BackupSettingsID:   1,
 		MigrationPolicy:    api.ApplyAsap,
 		DataLoadingProcess: api.DataLoadingProcessAppend,
-		AnomalyThreshold:   10,
+		MaxRetryCount:      10,
 		OrganizationID:     orgID,
 		SettingsModel: api.SettingsSchema{
 			ID:              7,
@@ -63,7 +63,7 @@ func registerTableForDiff(mock *testutil.MockAPIServer, table datasets.DatasetFu
 	})
 }
 
-func tableManifestForDiff(settings string, anomaly int) string {
+func tableManifestForDiff(settings string, maxRetry int) string {
 	return `apiVersion: qluster.ai/v1
 kind: Table
 metadata:
@@ -76,7 +76,7 @@ spec:
   migration_policy: apply_asap
   data_loading_process: append
   backup_settings_id: 1
-  anomaly_threshold: ` + fmt.Sprint(anomaly) + settings
+  max_retry_count: ` + fmt.Sprint(maxRetry) + settings
 }
 
 func TestDiffTableReportsTopLevelAndSettingsChangesAndExactBody(t *testing.T) {
@@ -96,7 +96,7 @@ func TestDiffTableReportsTopLevelAndSettingsChangesAndExactBody(t *testing.T) {
 		t.Errorf("stderr = %q, want empty", stderr)
 	}
 	for _, line := range []string{
-		"spec.anomaly_threshold: 10 → 12",
+		"spec.max_retry_count: 10 → 12",
 		`spec.settings_model.datetime_formats: ["%Y-%m-%d"] → ["%Y-%m-%d","%d/%m/%Y"]`,
 		`spec.settings_model.value_mapping: {"N":"no"} → {}`,
 	} {
@@ -166,7 +166,6 @@ func TestDiffTableCreateShowsAbsentValuesAndDoesNotPost(t *testing.T) {
 	})
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/new", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, api.DataSetSchemaFullDraft{
-			AnomalyThreshold:   50,
 			MaxRetryCount:      3,
 			MaxTriesToFixJSON:  3,
 			MigrationPolicy:    api.ApplyAsap,

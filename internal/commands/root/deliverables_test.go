@@ -55,7 +55,7 @@ const liveDeliverableRevisions = `[
 const liveDeliverableManifest = `{
   "apiVersion":"qluster.ai/v1", "kind":"Deliverable", "metadata":{"slug":"monthly-bordereau"},
   "spec":{"name":"Monthly bordereau", "receiver_label":"Acme Re", "filename_pattern":"bordereau-{period}.xlsx",
-          "period_param":"period", "release":"2026.1", "description":"First release"},
+          "period_param":"period", "due_days":5, "release":"2026.1", "description":"First release"},
   "status":{"id":"c0ffee01-2222-4333-8444-555555555555", "revision_id":"e1e1e1e1-2222-4333-8444-777777777777",
             "revision_state":"enabled"}
 }`
@@ -265,7 +265,7 @@ func TestReadOneDeliverableFormats(t *testing.T) {
 						t.Errorf("output = %q, want %q", out, want)
 					}
 				case verb == "get":
-					for _, want := range []string{"NAME", "LATEST-RUN-PARAMS", "Monthly bordereau", "monthly-bordereau", "Acme Re", "yes", "rendered", liveDeliverableRunParams} {
+					for _, want := range []string{"NAME", "DUE-DAYS", "LATEST-RUN-PARAMS", "Monthly bordereau", "monthly-bordereau", "Acme Re", "yes", "rendered", liveDeliverableRunParams} {
 						if !strings.Contains(out, want) {
 							t.Errorf("output lacks %q: %s", want, out)
 						}
@@ -280,6 +280,7 @@ func TestReadOneDeliverableFormats(t *testing.T) {
 						"ID":              liveDeliverableID,
 						"Receiver":        "Acme Re",
 						"Period param":    "period",
+						"Due days":        "5",
 						"In trash":        "no",
 						"Enabled release": "2026.1, enabled 2026-09-01T12:00:00Z",
 						"Draft releases":  "2026.2",
@@ -288,6 +289,9 @@ func TestReadOneDeliverableFormats(t *testing.T) {
 						if got := describeField(t, out, label); got != want {
 							t.Errorf("%s = %q, want %q", label, got, want)
 						}
+					}
+					if !strings.Contains(out, "Due warnings:\n  - Monthly bordereau is due 5 day(s) after the period ends, before the broker due date of Claims") {
+						t.Errorf("missing due warning in %q", out)
 					}
 				}
 			})

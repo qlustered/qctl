@@ -38,7 +38,7 @@ is a runtime failure (an unreadable file, a 5xx, a 504 from check-unique's
     # anything else      stop
 
 A declined document in `apply -f`, or in a multi-document
-`alert resolve -f` or `warning resolve -f`, is skipped, not failed.
+`alert resolve -f`, is skipped, not failed.
 
 ## Waits
 

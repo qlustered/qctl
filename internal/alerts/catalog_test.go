@@ -14,7 +14,7 @@ import (
 func withoutCatalogNotes(t *testing.T, out string, a *AlertFull) string {
 	t.Helper()
 	for _, action := range AllowedActions(a) {
-		entry, ok := api.AlertActionCatalog.Entry(string(a.IssueType), action)
+		entry, ok := api.ActionCatalogFor(a.Severity).Entry(string(a.IssueType), action)
 		if !ok {
 			continue
 		}
@@ -65,7 +65,7 @@ func TestNextActionsFollowActionModes(t *testing.T) {
 		"proceed_with_sheet_name": api.ActionModePropose,
 	}
 	out := RenderNextActionsPlain(a, noTerminal)
-	entry, _ := api.AlertActionCatalog.Entry(string(a.IssueType), "try_again")
+	entry, _ := api.BlockerActionCatalog.Entry(string(a.IssueType), "try_again")
 	for _, want := range []string{
 		"  qctl alert resolve 1 --action try_again\n" + CatalogNote(entry),
 		"  qctl alert propose 1 --action trash_file --comment <text>\n" +
@@ -115,7 +115,7 @@ func TestFieldNamesResolutionFollowsItsMode(t *testing.T) {
 	a.ResolveAfterMigration = &notParked
 	a.ActionModes = &map[string]api.ActionMode{FieldNamesResolutionKey: api.ActionModePropose}
 	out := RenderNextActionsPlain(a, atTerminal)
-	fnr := api.AlertActionCatalog.IssueTypes[string(api.AlertTypeUnexpectedFieldName)].FieldNamesResolution
+	fnr := api.BlockerActionCatalog.IssueTypes[string(api.AlertTypeUnexpectedFieldName)].FieldNamesResolution
 	if fnr == nil {
 		t.Fatal("the catalog no longer describes unexpected_field_name's field_names_resolution")
 	}

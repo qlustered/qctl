@@ -70,7 +70,7 @@ func newPiiColumnsApplyTest(t *testing.T, stored []string, status int, body stri
 	return env, &sent
 }
 
-// piiColumnsManifest is table orders with anomaly_threshold 12 and, unless
+// piiColumnsManifest is table orders with max_retry_count 12 and, unless
 // it is "", the spec.pii_columns line piiLine.
 func piiColumnsManifest(env *testutil.TestEnv, piiLine string) string {
 	return env.CreateFile("table.yaml", `
@@ -86,7 +86,7 @@ spec:
   migration_policy: apply_asap
   data_loading_process: append
   backup_settings_id: 1
-  anomaly_threshold: 12
+  max_retry_count: 12
 `+piiLine+`
 `)
 }
@@ -175,7 +175,7 @@ func TestApplyTablePiiColumnsRefusalWithoutADropAddsNoNote(t *testing.T) {
 func TestApplyTableUnrelatedForbiddenIsUnchangedWhenThePlanDropsPiiColumns(t *testing.T) {
 	want := plainForbiddenExitCode(t)
 	env, _ := newPiiColumnsApplyTest(t, []string{"cust_email"}, http.StatusForbidden,
-		`{"detail":{"msg":"Forbidden.","loc":["body","anomaly_threshold"]}}`)
+		`{"detail":{"msg":"Forbidden.","loc":["body","max_retry_count"]}}`)
 
 	_, err := runPiiColumnsApply(t, piiColumnsManifest(env, "  pii_columns: []"))
 	if err == nil {

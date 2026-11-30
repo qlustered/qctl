@@ -366,13 +366,17 @@ func (p *Plan) planMembers(wanted []Member, current map[int]Member, series *Requ
 	p.Requests = append(p.Requests, removals...)
 }
 
-// temporaryPeriodKey returns the nth period key of frequency, counting back from 9999-12 (monthly) or 9999-Q4
-// (quarterly); any other frequency counts as monthly.
+// temporaryPeriodKey returns the nth period key of frequency, counting back from 9999-12 (monthly), 9999-Q4
+// (quarterly) or 9999-H2 (semiannual); any other frequency counts as monthly.
 func temporaryPeriodKey(frequency api.SeriesFrequency, n int) string {
-	if frequency == api.Quarterly {
+	switch frequency {
+	case api.Quarterly:
 		return fmt.Sprintf("%04d-Q%d", 9999-n/4, 4-n%4)
+	case api.Semiannual:
+		return fmt.Sprintf("%04d-H%d", 9999-n/2, 2-n%2)
+	default:
+		return fmt.Sprintf("%04d-%02d", 9999-n/12, 12-n%12)
 	}
-	return fmt.Sprintf("%04d-%02d", 9999-n/12, 12-n%12)
 }
 
 func (p *Plan) planRemovals(keep map[int]bool, desired map[string]bool, occupied map[string]int) []Request {

@@ -39,7 +39,8 @@ spec:
 
 Diff exits 0 for no changes and 1 when there are changes; an error also needs
 attention before apply. A period key names one period of the series frequency:
-`YYYY-MM` for a monthly series, the default, or `YYYY-QN` for a quarterly one.
+`YYYY-MM` for a monthly series, the default, `YYYY-QN` for a quarterly one, or
+`YYYY-HN` for a semiannual one.
 The server derives each member's period dates from its key, and a manifest
 cannot set them. Membership is explicit: dates do not choose the table.
 When adding the next period, keep existing members in the manifest, because
@@ -79,6 +80,7 @@ spec:
   receiver_label: Example carrier
   filename_pattern: "bordereau-{period}.xlsx"
   period_param: period
+  due_days: 5
   release: "2026.1"
   template: ./bordereau.xlsx
   sheets:

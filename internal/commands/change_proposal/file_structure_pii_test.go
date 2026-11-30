@@ -18,7 +18,7 @@ func TestFileStructurePiiRefusalsExplainAccessWorkflow(t *testing.T) {
 				mock := newEnv(t)
 				config.SetContextOverride("default")
 				t.Cleanup(func() { config.SetContextOverride("") })
-				a := anomalyAlert(api.AlertActionTrashFile)
+				a := issueAlert(api.AlertActionTrashFile)
 				a.IssueType = issueType
 				serveJSON(mock, "GET", alertURL, http.StatusOK, a)
 				p := proposal(api.ChangeProposalStateDraft, 1)

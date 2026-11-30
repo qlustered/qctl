@@ -76,7 +76,7 @@ func brokerReport(row api.NotificationSchema, handle string) api.NotificationSch
 // or upload failure rather than a refusal.
 func brokerFailure(row api.NotificationSchema, handle string, reason api.BrokerReportRefusal) api.NotificationSchema {
 	row = brokerReport(row, handle)
-	row.NotificationType = api.FileDownloadFailed
+	row.NotificationType = api.NotificationTypeFileDownloadFailed
 	if reason != "" {
 		row.BrokerReportRefusal = &reason
 	}
@@ -187,9 +187,9 @@ func TestDownloadIssuesReportFollowsTheHandleAfterTheFileMoves(t *testing.T) {
 		reason api.BrokerReportRefusal
 		want   int
 	}{
-		{"ready", api.FileReadyToDownload, "", qerrors.ExitSuccess},
-		{"refused", api.FileDownloadFailed, api.BrokerReportRefusalWaiting, qerrors.ExitBadUsage},
-		{"failed", api.FileDownloadFailed, "", qerrors.ExitGenericError},
+		{"ready", api.NotificationTypeFileReadyToDownload, "", qerrors.ExitSuccess},
+		{"refused", api.NotificationTypeFileDownloadFailed, api.BrokerReportRefusalWaiting, qerrors.ExitBadUsage},
+		{"failed", api.NotificationTypeFileDownloadFailed, "", qerrors.ExitGenericError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newIssuesReportTestServer(t)
@@ -215,7 +215,7 @@ func TestDownloadIssuesReportFollowsTheHandleAfterTheFileMoves(t *testing.T) {
 			if posts != 1 || f.listCalls != 2 {
 				t.Errorf("posts = %d, listings = %d; want one POST, snapshot and one poll", posts, f.listCalls)
 			}
-			if tc.typ == api.FileReadyToDownload {
+			if tc.typ == api.NotificationTypeFileReadyToDownload {
 				if len(minted) != 1 || minted[0] != f.matchedID.String() || len(read) != 1 || read[0] != f.matchedID.String() {
 					t.Errorf("minted %v, read %v; want our report %s", minted, read, f.matchedID)
 				}

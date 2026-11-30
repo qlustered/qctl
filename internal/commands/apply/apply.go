@@ -53,10 +53,8 @@ as 'qctl diff -f' does. When no entry is created or replaced and no conflict
 waits, or --resolutions declines every one that is and none of them pairs
 with a table rule, it prints "Nothing to do" and exits 0. It then still
 applies the preview without asking, since that changes no rule, when a kept
-entry pairs with a table rule, so the merge records that entry's lineage;
-it skips that apply,
-with a note, while a kept entry was edited on the table, and a refused one is
-a note. A conflict with no resolution, or an apply blocker on the
+entry pairs with a table rule that it has no lineage with (its base_snapshot
+is null), so the merge records that entry's lineage; a refused one is a note. A conflict with no resolution, or an apply blocker on the
 preview, exits 2 with nothing applied (a draft_migration blocker only while
 an entry the apply creates has produced fields): set the column_mapping keys
 it prints in the template, or pass a RuleMergeResolution document with

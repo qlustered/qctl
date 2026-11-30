@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -411,6 +412,76 @@ func TestClient_GetAlertsOmitsIssueTypeWhenUnset(t *testing.T) {
 	}
 	if present {
 		t.Error("issue_type must not be sent when the caller did not set it")
+	}
+}
+
+// Severity and the cloud-source filter reach the list's query string, and an
+// unset severity sends none: the list then answers with both severities.
+func TestClient_GetAlertsSendsSeverityOnlyWhenSet(t *testing.T) {
+	warning := api.IssueSeverityWarning
+	for name, tc := range map[string]struct {
+		params  GetAlertsParams
+		want    string
+		present bool
+	}{
+		"warning": {GetAlertsParams{Severity: &warning, DataSourceModelID: intPtr(7)}, "warning", true},
+		"unset":   {GetAlertsParams{}, "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var query url.Values
+			mock := testutil.NewMockAPIServer()
+			defer mock.Close()
+			mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts", func(w http.ResponseWriter, r *http.Request) {
+				query = r.URL.Query()
+				testutil.RespondJSON(w, http.StatusOK, AlertsPage{Results: []AlertTiny{}, TotalRows: intPtr(0), Page: intPtr(1)})
+			})
+			if _, err := NewClient(mock.Server.URL, testOrgID, 0).GetAlerts("test-token", tc.params); err != nil {
+				t.Fatalf("GetAlerts() error = %v", err)
+			}
+			got, present := query["severity"]
+			if present != tc.present || (present && got[0] != tc.want) {
+				t.Errorf("severity = %v (present %v), want %q (present %v)", got, present, tc.want, tc.present)
+			}
+			if tc.params.DataSourceModelID != nil && query.Get("data_source_model_id") != "7" {
+				t.Errorf("data_source_model_id = %q, want 7", query.Get("data_source_model_id"))
+			}
+		})
+	}
+}
+
+// Get and stats by id answer 404 when a severity is sent that does not match
+// the issue, so neither ever sends one.
+func TestClient_GetAlertAndStatsNeverSendSeverity(t *testing.T) {
+	var sent []string
+	mock := testutil.NewMockAPIServer()
+	defer mock.Close()
+	record := func(w http.ResponseWriter, r *http.Request, body interface{}) {
+		if r.URL.Query().Has("severity") {
+			sent = append(sent, r.URL.Path)
+		}
+		testutil.RespondJSON(w, http.StatusOK, body)
+	}
+	warning := sampleAlertFull()
+	warning.Severity = api.IssueSeverityWarning
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts/1", func(w http.ResponseWriter, r *http.Request) {
+		record(w, r, warning)
+	})
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts/1/stats", func(w http.ResponseWriter, r *http.Request) {
+		record(w, r, map[string]interface{}{"affecting_rows_count": 1})
+	})
+	client := NewClient(mock.Server.URL, testOrgID, 0)
+	got, err := client.GetAlert("test-token", 1)
+	if err != nil {
+		t.Fatalf("GetAlert() error = %v", err)
+	}
+	if got.Severity != api.IssueSeverityWarning {
+		t.Errorf("Severity = %q, want warning", got.Severity)
+	}
+	if _, err := client.GetAlertStats("test-token", 1); err != nil {
+		t.Fatalf("GetAlertStats() error = %v", err)
+	}
+	if len(sent) > 0 {
+		t.Errorf("severity was sent to %v", sent)
 	}
 }
 

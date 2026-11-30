@@ -58,8 +58,10 @@ data-review/0190cccc-1111-4222-8333-555555555555 row 1002 (status: open, approva
 Next: qctl get data-reviews --table orders --group 11111111-2222-4333-8444-555555555555
 ```
 
-Take row ids from `qctl get data orders --is-bad-data`: the backend does not
-check them. `(re-submitted)` means the row's open review joined this
+Take row ids from `qctl get data orders --is-bad-data`. A live placeholder
+row in the selection causes `PLACEHOLDER_ROW_REFUSED` for the entire request.
+Use `get data -o json` to identify placeholders before submitting.
+`(re-submitted)` means the row's open review joined this
 submission. `--reviewer` asks for a review; it grants no right to approve.
 
 ### 2. Watch it
@@ -220,6 +222,9 @@ overrides a veto, and one from anyone who submitted the row or ever edited
 it, undo and redo included, is recorded but never counts. A call that
 skips any review exits non-zero although the rest committed; `-o json` prints
 the `{processed, skipped}` split.
+
+An approval for a live placeholder row is skipped with
+`PLACEHOLDER_ROW_REFUSED`. The other eligible reviews in the batch still run.
 
 Under a policy that requires review, or with `quarantine_rows_until_approved`
 on, `qctl rows release orders --row-id 1001` approves a quarantined row too, with or without a review, and releases it

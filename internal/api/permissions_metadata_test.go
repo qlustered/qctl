@@ -55,11 +55,8 @@ func TestPermissionMetadataGenerator(t *testing.T) {
 		"components": {"schemas": {
 			"RolePermissions": {"x-role-permissions":{"ops":["run:read","run:signoff"],"agent":["run:read"]}},
 			"IssueTypeAlertActions": {"x-issue-type-alert-actions":{"alert":[]},
-				"x-alert-action-catalog":{"actions":{"try_again":{"description":"Retries.","scope":["file"],"modifies_data":false,"follow_on":[],"reversible":false,"proposable":"proposable","same_effect_as":[]}},"issue_types":{"alert":{"business_label":null,"business_summary":null,"business_names_by_reason":null,"fix_owner":null,"fix_owner_by_reason":null,"user_resolvable":true,"actions":{},"no_action":null}}}},
-			"IssueTypeWarningActions": {"x-issue-type-warning-actions":{"warning":[]},
-				"x-warning-action-catalog":{"actions":{"try_again":{"description":"Retries.","scope":["file"],"modifies_data":false,"follow_on":[],"reversible":false,"proposable":"proposable","same_effect_as":[]}},"issue_types":{"warning":{"business_label":null,"business_summary":null,"business_names_by_reason":null,"fix_owner":null,"fix_owner_by_reason":null,"user_resolvable":true,"actions":{},"no_action":null}}}},
-			"AlertResolveSchema": {"x-alert-action-fields":{"resolve":{}}},
-			"WarningsResolveSchema": {"x-warning-action-fields":{"resolve":{}}},
+				"x-alert-action-catalog":{"actions":{"try_again":{"blocker":{"description":"Retries.","scope":["file"],"modifies_data":false,"follow_on":[],"reversible":false,"proposable":"proposable","same_effect_as":[]},"warning":{"description":"Retries.","scope":["file"],"modifies_data":false,"follow_on":[],"reversible":false,"proposable":"proposable","same_effect_as":[]}}},"issue_types":{"alert":{"blocker":{"business_label":null,"business_summary":null,"business_names_by_reason":null,"fix_owner":null,"fix_owner_by_reason":null,"user_resolvable":true,"actions":{},"no_action":null},"warning":{"business_label":null,"business_summary":null,"business_names_by_reason":null,"fix_owner":null,"fix_owner_by_reason":null,"user_resolvable":true,"actions":{},"no_action":null}}}}},
+			"AlertResolveSchema": {"x-alert-action-fields":{"resolve":{}}, "x-warning-action-fields":{"resolve":{}}},
 			"ErrorCode": {"x-error-codes":["API_ERROR"]},
 			"FieldType": {"type":"string", "enum":["String"]}
 		}}
@@ -88,16 +85,22 @@ func TestPermissionMetadataGenerator(t *testing.T) {
 			schemas["RolePermissions"].(map[string]any)["x-role-permissions"] = map[string]any{}
 		}, want: "extracted to an empty map"},
 		{name: "unknown catalog key", edit: func(_, schemas map[string]any) {
-			alertCatalog(schemas)["actions"].(map[string]any)["try_again"].(map[string]any)["undo_hint"] = "x"
-		}, want: "is not an action catalog"},
+			blockerAction(schemas)["undo_hint"] = "x"
+		}, want: "is not a severity-keyed action catalog"},
+		{name: "catalog keyed by an unknown severity", edit: func(_, schemas map[string]any) {
+			alertCatalog(schemas)["actions"].(map[string]any)["try_again"].(map[string]any)["critical"] = nil
+		}, want: "is keyed by"},
+		{name: "catalog with an empty warning side", edit: func(_, schemas map[string]any) {
+			alertCatalog(schemas)["actions"].(map[string]any)["try_again"].(map[string]any)["warning"] = nil
+		}, want: "extracted to an empty warning catalog"},
 		{name: "catalog misses an offered action", edit: func(_, schemas map[string]any) {
 			schemas["IssueTypeAlertActions"].(map[string]any)["x-issue-type-alert-actions"] = map[string]any{"alert": []string{"try_again"}}
-		}, want: "describes actions []"},
+		}, want: "describes actions [] across its severities"},
 		{name: "catalog misses an issue type", edit: func(_, schemas map[string]any) {
 			delete(alertCatalog(schemas)["issue_types"].(map[string]any), "alert")
 		}, want: "has no entry for issue type"},
 		{name: "catalog entry without a description", edit: func(_, schemas map[string]any) {
-			alertCatalog(schemas)["actions"].(map[string]any)["try_again"].(map[string]any)["description"] = ""
+			blockerAction(schemas)["description"] = ""
 		}, want: "has no description"},
 		{name: "malformed roles", edit: func(_, schemas map[string]any) {
 			schemas["RolePermissions"].(map[string]any)["x-role-permissions"] = map[string]any{"ops": "run:signoff"}
@@ -151,4 +154,8 @@ func TestPermissionMetadataGenerator(t *testing.T) {
 
 func alertCatalog(schemas map[string]any) map[string]any {
 	return schemas["IssueTypeAlertActions"].(map[string]any)["x-alert-action-catalog"].(map[string]any)
+}
+
+func blockerAction(schemas map[string]any) map[string]any {
+	return alertCatalog(schemas)["actions"].(map[string]any)["try_again"].(map[string]any)["blocker"].(map[string]any)
 }

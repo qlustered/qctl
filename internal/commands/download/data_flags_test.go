@@ -37,13 +37,23 @@ func TestUsefulParamsAreRegistered(t *testing.T) {
 		"search-query", "search-by-field-name", "search-regex", "search-case-sensitive",
 		"filter-by-field-name", "filter-by-field-value", "filter-operator",
 		"comment-thread-id", "dataset-rule-ids", "data-source-model-id",
-		"stored-item-id", "warning-item-id", "has-any-warning", "history-ids",
+		"stored-item-id", "has-any-warning", "history-ids",
 		"deleted-rows", "awaiting-processing", "quarantine-hold", "passes-validation",
 		"held-for-approval", "approval-hold-reason", "waiting-for-approval",
 	} {
 		if cmd.Flags().Lookup(name) == nil {
 			t.Errorf("--%s should be registered", name)
 		}
+	}
+}
+
+// warning_item_id_ left the route with the issue merge: --alert-item-id names
+// a blocker or a warning.
+func TestWarningItemIDIsNotRegistered(t *testing.T) {
+	cmd := &cobra.Command{Use: "data"}
+	registerExportFlags(cmd)
+	if cmd.Flags().Lookup("warning-item-id") != nil {
+		t.Error("--warning-item-id is registered, but the export route no longer accepts warning_item_id_")
 	}
 }
 
@@ -248,10 +258,18 @@ func TestDownloadParamsAreASubsetOfGetDataParams(t *testing.T) {
 				"the two routes have drifted apart", f.Name, wire)
 			continue
 		}
-		if want != f.Type {
+		if want != f.Type && !sameUnion(want, f.Type) {
 			t.Errorf("%s: export type %s, get_data type %s", wire, f.Type, want)
 		}
 	}
+}
+
+// sameUnion reports whether a and b are pointers to struct types with the same
+// layout: oapi-codegen names a union parameter's type after its operation.
+func sameUnion(a, b reflect.Type) bool {
+	return a.Kind() == reflect.Pointer && b.Kind() == reflect.Pointer &&
+		a.Elem().Kind() == reflect.Struct && b.Elem().Kind() == reflect.Struct &&
+		a.ConvertibleTo(b)
 }
 
 // TRIPWIRE 2. A new backend parameter must not vanish. Modelled on

@@ -205,7 +205,7 @@ var nonFilterFlags = map[string]bool{
 	"allow-plaintext-secrets": true, "allow-insecure-http": true,
 	"verbose": true, "request-timeout": true, "retries": true, "org": true,
 	// pagination and sorting
-	"limit": true, "page": true, "order-by": true, "reverse": true,
+	"limit": true, "page": true, "cursor": true, "order-by": true, "reverse": true,
 	// display, streaming and scope: --watch and friends change how long we
 	// look, --context and --all change where we look, neither narrows a page
 	// of results.

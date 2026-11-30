@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/api"
+	"github.com/qlustered/qctl/internal/testutil"
 )
 
 func TestApplyReplansMovedColumnsOfACopyWithATemplate(t *testing.T) {
@@ -36,9 +37,9 @@ func TestApplyReplansMovedColumnsOfACopyWithATemplate(t *testing.T) {
 			// The replacement template has Amount at B1, so copying moves
 			// A to B. With a layout PATCH it also has Amount at C2, which
 			// moves B to C when header_rows becomes [2].
-			headers := map[string][]string{"1": {"", label}}
+			headers := map[string][]*string{"1": testutil.Ptrs("", label)}
 			if tc.reanchor {
-				headers["2"] = []string{"", "", label}
+				headers["2"] = testutil.Ptrs("", "", label)
 			}
 			inventory := &api.WorkbookInventory{Sheets: []api.WorkbookSheetInventory{{Name: "Data", MaxRow: tc.headerRow, MaxColumn: 3,
 				HeaderRows: headers, MergedRanges: []string{}}}}

@@ -8,8 +8,7 @@ import (
 // APIError is re-exported so command files under internal/commands/rows/ never
 // have to import internal/comments directly. internal/comments is qctl's one
 // implementation of the backend's error envelope; internal/datasets,
-// internal/warnings, internal/rule_reviews and internal/comment_threads alias
-// it exactly this way.
+// internal/rule_reviews and internal/comment_threads alias it exactly this way.
 type APIError = comments.APIError
 
 // wrapAPIError rebuilds the error from the transport's captured body. The spec

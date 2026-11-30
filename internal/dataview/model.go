@@ -17,7 +17,7 @@ type Cell struct {
 	HasFlagHistory bool      // render [F]
 	Truncated      bool      // render [T]
 	Unconverted    bool      // render [U]: quarantine cell still carries source text
-	Issues         []IssueID // the alerts/warnings flagging THIS cell; render [A8817] / [W55]
+	Issues         []IssueID // the alerts flagging THIS cell; render [A8817] / [W55]
 
 	StewardOverride *StewardOverride // render [S]: an active steward overwrite pins this value
 }
@@ -48,8 +48,8 @@ type Row struct {
 	RuleUUIDs      []string        // dataset_rule_ids for this row (may be empty)
 	SourceFiles    []SourceFileRef // provenance for this row (may be empty)
 	CommentThreads []ThreadRef     // unresolved threads on this row (may be empty)
-	Issues         []IssueRef      // alert then warning tokens on this row (may be empty)
-	State          []string        // folded quarantine-lifecycle tokens (may be empty)
+	Issues         []IssueRef      // blocker then warning tokens on this row (may be empty)
+	State          []string        // Row State tokens (may be empty)
 	ID             string          // the row's id cell, which keys ROW SIGNATURES ("" if the page has no id column)
 	Signature      string          // folded initial_signature_, the hex `qctl rows delete-* --signature` takes
 }
@@ -77,6 +77,15 @@ type Page struct {
 	DeletedRows       int
 	ShowDeletedCounts bool
 
+	// PlaceholderRows is the server's placeholder_rows_count: the live
+	// placeholder rows among MatchingRows, 0 when the server omitted it.
+	PlaceholderRows int
+
+	// ScopePlaceholderRows is the server's scope_placeholder_rows_count: the
+	// live placeholder rows of the page's table, cloud source or file,
+	// whatever the request's other filters; 0 when the server omitted it.
+	ScopePlaceholderRows int
+
 	Headers []string
 	Rows    []Row
 
@@ -84,9 +93,10 @@ type Page struct {
 	ShowSourceCol   bool // render a Source Files column
 	ShowCommentCol  bool // render a Comment Threads column
 	ShowIssueCol    bool // render an Issues column (the response carried a token column)
-	ShowStateCol    bool // render a Row State column (QuarantineState or AnyDeleted)
+	ShowStateCol    bool // render a Row State column
 	QuarantineState bool // a quarantine-state column was folded, or the response carried approval_hold_reasons, waiting_for_approval or sent_or_changed_by_me
 	AnyDeleted      bool // a row on the page carries a folded deleted=/row-delete= token
+	AnyPlaceholder  bool // a row on the page is a placeholder
 	ShowSignatures  bool // write a ROW SIGNATURES dictionary (the response carried initial_signature_)
 
 	// Folded and HiddenColumns are the reserved columns this page did not
@@ -124,9 +134,9 @@ type Page struct {
 	// what says the dictionary was asked for, so an empty page still prints the
 	// section instead of looking like the flag was ignored.
 	ShowIssueMessages bool
-	IssueMessages     map[IssueID]string   // escaped message per hydrated id
-	IssueFlaggers     map[IssueID][]string // escaped flagger names per hydrated id with live flags on this page's rows, earliest first
-	IssueOrder        []IssueID            // alerts ascending, then warnings ascending
+	IssueMessages     map[IssueID]string   // escaped message per hydrated marker
+	IssueFlaggers     map[IssueID][]string // escaped flagger names per hydrated marker with live flags on this page's rows, earliest first
+	IssueOrder        []IssueID            // [A<id>] markers ascending, then [W<id>] markers ascending
 }
 
 // FoldedGroup names one compact form and the reserved columns it consumed, so

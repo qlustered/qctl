@@ -436,12 +436,13 @@ func TestPreviewTemplate_PostsOnlyTheTemplate(t *testing.T) {
 	params := map[string]interface{}{"threshold": 12.5}
 	mapping := map[string]string{"Purchase Time": "purchased_at"}
 	produced := []api.RuleTemplateProducedFieldSchema{{RuleFieldName: "total_ok"}}
+	unmapped := []string{"Discount Code"}
 	conditions := []api.RowFilterCondition{{ColumnName: "status", Operator: api.RowFilterOperator("eq"), Value: resolutionTestStr("done")}}
 	filter := &api.DescribedRowFilter{Description: "Completed orders", Conditions: &conditions}
 	template := Template{Name: "monthly-orders", Entries: []TemplateEntry{
 		{RuleTemplateEntrySchema: api.RuleTemplateEntrySchema{
 			Rule: "order-total-rule", Release: "2.0.0", InstanceName: &name, Severity: &severity,
-			Params: &params, ColumnMapping: &mapping, ProducedFields: &produced, RowFilter: filter,
+			Params: &params, ColumnMapping: &mapping, ProducedFields: &produced, UnmappedFields: &unmapped, RowFilter: filter,
 		}, RowFilterSet: true},
 		{RuleTemplateEntrySchema: api.RuleTemplateEntrySchema{Rule: "refund-rule", Release: "1.0.0"}, RowFilterSet: true},
 		{RuleTemplateEntrySchema: api.RuleTemplateEntrySchema{Rule: "customer-name-split-rule", Release: "1.3.0"}},
@@ -461,6 +462,7 @@ func TestPreviewTemplate_PostsOnlyTheTemplate(t *testing.T) {
   {"rule": "order-total-rule", "release": "2.0.0", "instance_name": "Order Total Check", "severity": "warning",
    "params": {"threshold": 12.5}, "column_mapping": {"Purchase Time": "purchased_at"},
    "produced_fields": [{"rule_field_name": "total_ok", "dataset_field_name": null}],
+   "unmapped_fields": ["Discount Code"],
    "row_filter": {"description": "Completed orders", "conditions": [
      {"column_name": "status", "operator": "eq", "value": "done", "value_high": null, "value_list": null}]}},
   {"rule": "refund-rule", "release": "1.0.0", "row_filter": null},

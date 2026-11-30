@@ -31,7 +31,8 @@ table-detail reads. Each row shows a cloud_source_id and routing_mode, plus a
 period_key, label and table_id for each selectable period. A selectable period
 with table_id "-" gets its table when uploaded. Upload with
 qctl upload file <path> --cloud-source-id <cloud_source_id>, adding
---period <period_key> only for uploader_chooses routing. JSON/YAML preserve
+--period <period_key> for uploader_chooses routing; an internal user may add
+it for any routing mode, also naming a period not listed. JSON/YAML preserve
 the API records in a List envelope; -o name prints one reference per series.
 This flag takes no series reference and conflicts with --periods and --rule-approval.
 
@@ -42,11 +43,12 @@ periods. JSON/YAML print a List of API records; -o name prints table/<id>.
 Find the series UUID in describe cloud-source's table_series_id.
 
 With --rule-approval, read one series' rule-set approval: whether the latest
-approval matches the current rules, the current fingerprint, the table and
-rule counts, and the latest approver and time. Requires review:list and a
-grant on every table of the series (admin and ops roles need none). JSON/YAML
-print the server's record, with the full rule set and every approval, newest
-first; -o name prints table-series/<uuid>. Approve with qctl table-series approve-rules.
+approval matches the current rules, the current fingerprint, the table count and
+enabled-rule count, and the latest approver and time. The selectable columns
+state, can_approve, requested_by_me_at and waiting_reports_count show the caller's
+approval summary where available. JSON/YAML print the server's record;
+-o name prints table-series/<uuid>. For rule details and changes, use
+qctl describe table-series <name-or-id> --rule-approval.
 
 With --reloadable-files and --period <key>, list the files of that period's
 table that qctl table-series recreate-period can reload (Qluster ops only;

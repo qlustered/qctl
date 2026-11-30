@@ -22,13 +22,13 @@ func newEditCommand() *cobra.Command {
 		Use:   "edit <proposal-id>",
 		Short: "Replace a proposal's payload, its addressed issues, or both",
 		Long: `Replace the payload a draft, pending_review or changes_requested proposal
-carries. An alert or warning resolution takes the same inputs 'qctl alert
-propose' and 'qctl warning propose' take:
+carries. An alert resolution, of either severity, takes the same inputs
+'qctl alert propose' takes:
 
-  -f <file>         one AlertResolution or WarningResolution document for the
-                    proposal's own target issue — 'qctl describe
+  -f <file>         one AlertResolution document for the
+                    proposal's own target alert — 'qctl describe
                     change-proposal <id>' prints the current one under PAYLOAD
-  --action <name>   an action of the target issue that needs no request fields
+  --action <name>   an action of the target alert that needs no request fields
 
 A rule-param proposal (dataset_rule_patch) takes the inputs 'qctl table-rule
 propose' takes:
@@ -39,7 +39,7 @@ propose' takes:
 They edit the params the proposal STORES, not the rule's live params, and the
 proposal still replaces the rule's params as a whole when approved. A value is
 read as JSON when it parses as one and as a plain string otherwise. A
---unset-param key they do not have, and either flag on an alert or warning
+--unset-param key they do not have, and either flag on an alert resolution
 proposal, exit 2 without a change; an edit that leaves the stored params as
 they are is sent, as the server accepts it.
 An edit that leaves a rule-param proposal pending_review (it was, or --submit
@@ -47,12 +47,13 @@ sends it) re-records the rule's live params as its base params and stages a
 new validation dry run, killing the previous one; that clears a
 rule_params_changed finding without merging the rule's newer params.
 
-With none of these, the payload is kept and only --also-alert, --also-warning,
---clear-also-alerts, --clear-also-warnings, --depends-on, --remove-depends-on,
---note, --remove-note or --submit change. --also-alert and --also-warning
-replace the stored list they name; --clear-also-alerts and --clear-also-warnings
-empty the matching list. Each clear flag conflicts with its matching --also-*
-flag. An edit that neither replaces nor clears a list keeps it.
+With none of these, the payload is kept and only --also-alert,
+--clear-also-alerts, --depends-on, --remove-depends-on, --note, --remove-note
+or --submit change. --also-alert replaces the stored list of addressed alerts
+(blockers and warnings alike); --clear-also-alerts empties it, and conflicts
+with --also-alert. An edit that neither replaces nor clears the list keeps it.
+On a rule-param proposal, 'qctl get alerts --rule <rule> --table <t>
+--addressable' lists the alerts --also-alert may name.
 
 An edit without -f, --action, --set-param or --unset-param sends no payload,
 and the server keeps the stored one. --set-param and --unset-param on a
@@ -83,14 +84,13 @@ prints change-proposal/<uuid>.`,
 		Args:        cobra.ExactArgs(1),
 		RunE:        runEdit,
 	}
-	cmd.Flags().StringP("filename", "f", "", "Path to one AlertResolution or WarningResolution document for the proposal's target")
-	cmd.Flags().String("action", "", "An action of the target issue that needs no request fields")
+	cmd.Flags().StringP("filename", "f", "", "Path to one AlertResolution document for the proposal's target")
+	cmd.Flags().String("action", "", "An action of the target alert that needs no request fields")
 	cmd.Flags().StringArray("set-param", nil, "Set one param of a rule-param proposal as key=value (repeatable; merged into its stored params)")
 	cmd.Flags().StringArray("unset-param", nil, "Remove one param of a rule-param proposal by key (repeatable)")
 	cmd.Flags().Bool("submit", false, "Send a draft or changes_requested proposal to review after the edit")
 	AddAddressedFlags(cmd)
 	cmd.Flags().Bool("clear-also-alerts", false, "Empty the proposal's addressed alert list")
-	cmd.Flags().Bool("clear-also-warnings", false, "Empty the proposal's addressed warning list")
 	addDependsOnFlag(cmd)
 	cmd.Flags().Bool("remove-depends-on", false, "Drop the proposal's dependency on another proposal")
 	addNoteFlag(cmd)
@@ -100,15 +100,14 @@ prints change-proposal/<uuid>.`,
 
 // editInput is the checked flag matrix of one edit.
 type editInput struct {
-	id            string
-	doc           *change_proposals.Document // from -f; nil otherwise
-	action        string
-	params        dataset_rules.ParamEdit
-	submit        bool
-	addressed     Addressed
-	clearAlerts   bool
-	clearWarnings bool
-	dependsOn     *uuid.UUID
+	id          string
+	doc         *change_proposals.Document // from -f; nil otherwise
+	action      string
+	params      dataset_rules.ParamEdit
+	submit      bool
+	addressed   Addressed
+	clearAlerts bool
+	dependsOn   *uuid.UUID
 	// removeDependsOn is --remove-depends-on.
 	removeDependsOn bool
 	note            *string
@@ -140,11 +139,8 @@ func readEditInput(cmd *cobra.Command, args []string) (editInput, error) {
 	}
 	in.addressed = addressed
 	in.clearAlerts, _ = cmd.Flags().GetBool("clear-also-alerts")
-	in.clearWarnings, _ = cmd.Flags().GetBool("clear-also-warnings")
-	in.addressed.Set = addressed.Set || in.clearAlerts || in.clearWarnings
-	if err := cmdutil.ValidateConflictingFlags(cmd,
-		[]string{"also-alert", "clear-also-alerts"},
-		[]string{"also-warning", "clear-also-warnings"}); err != nil {
+	in.addressed.Set = addressed.Set || in.clearAlerts
+	if err := cmdutil.ValidateConflictingFlags(cmd, []string{"also-alert", "clear-also-alerts"}); err != nil {
 		return in, err
 	}
 	if in.dependsOn, in.removeDependsOn, err = readEditDependency(cmd); err != nil {
@@ -183,10 +179,10 @@ func checkEditMatrix(in editInput, file string) error {
 		return qerrors.NewBadUsage("--action cannot be combined with -f: the action is spec.action in the document")
 	case !in.params.IsZero() && (file != "" || in.action != ""):
 		return qerrors.NewBadUsage("--set-param and --unset-param edit a rule-param proposal's params; " +
-			"-f and --action replace an alert or warning resolution")
+			"-f and --action replace an alert resolution")
 	case file == "" && in.action == "" && in.params.IsZero() && !in.submit && !in.addressed.Set && !dependency && !note:
 		return qerrors.NewBadUsagef("nothing to edit: give -f <file.yaml>, --action, --set-param, --unset-param, "+
-			"--also-alert, --also-warning, --clear-also-alerts, --clear-also-warnings, "+
+			"--also-alert, --clear-also-alerts, "+
 			"--depends-on, --remove-depends-on, --note, --remove-note or --submit\n"+
 			"see the current payload with: qctl describe change-proposal %s", in.id)
 	}
@@ -229,10 +225,6 @@ func runEdit(cmd *cobra.Command, args []string) error {
 	if cmd.Flags().Changed("also-alert") || in.clearAlerts {
 		ids := append([]int{}, in.addressed.Alerts...)
 		body.AddressedAlertItemIds = &ids
-	}
-	if cmd.Flags().Changed("also-warning") || in.clearWarnings {
-		ids := append([]int{}, in.addressed.Warnings...)
-		body.AddressedWarningItemIds = &ids
 	}
 	if in.submit {
 		body.Submit = &in.submit
@@ -341,11 +333,11 @@ func editDocument(p *change_proposals.Proposal, in editInput) (*change_proposals
 	switch {
 	case in.doc == nil && in.action == "":
 		return nil, false, nil
-	case p.Operation == api.ChangeReviewOperationDatasetRulePatch:
+	case p.Operation != api.ChangeReviewOperationAlertResolve:
 		return nil, false, qerrors.NewBadUsagef(
-			"change-proposal/%s proposes a %s, not an alert or warning resolution; -f and --action do not apply to it",
+			"change-proposal/%s proposes a %s, not an alert resolution; -f and --action do not apply to it",
 			p.ID, p.Operation)
-	case target == "":
+	case p.AlertItemID == nil:
 		return nil, false, fmt.Errorf("change-proposal/%s has no target issue any more (it was deleted); there is nothing to resolve", p.ID)
 	case in.doc != nil:
 		if in.doc.Operation != p.Operation || in.doc.Target() != target {
@@ -355,12 +347,6 @@ func editDocument(p *change_proposals.Proposal, in editInput) (*change_proposals
 		}
 		return in.doc, false, nil
 	}
-	targetID := 0
-	if p.Operation == api.ChangeReviewOperationAlertResolve && p.AlertItemID != nil {
-		targetID = *p.AlertItemID
-	} else if p.WarningItemID != nil {
-		targetID = *p.WarningItemID
-	}
-	doc, err := ActionDocument(p.Operation, targetID, in.action)
+	doc, err := ActionDocument(*p.AlertItemID, in.action)
 	return doc, true, err
 }

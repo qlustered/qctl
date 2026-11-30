@@ -16,7 +16,7 @@ import (
 func notFound(rowID int) Result {
 	return Result{
 		RowID:      rowID,
-		Status:     api.RowNotFound,
+		Status:     api.UserSubmittedIssueResultSchemaStatusRowNotFound,
 		FieldNames: []string{"amount"},
 		Detail: ptr("Not a live quarantined row of this dataset, or its flagged values changed," +
 			" or it is being reprocessed."),
@@ -124,7 +124,7 @@ func TestSubmitFailureNamesWhatTheProbeFound(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var out, errOut bytes.Buffer
 			result := &CreateResult{Results: []Result{notFound(1042)}}
-			err := ReportSubmit(&out, &errOut, KindAlert, 42, result, fixedProbe(tt.state, nil))
+			err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, fixedProbe(tt.state, nil))
 			if err == nil {
 				t.Fatal("ReportSubmit() error = nil, want the all-failed error")
 			}
@@ -155,11 +155,11 @@ func TestProbeNoteReachesThePartialSuccessBlock(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8817},
 		Results: []Result{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
 			notFound(1043),
 		},
 	}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result,
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result,
 		fixedProbe(RowStateAwaitingProcessing, nil)); err != nil {
 		t.Fatalf("a submit that flagged one row is still a success, got: %v", err)
 	}
@@ -190,11 +190,11 @@ func TestSuccessesAreWrittenBeforeTheProbeRuns(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8817},
 		Results: []Result{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
 			notFound(1043),
 		},
 	}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result, probe); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, probe); err != nil {
 		t.Fatalf("a submit that flagged one row is still a success, got: %v", err)
 	}
 	if !probed {
@@ -209,11 +209,11 @@ func TestFieldInvalidIsNeverProbed(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &CreateResult{
 		Results: []Result{
-			{RowID: 1042, Status: api.FieldInvalid, FieldNames: nil},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusFieldInvalid, FieldNames: nil},
 			notFound(1043),
 		},
 	}
-	err := ReportSubmit(&out, &errOut, KindAlert, 42, result, fixedProbe(RowStateAbsentFromQuarantine, &probed))
+	err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, fixedProbe(RowStateAbsentFromQuarantine, &probed))
 	if err == nil {
 		t.Fatal("ReportSubmit() error = nil, want the all-failed error")
 	}
@@ -231,7 +231,7 @@ func TestNilProberChangesNothing(t *testing.T) {
 		return &CreateResult{Results: []Result{notFound(1042), notFound(1043)}}
 	}
 	var out, errOut bytes.Buffer
-	err := ReportSubmit(&out, &errOut, KindAlert, 42, build(), nil)
+	err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, build(), nil)
 	if err == nil {
 		t.Fatal("ReportSubmit() error = nil, want the all-failed error")
 	}
@@ -252,7 +252,7 @@ func TestProbeStopsAtTheCapAndSaysSo(t *testing.T) {
 		results = append(results, notFound(1000+i))
 	}
 	var out, errOut bytes.Buffer
-	err := ReportSubmit(&out, &errOut, KindAlert, 42, &CreateResult{Results: results},
+	err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, &CreateResult{Results: results},
 		fixedProbe(RowStateAwaitingProcessing, &probed))
 	if err == nil {
 		t.Fatal("ReportSubmit() error = nil, want the all-failed error")
@@ -274,7 +274,7 @@ func TestProbeStopsAtTheCapAndSaysSo(t *testing.T) {
 // At or under the cap there is nothing to announce.
 func TestNoCapNoteWhenEveryRowWasProbed(t *testing.T) {
 	var out, errOut bytes.Buffer
-	err := ReportSubmit(&out, &errOut, KindAlert, 42,
+	err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42,
 		&CreateResult{Results: []Result{notFound(1042)}}, fixedProbe(RowStateAbsentFromQuarantine, nil))
 	if err == nil {
 		t.Fatal("ReportSubmit() error = nil, want the all-failed error")
@@ -296,7 +296,7 @@ func TestProbeVerdictsAreNotKeyedByRowID(t *testing.T) {
 		return RowStateAbsentFromQuarantine
 	})
 	var out, errOut bytes.Buffer
-	err := ReportSubmit(&out, &errOut, KindAlert, 42,
+	err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42,
 		&CreateResult{Results: []Result{notFound(1042), notFound(1042)}}, probe)
 	if err == nil {
 		t.Fatal("ReportSubmit() error = nil, want the all-failed error")

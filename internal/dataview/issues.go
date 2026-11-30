@@ -20,11 +20,10 @@ const (
 	warningTokensFieldName = "warning_item_ids_"
 )
 
-// IssueKind says which of the two token columns a reference came from.
-//
-// Alert ids and warning ids are separate id spaces — alert 12 and warning 12
-// are different objects, served by different routes — so the kind travels with
-// every id and is never dropped.
+// IssueKind says which of the two token columns a reference came from:
+// alert_item_ids_ carries the row's blocker tokens and warning_item_ids_ its
+// warning tokens. Both hold alert ids from one id space; the kind is the
+// marker's letter, not part of the issue's identity.
 type IssueKind string
 
 const (
@@ -32,8 +31,8 @@ const (
 	IssueWarning IssueKind = "W"
 )
 
-// IssueID identifies one alert or warning: the key of the message dictionary
-// and of a hydration request.
+// IssueID is one marker: an alert id and the token column it came from. It
+// keys the message dictionary.
 type IssueID struct {
 	Kind IssueKind
 	ID   int
@@ -142,15 +141,21 @@ func parseIssueCell(kind IssueKind, cell interface{}) []IssueRef {
 	return refs
 }
 
-// IssueIDs returns the distinct ids of one kind on this page, ascending — the
-// body of a hydration request, and the order of that kind's block in the
-// dictionary. Malformed refs have no id and are excluded.
-func (p *Page) IssueIDs(kind IssueKind) []int {
+// IssueIDs returns the distinct alert ids on this page, from both token
+// columns, ascending: the body of the hydration request. Malformed refs have
+// no id and are excluded.
+func (p *Page) IssueIDs() []int {
+	return p.issueIDs(func(IssueRef) bool { return true })
+}
+
+// issueIDs returns the distinct ids of the well-formed refs keep accepts,
+// ascending.
+func (p *Page) issueIDs(keep func(IssueRef) bool) []int {
 	seen := map[int]bool{}
 	var ids []int
 	for _, row := range p.Rows {
 		for _, ref := range row.Issues {
-			if ref.Malformed || ref.Kind != kind || seen[ref.ID] {
+			if ref.Malformed || seen[ref.ID] || !keep(ref) {
 				continue
 			}
 			seen[ref.ID] = true
@@ -161,23 +166,25 @@ func (p *Page) IssueIDs(kind IssueKind) []int {
 	return ids
 }
 
-// IssueMsg is one hydrated alert or warning: its message, and the user flags
-// recorded against it.
+// IssueMsg is one hydrated alert: its message, and the user flags recorded
+// against it.
 type IssueMsg struct {
 	Msg   string
 	Flags []api.UserSubmittedIssueReadSchema
 }
 
-// AttachIssueMessages records the hydrated messages on the page and fixes the
-// dictionary's order: alerts ascending, then warnings ascending.
+// AttachIssueMessages records the hydrated messages, keyed by alert id, on the
+// page and fixes the dictionary's order: [A<id>] markers ascending, then
+// [W<id>] markers ascending. msgs is alerts-msgs-list's answer for
+// page.IssueIDs(), requested with no severity.
 //
 // An id the server returned no message for is kept in the order with no entry
 // in the map — the renderer says so rather than omitting the line, because a
 // missing line would read as "this alert has no message" when it means the
-// server did not answer for it: the batch routes select on id plus settings
-// model, narrowed for an external user by associated data sources, and answer
+// server did not answer for it: alerts-msgs-list selects on id plus settings
+// model, narrowed for an external user by associated data sources, and answers
 // nothing for an id that misses. Resolving an issue is not one of the reasons
-// — those handlers never read `resolved`.
+// — get_alerts_msgs_list_core never reads `resolved`.
 //
 // The message stays the backend's Markdown, since the page is a Markdown
 // document, with one exception: a ~*value*~ marker is transport for a long
@@ -190,7 +197,7 @@ type IssueMsg struct {
 //
 // An answered id with live flags on this page's rows also gets an
 // IssueFlaggers entry; see issueFlaggers.
-func AttachIssueMessages(page *Page, alertMsgs, warningMsgs map[int]IssueMsg) {
+func AttachIssueMessages(page *Page, msgs map[int]IssueMsg) {
 	page.ShowIssueMessages = true
 	page.IssueMessages = map[IssueID]string{}
 	page.IssueFlaggers = map[IssueID][]string{}
@@ -202,11 +209,7 @@ func AttachIssueMessages(page *Page, alertMsgs, warningMsgs map[int]IssueMsg) {
 		}
 	}
 	for _, kind := range []IssueKind{IssueAlert, IssueWarning} {
-		msgs := alertMsgs
-		if kind == IssueWarning {
-			msgs = warningMsgs
-		}
-		for _, id := range page.IssueIDs(kind) {
+		for _, id := range page.issueIDs(func(ref IssueRef) bool { return ref.Kind == kind }) {
 			key := IssueID{Kind: kind, ID: id}
 			page.IssueOrder = append(page.IssueOrder, key)
 			msg, ok := msgs[id]

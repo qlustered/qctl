@@ -31,12 +31,11 @@ If `oapi-codegen` fails due to these incompatibilities, a spec adaptation step w
 
 The OpenAPI spec contains **138 operation IDs** (endpoints) covering:
 
-- `/api/alerts` - Alert management
+- `/api/alerts` - Alert management (blockers and warnings)
 - `/api/datasets` - Dataset (table) management
 - `/api/data-sources` - Cloud source management
 - `/api/ingestion-jobs` - Ingestion job management
 - `/api/stored-items` - File (stored item) management
-- `/api/warnings` - Warning management
 - `/api/rule-version` - Rule version management
 - `/api/users` - User management and authentication
 - `/api/token` - Authentication token endpoint

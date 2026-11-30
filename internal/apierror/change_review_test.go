@@ -13,7 +13,7 @@ const (
 	orgPolicyPointer   = "`qctl get change-review-policy` shows the roles the organization's policy lists for each key."
 	anyPolicyPointer   = "`qctl get change-review-policy --table <table>` shows the roles the policy in force lists for each key; " +
 		"with no selector it shows the organization's policy."
-	genericProposeHint = "Propose the change for review instead, with `qctl alert propose`, `qctl warning propose` or `qctl table-rule propose`."
+	genericProposeHint = "Propose the change for review instead, with `qctl alert propose` or `qctl table-rule propose`."
 )
 
 // changeReviewBody is a change review 403 as atlas sends it.
@@ -62,8 +62,8 @@ func TestChangeReviewPolicyDeniedHint(t *testing.T) {
 			"The change maps to no history_undo key the policy can list, so the policy refuses it for every role. " + tablePolicyPointer,
 		},
 		"propose verb": {
-			`{"operation":"warning_resolve","verb":"propose","denied_keys":[["anomaly","not_anomaly"]]}`,
-			"The policy does not let your role propose warning_resolve key anomaly/not_anomaly. " + tablePolicyPointer,
+			`{"operation":"alert_resolve","verb":"propose","denied_keys":[["rule_validation","overwrite_rule_outputs"]]}`,
+			"The policy does not let your role propose alert_resolve key rule_validation/overwrite_rule_outputs. " + tablePolicyPointer,
 		},
 		"approve verb": {
 			`{"operation":"dataset_rule_patch","verb":"approve","denied_keys":[["params"]]}`,
@@ -130,10 +130,14 @@ func TestChangeProposalRequiredHint(t *testing.T) {
 			"Propose the resolution for review instead: `qctl alert propose <alert-id> --action <action>`, " +
 				"or `qctl alert propose -f <file>` with the AlertResolution manifest.",
 		},
-		"warning resolve": {
-			`{"operation":"warning_resolve","verb":"resolve","denied_keys":[["anomaly","not_anomaly"]]}`,
-			"Propose the resolution for review instead: `qctl warning propose <warning-id> --action <action>`, " +
-				"or `qctl warning propose -f <file>` with the WarningResolution manifest.",
+		"alert resolve on a warning-severity alert": {
+			`{"operation":"alert_resolve","verb":"resolve","denied_keys":[["rule_validation","overwrite_rule_outputs"]]}`,
+			"Propose the resolution for review instead: `qctl alert propose <alert-id> --action <action>`, " +
+				"or `qctl alert propose -f <file>` with the AlertResolution manifest.",
+		},
+		"the retired warning_resolve operation gets the generic hint": {
+			`{"operation":"warning_resolve","verb":"resolve","denied_keys":[]}`,
+			genericProposeHint,
 		},
 		"dataset rule patch": {
 			`{"operation":"dataset_rule_patch","verb":"resolve","denied_keys":[["params"]]}`,

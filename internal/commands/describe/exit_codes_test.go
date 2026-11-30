@@ -13,7 +13,6 @@ func TestPositionalIDParseErrorsExitTwo(t *testing.T) {
 		new  func() *cobra.Command
 	}{
 		{name: "alert", new: NewAlertCommand},
-		{name: "warning", new: NewWarningCommand},
 		{name: "cloud source", new: NewCloudSourceCommand},
 		{name: "destination", new: NewDestinationCommand},
 		{name: "dry-run job", new: NewDryRunJobCommand},

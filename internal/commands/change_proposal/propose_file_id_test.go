@@ -33,7 +33,7 @@ spec:
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mock := newEnv(t)
-			serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionTrashFile))
+			serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionTrashFile))
 			p := proposal(api.ChangeProposalStatePendingReview, 1)
 			if tc.draft {
 				p.State = api.ChangeProposalStateDraft
@@ -64,7 +64,7 @@ spec:
 func TestAlertProposeFileIDRefusalsCostNoRequest(t *testing.T) {
 	manifest := writeFile(t, mapValueDoc)
 	for name, args := range map[string][]string{
-		"an action that takes no file": {"9", "--action", "not_anomaly", "--file-id", "6"},
+		"an action that takes no file": {"9", "--action", "ignore_issue_for_value", "--file-id", "6"},
 		"with --dry-run":               {"9", "--action", "trash_file", "--file-id", "6", "--dry-run"},
 		"with -f":                      {"-f", manifest, "--file-id", "6"},
 		"zero id":                      {"9", "--action", "trash_file", "--file-id", "0"},

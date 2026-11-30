@@ -45,7 +45,6 @@ const copyTestOptions = `{
     {"option": "value_maps", "count": 2, "default": true, "always": false},
     {"option": "rules", "count": 5, "default": true, "always": false},
     {"option": "learned_values", "count": 0, "default": true, "always": false},
-    {"option": "anomaly_model", "count": 1, "default": true, "always": false},
     {"option": "access", "count": 3, "default": true, "always": false}
   ],
   "data_sources": [
@@ -70,7 +69,7 @@ const copyTestResult = `{
     "id": 5, "kind": "new_dataset", "state": "applied",
     "source_dataset_id": 42, "target_dataset_id": 57,
     "created_at": "2026-09-25T10:00:00Z",
-    "options": {"include": ["access", "anomaly_model", "rules", "settings", "value_maps"]},
+    "options": {"include": ["access", "rules", "settings", "value_maps"]},
     "items": [
       {"id": 1, "item_type": "settings", "action": "created",
        "source_object_id": "9", "target_object_id": "31", "note": null},
@@ -237,7 +236,6 @@ Options:
   value_maps      yes       yes      no      2
   rules           yes       yes      no      5
   learned_values  yes       yes      no      0
-  anomaly_model   yes       yes      no      1
   access          yes       yes      no      3
 
 Data sources:
@@ -293,7 +291,7 @@ func TestCopyTable_YesPostsTheRequestAndPrintsTheResult(t *testing.T) {
 	assertJSONEqual(t, e.postBodies[0], `{
 	  "name": "Orders EU", "table_name": "orders_eu",
 	  "database_name": "warehouse", "schema_name": "eu", "destination_id": 7,
-	  "include": ["settings", "value_maps", "rules", "anomaly_model", "access"],
+	  "include": ["settings", "value_maps", "rules", "access"],
 	  "data_sources": [
 	    {"source_id": 12, "s3_prefix": "eu/", "state": "draft", "name": null, "schedule": null,
 	     "pattern": null, "archive_pattern": null, "sftp_folder": null, "gs_prefix": null, "excel_sheet_name": null,
@@ -441,7 +439,7 @@ func TestCopyTable_DefaultsSendTheSuggestedNamesAndAnExplicitInclude(t *testing.
 	assertJSONEqual(t, e.postBodies[0], `{
 	  "name": "Orders (2)", "table_name": "orders_2",
 	  "database_name": null, "schema_name": null, "destination_id": null,
-	  "include": ["settings", "value_maps", "rules", "learned_values", "anomaly_model", "access"]
+	  "include": ["settings", "value_maps", "rules", "learned_values", "access"]
 	}`)
 }
 
@@ -741,7 +739,7 @@ func TestCopyTable_ServerConflictExitsTwo(t *testing.T) {
 func TestCopyTable_HelpNamesTheOptionsAndTheDataSourceKeys(t *testing.T) {
 	long := NewTableCommand().Long
 	for _, want := range []string{
-		"settings, value_maps, rules, learned_values, anomaly_model, access",
+		"settings, value_maps, rules, learned_values, access",
 		"name, state, schedule, pattern, archive_pattern, s3_prefix, sftp_folder, gs_prefix, excel_sheet_name",
 		"s3_secret_key, sftp_password, sftp_ssh_key, sftp_ssh_key_passphrase, gpg_private_key, gpg_passphrase, " +
 			"file_password, gs_service_account_key, dropbox_access_token, dropbox_authorization_code, simple_url",

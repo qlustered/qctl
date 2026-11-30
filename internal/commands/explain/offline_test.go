@@ -257,7 +257,7 @@ func TestExplainMachineOutputUnchanged(t *testing.T) {
 }
 
 // specWithDecoy is a synthetic OpenAPI document carrying two components: the
-// one table.md points at, and a decoy that a different page (warning.md)
+// one table.md points at, and a decoy that a different page (alert.md)
 // points at. Both are trivially small; every field below is here to be visible
 // in the golden.
 const specWithDecoy = `{
@@ -280,9 +280,9 @@ const specWithDecoy = `{
           }
         }
       },
-      "WarningSchema": {
+      "AlertSchema": {
         "type": "object",
-        "description": "Decoy: the component warning.md points at, never table.md.",
+        "description": "Decoy: the component alert.md points at, never table.md.",
         "properties": {
           "decoy_field": {"type": "string", "description": "Only the decoy has this."}
         }

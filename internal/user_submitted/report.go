@@ -37,9 +37,10 @@ import (
 // the report used to carry is still there, some with a continuation line
 // under them.
 //
+// severity is the severity the submit raised; a warning's headline says so.
 // datasetID is the table the submit targeted; the comment-thread recipe names
 // it because describe comment-thread requires one.
-func ReportSubmit(out, errOut io.Writer, kind Kind, datasetID int, result *CreateResult, probe RowProber) error {
+func ReportSubmit(out, errOut io.Writer, severity api.IssueSeverity, datasetID int, result *CreateResult, probe RowProber) error {
 	var flagged, failed []Result
 	for _, r := range result.Results {
 		if isFlagged(r) {
@@ -53,14 +54,14 @@ func ReportSubmit(out, errOut io.Writer, kind Kind, datasetID int, result *Creat
 		return submitAllFailedError(failed, probeFailures(failed, probe))
 	}
 
-	for _, line := range aggregateLines(kind, flagged) {
+	for _, line := range aggregateLines(severity, flagged) {
 		fmt.Fprintln(out, line)
 	}
 	for _, id := range createdThreadIDs(flagged) {
 		fmt.Fprintf(out, "discussion: comment-thread/%s (your --comment is its first comment)\n", id)
 		fmt.Fprintf(out, "  Next: qctl describe comment-thread %s --table-id %d\n", id, datasetID)
 	}
-	if repeats := rowsWithStatus(flagged, api.AlreadyExisted); len(repeats) > 0 {
+	if repeats := rowsWithStatus(flagged, api.UserSubmittedIssueResultSchemaStatusAlreadyExisted); len(repeats) > 0 {
 		// "Already existed" is a success — the row IS flagged — but nothing
 		// changed on it, and a re-run script deserves to know that rather than
 		// reading a bare success line as "I just did that". The rows are NAMED,
@@ -79,7 +80,7 @@ func ReportSubmit(out, errOut io.Writer, kind Kind, datasetID int, result *Creat
 
 // isFlagged reports whether r's row carries the flag: newly, or already.
 func isFlagged(r Result) bool {
-	return r.Status == api.Created || r.Status == api.AlreadyExisted
+	return r.Status == api.UserSubmittedIssueResultSchemaStatusCreated || r.Status == api.UserSubmittedIssueResultSchemaStatusAlreadyExisted
 }
 
 // createdThreadIDs returns the distinct thread ids of the created rows, sorted.
@@ -87,7 +88,7 @@ func createdThreadIDs(flagged []Result) []string {
 	seen := map[string]bool{}
 	var ids []string
 	for _, r := range flagged {
-		if r.Status != api.Created || r.ThreadID == nil {
+		if r.Status != api.UserSubmittedIssueResultSchemaStatusCreated || r.ThreadID == nil {
 			continue
 		}
 		id := r.ThreadID.String()
@@ -106,7 +107,7 @@ func createdThreadIDs(flagged []Result) []string {
 func repeatLines(flagged []Result) []string {
 	var repeats []Result
 	for _, r := range flagged {
-		if r.Status == api.AlreadyExisted {
+		if r.Status == api.UserSubmittedIssueResultSchemaStatusAlreadyExisted {
 			repeats = append(repeats, r)
 		}
 	}
@@ -131,9 +132,9 @@ func repeatLines(flagged []Result) []string {
 	return lines
 }
 
-// IssueNames returns "<kind>/<id>" for each aggregate a flagged row joined, in
+// IssueNames returns "alert/<id>" for each aggregate a flagged row joined, in
 // ascending id order: the aggregates ReportSubmit's headline names.
-func IssueNames(kind Kind, result *CreateResult) []string {
+func IssueNames(result *CreateResult) []string {
 	seen := map[int]bool{}
 	var ids []int
 	for _, r := range result.Results {
@@ -146,20 +147,21 @@ func IssueNames(kind Kind, result *CreateResult) []string {
 	sort.Ints(ids)
 	names := make([]string, 0, len(ids))
 	for _, id := range ids {
-		names = append(names, fmt.Sprintf("%s/%d", kind, id))
+		names = append(names, fmt.Sprintf("alert/%d", id))
 	}
 	return names
 }
 
 // aggregateLines renders one line per aggregate the flagged rows joined:
-// "alert/8817 flagged rows 1042, 1043".
+// "alert/8817 flagged rows 1042, 1043", with " (warning)" after the id when
+// severity is warning.
 //
 // It is a list, not a single line, because the aggregate's signature folds in
 // the OBSERVED CELL VALUES: one --comment across rows holding different values
 // mints a separate aggregate per distinct value set. That is why the wire
 // returns issue_item_ids as a list, and printing only the first would name the
 // wrong alert on half the rows.
-func aggregateLines(kind Kind, flagged []Result) []string {
+func aggregateLines(severity api.IssueSeverity, flagged []Result) []string {
 	rowsByIssue := map[int][]int{}
 	var orphans []int
 	for _, r := range flagged {
@@ -179,15 +181,19 @@ func aggregateLines(kind Kind, flagged []Result) []string {
 	}
 	sort.Ints(ids)
 
+	qualifier := ""
+	if severity == api.IssueSeverityWarning {
+		qualifier = " (warning)"
+	}
 	out := make([]string, 0, len(ids)+1)
 	for _, id := range ids {
 		rows := rowsByIssue[id]
 		sort.Ints(rows)
-		out = append(out, fmt.Sprintf("%s/%d flagged %s", kind, id, rowList(rows)))
+		out = append(out, fmt.Sprintf("alert/%d%s flagged %s", id, qualifier, rowList(rows)))
 	}
 	if len(orphans) > 0 {
 		sort.Ints(orphans)
-		out = append(out, fmt.Sprintf("%s flagged %s (the server did not name the aggregate)", kind, rowList(orphans)))
+		out = append(out, fmt.Sprintf("alert%s flagged %s (the server did not name the aggregate)", qualifier, rowList(orphans)))
 	}
 	return out
 }
@@ -284,7 +290,7 @@ func submitAllFailedError(failed []Result, findings probeFindings) error {
 	if note := findings.capNote(); note != "" {
 		fmt.Fprintf(&b, "  %s\n", note)
 	}
-	if len(rowsWithStatus(failed, api.FieldInvalid)) > 0 {
+	if len(rowsWithStatus(failed, api.UserSubmittedIssueResultSchemaStatusFieldInvalid)) > 0 {
 		b.WriteString("\na field is invalid when this table has no such field, or when it is a" +
 			" reserved column (is_deleted_, signature_, passes_validation_ and the rest)" +
 			" that no override may touch — those are refused even on a table that has them.\n" +
@@ -298,19 +304,12 @@ func submitAllFailedError(failed []Result, findings probeFindings) error {
 // ReportRetract writes the outcome of a retract and returns the command's
 // error, with the same success/failure split ReportSubmit uses.
 //
-// `retracted` describes the RECORD, not the row: the token removal only
-// matches a live quarantined row, so a row that has left quarantine still
-// reports `retracted` here. The backend logs that gap and has no status to say
-// it in, so nothing this function prints can surface it — it is stated in the
-// WARNING side's --help and resource page instead (the CAVEAT paragraph in
-// warning/retract.go's Long, and warning.md's "a successful `warning retract`
-// can leave the warning on screen" bullet). Only warnings need it: a live
-// user-submitted alert holds its row in quarantine, so the gap cannot open on
-// the alert side, and alert/retract.go and alert.md deliberately stay silent.
-func ReportRetract(out, errOut io.Writer, kind Kind, issueItemID int, result *RetractResult) error {
+// `retracted` describes the RECORD, not the row: a row that has left
+// quarantine still reports `retracted`, and nothing printed here can tell.
+func ReportRetract(out, errOut io.Writer, issueItemID int, result *RetractResult) error {
 	var retracted, failed []RetractRow
 	for _, r := range result.Results {
-		if r.Status == api.Retracted {
+		if r.Status == api.UserSubmittedIssueRetractResultSchemaStatusRetracted {
 			retracted = append(retracted, r)
 			continue
 		}
@@ -319,10 +318,10 @@ func ReportRetract(out, errOut io.Writer, kind Kind, issueItemID int, result *Re
 
 	if len(retracted) == 0 {
 		var b strings.Builder
-		fmt.Fprintf(&b, "nothing was retracted from %s/%d:\n", kind, issueItemID)
+		fmt.Fprintf(&b, "nothing was retracted from alert/%d:\n", issueItemID)
 		writeRetractRows(&b, failed)
-		fmt.Fprintf(&b, "\nno live user-submitted %s of this aggregate is on those rows — "+
-			"check the ids with: qctl describe %s %d", kind, kind, issueItemID)
+		fmt.Fprintf(&b, "\nno live user-submitted alert of this aggregate is on those rows — "+
+			"check the ids with: qctl describe alert %d", issueItemID)
 		return qerrors.NewNotFound(apierror.WithScopeNote(strings.TrimRight(b.String(), "\n")))
 	}
 
@@ -331,12 +330,12 @@ func ReportRetract(out, errOut io.Writer, kind Kind, issueItemID int, result *Re
 		rows = append(rows, r.RowID)
 	}
 	sort.Ints(rows)
-	fmt.Fprintf(out, "%s/%d retracted from %s\n", kind, issueItemID, rowList(rows))
+	fmt.Fprintf(out, "alert/%d retracted from %s\n", issueItemID, rowList(rows))
 
 	if result.IssueResolved {
-		fmt.Fprintf(out, "%s %d auto-resolved — that was its last live token.\n", kind, issueItemID)
+		fmt.Fprintf(out, "alert %d auto-resolved — that was its last live token.\n", issueItemID)
 	} else {
-		fmt.Fprintf(out, "(%s %d is still open: other rows still carry it)\n", kind, issueItemID)
+		fmt.Fprintf(out, "(alert %d is still open: other rows still carry it)\n", issueItemID)
 	}
 
 	if len(failed) > 0 {

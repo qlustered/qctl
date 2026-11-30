@@ -12,23 +12,11 @@ import (
 )
 
 // lineageCandidates is the template key of each kept item of the preview
-// that has no reason and pairs with a table rule.
+// that has no reason, pairs with a table rule and has no base_snapshot.
 func (t *templateApply) lineageCandidates() []string {
 	var keys []string
 	for _, item := range t.plan.Kept {
-		if item.Reason == nil && item.TargetObjectID != nil && *item.TargetObjectID != "" {
-			keys = append(keys, oneLine(templateItemKey(item)))
-		}
-	}
-	return keys
-}
-
-// editedOnTable is the template key of each kept item of the preview whose
-// reason is edited_on_table.
-func (t *templateApply) editedOnTable() []string {
-	var keys []string
-	for _, item := range t.plan.Kept {
-		if item.Reason != nil && *item.Reason == api.RuleMergeItemReasonEditedOnTable {
+		if item.Reason == nil && item.TargetObjectID != nil && *item.TargetObjectID != "" && item.BaseSnapshot == nil {
 			keys = append(keys, oneLine(templateItemKey(item)))
 		}
 	}
@@ -38,20 +26,11 @@ func (t *templateApply) editedOnTable() []string {
 // recordLineage ends an apply that nothingToApply stops. When
 // lineageCandidates names an item, it applies the preview with
 // t.resolutions without asking, returning the applied merge. It writes a note
-// and returns nothingToDo's result instead when editedOnTable names an item,
-// applyBlockers lists a blocker, or the server refuses the apply with 403 or
-// 409.
+// and returns nothingToDo's result instead when applyBlockers lists a blocker
+// or the server refuses the apply with 403 or 409.
 func (t *templateApply) recordLineage() (*applyResult, error) {
 	keys := t.lineageCandidates()
 	if len(keys) == 0 {
-		return t.nothingToDo()
-	}
-	if edited := t.editedOnTable(); len(edited) > 0 {
-		fmt.Fprintf(t.human, "\nLineage not recorded: %s %s edited on the table, and applying this merge would record "+
-			"the edit as the template's base, so the next change to the entry would replace the rule and undo the edit. "+
-			"A kept entry the template only adopted gets no lineage from this run, and a change to it plans conflict "+
-			"adopted_differs (resolve it with take_source in --resolutions).\n",
-			terminal.Sanitize(strings.Join(edited, ", ")), pluralWord(len(edited), "was", "were"))
 		return t.nothingToDo()
 	}
 	if blockers := t.applyBlockers(); len(blockers) > 0 {

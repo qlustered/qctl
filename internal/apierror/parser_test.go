@@ -1,6 +1,7 @@
 package apierror
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -196,6 +197,7 @@ func TestFormatListsOnlyTheSuggestionsTheMessageLacks(t *testing.T) {
 		Message:     "Cannot enable Table Rule. Wait for dry run #9 to finish, then enable the rule.",
 		ErrorCode:   "RULE_VALIDATION_REQUIRED",
 		Suggestions: []string{"Wait for dry run #9 to finish, then enable the rule.", "", "  ", "Open dry run #9 to see why it failed."},
+		Context:     json.RawMessage(`{"validation_evidence":"in_flight","dry_run_job_id":9}`),
 	}
 	want := "Cannot enable Table Rule. Wait for dry run #9 to finish, then enable the rule.\n" +
 		"Suggestions:\n" +

@@ -42,13 +42,12 @@ Apply one with 'qctl rows set-cell' on a quarantined row, or through
 match against, the recommender answers with the values the field already holds,
 which is the way to ask "what does this column normally contain?".
 
---alert-item-id or --warning-item-id names the issue that holds the cell. Its
+--alert-item-id names the alert, blocker or warning, that holds the cell. Its
 own allowed values are searched BEFORE the value mappings and the boundary
 data, and when they answer nothing else is consulted -- so the flag replaces
 the rest of the search rather than adding to it. When no cloud source was
-given the issue also supplies one as the scope. An issue id that does not exist
-is a 404 (exit 3), never an ordinary recommendation list. The two cannot be
-combined (exit 2): the server would silently let the warning win.
+given the alert also supplies one as the scope. An alert id that does not exist
+is a 404 (exit 3), never an ordinary recommendation list.
 
 --cloud-source/--cloud-source-id narrows the value mappings consulted to one
 cloud source of this table. A name is matched exactly and case-sensitively
@@ -61,9 +60,9 @@ first row.
 
 An empty list is a normal answer at exit 0. Array and JSON fields never get
 recommendations, and a field can simply have nothing to suggest. A field name
-this table does not have also answers empty rather than failing -- unless an
-issue flag is given, because the issue's allowed values are looked up by issue
-id alone and do not consult the field name at all.
+this table does not have also answers empty rather than failing -- unless
+--alert-item-id is given, because the alert's allowed values are looked up by
+its id alone and do not consult the field name at all.
 
 A recommended value of the literal NULL!~~ is the backend's SQL NULL sentinel,
 not a string to store: it is offered for every nullable field EXCEPT an array
@@ -77,7 +76,7 @@ since a masked value written back to its column is refused.
 Exit codes:
   0  answered, including an empty list
   2  bad usage, or a table that has no settings model yet
-  3  table, cloud source, alert or warning not found
+  3  table, cloud source or alert not found
   4  unauthorized — the route needs settings:read, which an external user lacks`,
 		Annotations: cmdutil.WithArgKinds(catalog.For("data"), "table"),
 		Args:        cobra.MaximumNArgs(1),
@@ -100,8 +99,7 @@ func addValueRecommendationFlags(cmd *cobra.Command) {
 	cmd.Flags().String("value", "", `Value to find replacements for (required; --value "" lists what the field already holds)`)
 	cmd.Flags().String("cloud-source", "", "Narrow the value mappings to this cloud source by NAME (exact, case-sensitive)")
 	cmdutil.RefInt(cmd.Flags(), "cloud-source-id", "cloud-source", "Narrow the value mappings to this cloud source by ID")
-	cmdutil.RefInt(cmd.Flags(), "alert-item-id", "alert", "Rank for the alert holding this cell")
-	cmdutil.RefInt(cmd.Flags(), "warning-item-id", "warning", "Rank for the warning holding this cell")
+	cmdutil.RefInt(cmd.Flags(), "alert-item-id", "alert", "Rank for the alert (blocker or warning) holding this cell")
 }
 
 // valueRecommendationTerms is the request as far as the command line alone can
@@ -112,7 +110,6 @@ type valueRecommendationTerms struct {
 	cloudSourceName string
 	cloudSourceID   int
 	alertItemID     int
-	warningItemID   int
 }
 
 // valueRecommendationFlags is every refusal this command decides from its own
@@ -135,13 +132,6 @@ type valueRecommendationTerms struct {
 // relies on when it opens an editor before the user types.
 // Testing the value would make that unreachable.
 //
-// The two issue ids are one selector, not two filters, and this is the one
-// refusal here the server does not make: it accepts both and the WARNING wins
-// outright, silently, because the recommender assigns alert_item_id first and
-// warning_item_id_ second over the same field (ValueMappingRecommender.__init__,
-// value_mapping_recommender.py). A request naming two issues can only mean the
-// caller believes both are being used.
-//
 // --cloud-source/--cloud-source-id are one selector for the ordinary reason:
 // without this the id wins and the name the user also typed is never checked
 // against it.
@@ -150,7 +140,6 @@ func valueRecommendationFlags(cmd *cobra.Command) (valueRecommendationTerms, err
 
 	if err := cmdutil.ValidateConflictingFlags(cmd,
 		[]string{"cloud-source-id", "cloud-source"},
-		[]string{"alert-item-id", "warning-item-id"},
 	); err != nil {
 		return t, err
 	}
@@ -184,9 +173,6 @@ func valueRecommendationFlags(cmd *cobra.Command) (valueRecommendationTerms, err
 			"--cloud-source cannot be empty: name the cloud source, or use --cloud-source-id <id>")
 	}
 	if t.alertItemID, _, err = cmdutil.PositiveIDFlag(cmd, "alert-item-id"); err != nil {
-		return t, err
-	}
-	if t.warningItemID, _, err = cmdutil.PositiveIDFlag(cmd, "warning-item-id"); err != nil {
 		return t, err
 	}
 	return t, nil
@@ -271,9 +257,6 @@ func valueRecommendationRequest(
 	}
 	if terms.alertItemID > 0 {
 		req.AlertItemID = &terms.alertItemID
-	}
-	if terms.warningItemID > 0 {
-		req.WarningItemID = &terms.warningItemID
 	}
 	return req, nil
 }

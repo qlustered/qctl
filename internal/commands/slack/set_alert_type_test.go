@@ -68,10 +68,10 @@ func ptr[T any](v T) *T { return &v }
 
 func slackConfigFixture(alertTypes map[string]api.SlackAlertTypeConfig) api.OrgSlackConfig {
 	return api.OrgSlackConfig{
-		BrokerFileReceived: api.SlackUseCaseConfig{Enabled: true, Channels: []api.SlackDestination{api.Ops}},
+		BrokerFileReceived: api.SlackUseCaseConfig{Enabled: true, Channels: []api.SlackDestination{api.SlackDestinationOps}},
 		AlertUnattended: api.AlertUnattendedConfig{
 			Enabled:       true,
-			Channels:      []api.SlackDestination{api.Org},
+			Channels:      []api.SlackDestination{api.SlackDestinationOrg},
 			DelayHours:    map[string]int{"blocking": 24, "file_decision": 4},
 			ReminderHours: 24,
 			AlertTypes:    alertTypes,
@@ -125,7 +125,7 @@ func TestSetAlertTypeWritesTheWholeConfigWithTheNamedEntriesChanged(t *testing.T
 	if err := json.Unmarshal([]byte((*puts)[0]), &sent); err != nil {
 		t.Fatal(err)
 	}
-	if !sent.BrokerFileReceived.Enabled || len(sent.BrokerFileReceived.Channels) != 1 || sent.BrokerFileReceived.Channels[0] != api.Ops ||
+	if !sent.BrokerFileReceived.Enabled || len(sent.BrokerFileReceived.Channels) != 1 || sent.BrokerFileReceived.Channels[0] != api.SlackDestinationOps ||
 		sent.AlertUnattended.ReminderHours != 24 || sent.AlertUnattended.DelayHours["file_decision"] != 4 {
 		t.Errorf("PUT did not carry the rest of the config unchanged: %s", (*puts)[0])
 	}

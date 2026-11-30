@@ -75,9 +75,10 @@ approved), that records your approval and releases the row only once it has
 enough approvals.
 
 To flag a specific wrong cell on a row you parked here, use 'qctl alert submit'
-(or 'qctl warning submit'). The row keeps its id across the move, so the id you
-read from 'qctl get data' is the id you flag — but the move publishes a
-reprocess and the flag is refused until that settles. Full walkthrough:
+(--severity warning for a warning). The row keeps its id across the move, so
+the id you read from 'qctl get data' is the id you flag — but the move
+publishes a reprocess and the flag is refused until that settles. Full
+walkthrough:
 qctl guide triage-alerts` + moveCommentDoc + moveOutputDoc,
 		Annotations: cmdutil.WithArgKinds(cmdutil.WithFormats(catalog.For("data"), "table", "json", "yaml"), "table"),
 		Args:        cobra.MaximumNArgs(1),

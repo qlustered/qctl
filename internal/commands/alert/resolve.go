@@ -21,7 +21,8 @@ func newResolveCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "resolve <alert-id>",
 		Short: "Resolve an alert with an action or column mappings",
-		Long: `Resolve an alert with one of the actions it offers or with column mappings.
+		Long: `Resolve an alert, of either severity, with one of the actions it offers or with
+column mappings.
 
 The action name comes from spec.actions on the alert itself:
 
@@ -31,10 +32,13 @@ The action name comes from spec.actions on the alert itself:
 qctl validates --action against the fetched alert, so an action that alert
 does not offer fails before anything is sent.
 
-Every action an alert offers is reachable, on one of two paths:
+Every action an alert offers is reachable, on one of three paths:
 
   --action <name>   an action the backend accepts with nothing but the name,
                     or with --comment for the two trash actions
+  --action <name> --row-id/--set/--reason
+                    ignore_rule_for_row and overwrite_rule_outputs, whose
+                    fields these flags supply
   -f <file>         an action that needs request fields alongside the name —
                     proceed_with_sheet_name (an Excel sheet name),
                     overwrite_value (a value plus a row selector),
@@ -43,6 +47,26 @@ Every action an alert offers is reachable, on one of two paths:
 
 --dry-run writes the manifest for one of those instead of resolving it, so the
 loop is: generate, edit, send.
+
+An alert's severity (blocker or warning) picks the field contract qctl checks
+its action against. On a warning, --action refuses an action that needs a
+field no flag supplies, naming the fields; on a blocker it sends the action
+and leaves that refusal to the backend.
+
+On a rule alert, accepting the values the rule generated for a row is
+ignore_rule_for_row, and replacing them (a warning only) is
+overwrite_rule_outputs — not 'qctl rows set-cell' on a source column:
+
+  qctl alert resolve 55 --action ignore_rule_for_row --row-id 1042 --reason "checked by hand"
+  qctl alert resolve 55 --action overwrite_rule_outputs --row-id 1042 --set region=EMEA --reason "known account"
+
+--row-id is repeatable and sends ids. --set takes <column>=<value>, repeatable,
+and each column must be one of the alert's rule_output_columns ('qctl describe
+alert <id>' shows them); qctl refuses any other with exit 2. --reason is
+recorded on each new rule ignore. Each of the three is refused with exit 2 on
+an action whose field contract, for the alert's severity, does not read its
+field. Both actions act on the named rows only: the alert stays open while
+another of its rows still needs one.
 
 trash_file trashes every file of the alert and resolves it. --file-id sends
 stored_item_id and discards only that file; the alert stays open while it
@@ -109,11 +133,9 @@ Applying locks the key columns.
 
   qctl alert resolve 9 --action apply_migration --key-columns order_id
 
-apply_migration and ignore_column_for_future_anomalies ask for confirmation.
-The latter permanently ignores the column and resolves unresolved anomaly
-alerts on the same column and settings model. --yes skips these prompts but
-keeps the migration's suggestion pre-flight. Cross-source actions resolve
-without a prompt;
+Only apply_migration asks for confirmation. --yes skips that prompt but keeps
+the migration's suggestion pre-flight. Cross-source actions resolve without a
+prompt;
 'describe alert <id>' marks their reach in NEXT ACTIONS. This includes
 value-mapping, datetime-format, and accepted-prefix actions, whose effect
 can span the table's data sources.
@@ -126,6 +148,10 @@ you asked for.
 
 The migration itself runs asynchronously — watch it with
 'qctl describe table-schema <table>'.
+
+Resolving a warning republishes its quarantined rows for reprocess, so rows
+can leave quarantine as a result. Nothing in the response says which did —
+check the table with 'qctl get data <table> --is-bad-data'.
 
 A keyword action (validation_add_a_new_keyword) can stage its rule change as
 a rule suggestion instead of applying it: behind the table's draft migration,
@@ -149,12 +175,15 @@ YAML manifest under the table and yaml formats only.`,
 		RunE:        runResolve,
 	}
 	cmd.Flags().String("action", "", "Action to resolve the alert with (see spec.actions; omit for a column-mapping --dry-run)")
-	cmd.Flags().Bool("yes", false, "Skip confirmation for apply_migration or ignore_column_for_future_anomalies")
+	cmd.Flags().Bool("yes", false, "Skip the apply_migration confirmation prompt")
 	cmd.Flags().StringP("filename", "f", "", "Path to a YAML AlertResolution manifest (may hold several --- documents)")
 	cmd.Flags().Bool("fail-fast", false, "With -f, stop at the first document that fails instead of attempting the rest")
 	cmd.Flags().Bool("dry-run", false, "Print a resolution manifest; omit --action for column mappings, then edit and re-run with -f")
 	cmdutil.RefInt(cmd.Flags(), "file-id", "file", "With --action trash_file, discard only this file of the alert (sends stored_item_id)")
 	cmd.Flags().String("comment", "", "With --action trash_file or trash_alert_associated_files: why the files are trashed (required for them)")
+	cmd.Flags().IntSlice("row-id", nil, "With ignore_rule_for_row or overwrite_rule_outputs: a row to act on (repeatable; sends ids)")
+	cmd.Flags().StringArray("set", nil, "With overwrite_rule_outputs: <column>=<value> to write, one of the rule's output columns (repeatable; sends field_name_to_value)")
+	cmd.Flags().String("reason", "", "With ignore_rule_for_row or overwrite_rule_outputs: why, recorded on each new rule ignore")
 	addKeyFlags(cmd)
 	return cmd
 }
@@ -197,11 +226,17 @@ func runResolve(cmd *cobra.Command, args []string) error {
 		fmt.Fprint(cmd.OutOrStdout(), alerts.Skeleton(alert, action, dryRunMigration(cmd, ctx, alert, action)))
 		return nil
 	}
+	if err := in.checkRowFlags(alert); err != nil {
+		return err
+	}
+	spec := in.spec()
+	if err := alerts.CheckFlagAction(alert, alerts.VerbResolve, spec); err != nil {
+		return err
+	}
 	if err := checkDependentAlert(alert); err != nil {
 		return err
 	}
 
-	spec := in.spec()
 	// The same gate the -f path runs, so an action prompts identically however
 	// it was named.
 	if err := confirmResolution(cmd, ctx, alert, spec, alerts.KeyChoiceFlags); err != nil {
@@ -226,19 +261,6 @@ func runResolve(cmd *cobra.Command, args []string) error {
 // oneFileStillOpen is why an alert stays unresolved after an action sent for
 // one of its files.
 const oneFileStillOpen = "the alert stays open while it links another file that is not trashed"
-
-// confirmIgnoreColumn confirms a permanent anomaly-column ignore and bulk resolution.
-func confirmIgnoreColumn(out io.Writer, alert *alerts.AlertFull, yes bool) error {
-	column := "this alert's column"
-	if alert.FieldName != nil && *alert.FieldName != "" {
-		column = fmt.Sprintf("column %q", *alert.FieldName)
-	}
-	return cmdutil.Confirm(out, yes,
-		fmt.Sprintf("confirmation required but stdin is not an interactive terminal — pass --yes to ignore future anomalies on %s of table %s",
-			column, alert.DatasetName),
-		fmt.Sprintf("Permanently ignore future anomalies on %s of table %s? This also resolves unresolved anomaly alerts on the same column and settings model",
-			column, alert.DatasetName))
-}
 
 // resolvedAlert is one submitted alert resolution's result.
 type resolvedAlert struct {
@@ -297,6 +319,9 @@ func reportResolved(out io.Writer, client *alerts.Client, token string, before *
 	case fileID != 0:
 		fmt.Fprintf(out, "alert %d — action %s accepted for file %d; %s\n", before.ID, action, fileID, oneFileStillOpen)
 		fmt.Fprintf(out, "  Re-read it with: qctl describe alert %d\n", before.ID)
+	case isRowAction(action):
+		fmt.Fprintf(out, "alert %d — action %s applied to the named rows; the alert stays open while another of its rows still needs it\n",
+			before.ID, action)
 	default:
 		fmt.Fprintf(out, "alert %d — action %s accepted, but the alert is still unresolved\n", before.ID, action)
 		fmt.Fprintf(out, "  Some actions only queue background work, and some finish in the web UI.\n")
@@ -311,8 +336,50 @@ func reportResolved(out io.Writer, client *alerts.Client, token string, before *
 		fmt.Fprintf(out, "\nThe migration runs asynchronously. Watch the schema with:\n")
 		fmt.Fprintf(out, "  qctl describe table-schema %d\n", before.DatasetID)
 	}
-	fmt.Fprint(out, anomalyResolutionNote(before, action))
+	if staged == nil && alerts.IsWarning(before) {
+		fmt.Fprint(out, warningNote(before, action, err == nil && isResolved(after)))
+	}
 	return newResolvedAlert(before, action, after, err, staged)
+}
+
+// isRowAction reports whether action acts on the rows a request names rather
+// than resolving the alert itself.
+func isRowAction(action string) bool {
+	return action == string(api.AlertActionIgnoreRuleForRow) || action == string(api.AlertActionOverwriteRuleOutputs)
+}
+
+// warningNote is what a resolve of warning w with action did to its rows:
+// rowActionNote for a row action, the reprocess of its quarantined rows when
+// resolved, and "" otherwise.
+func warningNote(w *alerts.AlertFull, action string, resolved bool) string {
+	switch {
+	case isRowAction(action):
+		return rowActionNote(w, action)
+	case resolved:
+		return fmt.Sprintf("\nThe warning's quarantined rows are republished for reprocess; some may go clean.\n"+
+			"  qctl get data %d --is-bad-data\n", w.DatasetID)
+	}
+	return ""
+}
+
+// rowActionNote says what a row action on warning w did to the rows it
+// named, and how to see the rule ignores it recorded.
+func rowActionNote(w *alerts.AlertFull, action string) string {
+	var b strings.Builder
+	if action == string(api.AlertActionOverwriteRuleOutputs) {
+		b.WriteString("\nThe values were written into the named rows and the warning's rule is ignored for them.\n")
+		b.WriteString("A clean row moved to quarantine first, a held row stays held, and the rows are queued for re-validation.\n")
+	} else {
+		b.WriteString("\nThe warning's rule is ignored for the named rows, which no longer carry this warning.\n")
+		b.WriteString("Their cells are unchanged; a quarantined one is queued for re-validation.\n")
+	}
+	fmt.Fprintf(&b, "Quarantined rows still carrying the warning: qctl get data %d --is-bad-data --alert-item-id %d\n",
+		w.DatasetID, w.ID)
+	if w.DataSourceModelID != nil && w.DatasetRuleID != nil {
+		fmt.Fprintf(&b, "The rule ignores: qctl get rule-ignores %d --cloud-source-id %d --rule %s\n",
+			w.DatasetID, *w.DataSourceModelID, w.DatasetRuleID.String())
+	}
+	return b.String()
 }
 
 // isResolved reports whether a re-read alert is resolved.
@@ -357,14 +424,14 @@ func loadSuggestionGate(out io.Writer, ctx *cmdutil.CommandContext, alert *alert
 		if row.State != api.SuggestionStatePending {
 			continue
 		}
-		if row.Source == api.Profiling {
+		if row.Source == api.SuggestionSourceProfiling {
 			details = append(details, api.DatasetRuleSuggestionSchema{
 				ID: row.ID, Action: row.Action, State: row.State, Source: row.Source,
 				InstanceName: row.InstanceName, IsRevalidationCandidate: row.IsRevalidationCandidate,
 			})
 			continue
 		}
-		if row.Source != api.User && row.Source != api.RecreatedPeriod {
+		if row.Source != api.SuggestionSourceUser && row.Source != api.SuggestionSourceRecreatedPeriod {
 			continue
 		}
 		detail, err := client.Get(token, alert.DatasetID, row.ID.String())
@@ -398,7 +465,7 @@ func withCarriedFits(gate alerts.SuggestionGate, alert *alerts.AlertFull, migrat
 func pendingUserCount(rows []api.DatasetRuleSuggestionTinySchema) int {
 	count := 0
 	for _, row := range rows {
-		if row.Source == api.User && row.State == api.SuggestionStatePending {
+		if row.Source == api.SuggestionSourceUser && row.State == api.SuggestionStatePending {
 			count++
 		}
 	}
@@ -434,12 +501,4 @@ func confirmMigration(cmd *cobra.Command, gate alerts.SuggestionGate, alert *ale
 		fmt.Sprintf(
 			"Apply the draft schema migration on table %d (%s)?",
 			alert.DatasetID, alert.DatasetName))
-}
-
-// anomalyResolutionNote describes the sibling resolution of a column ignore.
-func anomalyResolutionNote(a *alerts.AlertFull, action string) string {
-	if action != string(api.AlertActionIgnoreColumnForFutureAnomalies) {
-		return ""
-	}
-	return fmt.Sprintf("\nUnresolved anomaly alerts on the same column and settings model were resolved with it. See resolved anomalies with:\n  qctl get alerts --table-id %d --issue-type anomaly --resolved\n", a.DatasetID)
 }

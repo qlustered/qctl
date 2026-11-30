@@ -23,8 +23,12 @@ func NewAlertCommand() *cobra.Command {
 		Short: "Show details of a specific alert",
 		Long: `Show details of a specific alert including its configuration and affected items.
 
+An alert is a blocker or a warning; spec.severity says which. Where the issue
+came from a table rule, spec.rule_input_columns and spec.rule_output_columns
+name the columns that rule reads and writes.
+
 By default, only essential fields are shown. Use -v for full details including
-body highlights (suggested values, anomaly scores, etc.), or -vv for a raw dump
+body highlights (suggested values, allowed values, etc.), or -vv for a raw dump
 of the complete API response.
 
 For cell_override_conflict alerts, the default view includes the fix in
@@ -33,7 +37,7 @@ values use the applied column's display units; -vv keeps stored units.
 
 Verbosity levels:
   (default)  Essential fields only — omits debugging/niche fields
-  -v         Full alert details + body highlights (suggested values, anomaly scores, etc.)
+  -v         Full alert details + body highlights (suggested values, allowed values, etc.)
   -vv        Raw API response dump (all fields, useful for debugging)
 
 For a row-level alert, status.affecting_rows_count (raw_stats under -vv) comes
@@ -62,6 +66,7 @@ Example manifest returned by this command:
     id: 1
   spec:
     issue_type: MISSING_COLUMN
+    severity: blocker
     message: "Column 'email' is missing"
     dataset_id: 10
     dataset_name: user_data
@@ -239,7 +244,7 @@ func writeAlertTable(cmd *cobra.Command, manifest any, markdownFields []string, 
 // "" for a resolved alert with nothing to run, while the note keeps printing
 // there, because a resolved alert's severity was still overridden.
 func alertFooterPlain(a *alerts.AlertFull) string {
-	return alerts.RenderDeclaredSeverityPlain(a.Body, alerts.IssueClassAlert) +
+	return alerts.RenderDeclaredSeverityPlain(a) +
 		alerts.RenderFlaggedByPlain(a) +
 		alerts.RenderHeldByPlain(a.ChangeProposal, "alert") +
 		alerts.RenderNextActionsPlain(a, cmdutil.CanPrompt())
@@ -251,7 +256,7 @@ func alertFooterPlain(a *alerts.AlertFull) string {
 // leaves empty lines alone, so the two spellings are byte-identical, and this
 // one keeps each section's plain and commented forms paired in one place.
 func alertFooter(a *alerts.AlertFull) string {
-	return alerts.RenderDeclaredSeverity(a.Body, alerts.IssueClassAlert) +
+	return alerts.RenderDeclaredSeverity(a) +
 		alerts.RenderFlaggedBy(a) +
 		alerts.RenderHeldBy(a.ChangeProposal, "alert") +
 		alerts.RenderNextActions(a, cmdutil.CanPrompt())

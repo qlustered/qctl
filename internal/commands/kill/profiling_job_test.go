@@ -126,7 +126,7 @@ func sampleProfilingJobTinyForKill() api.TrainingJobTinySchema {
 		DatasetName:     "test-dataset",
 		SettingsModelID: 10,
 		State:           state,
-		Step:            api.Analysis,
+		Step:            api.TrainingJobStepAnalysis,
 		UpdatedAt:       updatedAt,
 	}
 }
@@ -140,7 +140,7 @@ func sampleProfilingJobFullForKill() api.TrainingJobFullSchema {
 		DatasetName:      "test-dataset",
 		SettingsModelID:  10,
 		State:            state,
-		Step:             api.Analysis,
+		Step:             api.TrainingJobStepAnalysis,
 		AttemptID:        1,
 		UnresolvedAlerts: 0,
 		CreatedAt:        createdAt,

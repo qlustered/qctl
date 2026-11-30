@@ -107,7 +107,7 @@ func TestRoutingQuestionIsShownAtDefaultVerbosity(t *testing.T) {
 		}
 	}
 
-	notAsked := api.NotAMember
+	notAsked := api.OutboundEmailSkipReasonNotAMember
 	empty := []string{}
 	a.Body = &api.AlertBodySchema{Reason: &reason, NotAskedReason: &notAsked, OfferedPeriodKeys: &empty}
 	body := APIResponseToManifest(&a, nil, 0).Spec.Body

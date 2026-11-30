@@ -23,6 +23,9 @@ type Index struct {
 	Servers map[string]*Observation `json:"servers,omitempty"`
 	// RemoteTags maps a MAJOR.MINOR key to the source repo's tags in it.
 	RemoteTags map[string]*TagCache `json:"remoteTags,omitempty"`
+	// Warnings maps a config.NormalizeEndpointKey server key to the last
+	// release-check warning shown for it.
+	Warnings map[string]*ShownWarning `json:"warnings,omitempty"`
 }
 
 // Installed records one installed release.
@@ -48,6 +51,13 @@ type Observation struct {
 type TagCache struct {
 	Tags      []string  `json:"tags"`
 	FetchedAt time.Time `json:"fetchedAt"`
+}
+
+// ShownWarning records one warning shown on stderr.
+type ShownWarning struct {
+	// Key identifies the warning: the same key is the same warning.
+	Key     string    `json:"key"`
+	ShownAt time.Time `json:"shownAt"`
 }
 
 // IsPinned reports whether tag is pinned.
@@ -80,6 +90,9 @@ func (ix *Index) ensureMaps() {
 	}
 	if ix.RemoteTags == nil {
 		ix.RemoteTags = map[string]*TagCache{}
+	}
+	if ix.Warnings == nil {
+		ix.Warnings = map[string]*ShownWarning{}
 	}
 }
 

@@ -74,14 +74,24 @@ var badDataOnlyHelp = map[string]string{
 		"(requires --is-bad-data)",
 	"request_state": "Filter one submission's quarantine rows: approver (default) uses to_review, flagged_by_me, approved, on_hold; " +
 		"sender uses waiting, flagged, approved, on_hold (requires --is-bad-data and --review-group-id; view set by --request-view)",
-	"problem_kind": "Filter quarantine rows to one problem group's unresolved issues: alert or warning; " +
-		"needs --problem-issue-type and --problem-dataset-rule-id or --problem-field-names (requires --is-bad-data)",
-	"problem_issue_type": "The problem group's alert or warning type; must be a type of --problem-kind " +
+	"severity": "Filter quarantine rows to one problem group's unresolved issues by severity: blocker or warning; " +
+		"needs --problem-issue-type (requires --is-bad-data). Add --problem-dataset-rule-id for a rule group " +
+		"or --problem-field-names for a field group. Omit both for a whole-row group",
+	"problem_issue_type": "The problem group's issue type; must be a type of the --severity " +
 		"(requires --is-bad-data)",
 	"problem_dataset_rule_id": "The table rule UUID of a rule's problem group; not with --problem-field-names " +
 		"(requires --is-bad-data)",
 	"problem_field_names": "A field name of a problem group with no rule (repeatable); not with --problem-dataset-rule-id " +
 		"(requires --is-bad-data)",
+	"placeholders_only": "List only the placeholder rows: records an earlier period had that are missing from this period's file " +
+		"(requires --is-bad-data)",
+}
+
+// falseIsInactive names the bad-data-only boolean parameters whose false value
+// Atlas accepts on a clean read.
+var falseIsInactive = map[string]bool{
+	"include_dataset_rule_ids": true,
+	"placeholders_only":        true,
 }
 
 // BadDataOnlyHelp returns curated help for a quarantine-only wire parameter.
@@ -122,16 +132,16 @@ func ValidateDataFilterFlags(cmd *cobra.Command, flags []Flag) error {
 // the command line, and runs before get data spends a request resolving a
 // table name or download data enqueues an export.
 //
-// --include-dataset-rule-ids=false is not active: unlike false-valued row
-// filters such as --passes-validation=false, it asks for no extra response
-// data and Atlas does not reject it.
+// --include-dataset-rule-ids=false and --placeholders-only=false are not
+// active: unlike false-valued row filters such as --passes-validation=false,
+// each is the parameter's default and Atlas does not reject it.
 func validateBadDataOnlyPairings(cmd *cobra.Command, flags []Flag) error {
 	var active []string
 	for _, flag := range flags {
 		if _, ok := badDataOnlyHelp[flag.WireName]; !ok || !cmd.Flags().Changed(flag.FlagName) {
 			continue
 		}
-		if flag.WireName == "include_dataset_rule_ids" {
+		if falseIsInactive[flag.WireName] {
 			enabled, err := cmd.Flags().GetBool(flag.FlagName)
 			if err != nil {
 				return fmt.Errorf("failed to read --%s: %w", flag.FlagName, err)

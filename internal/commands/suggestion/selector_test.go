@@ -224,7 +224,7 @@ func TestBulkSelectorCarriesFilters(t *testing.T) {
 		t.Fatalf("parseSelection: %v", err)
 	}
 	bs := sel.bulkSelector()
-	if bs.Source == nil || *bs.Source != api.Profiling {
+	if bs.Source == nil || *bs.Source != api.SuggestionSourceProfiling {
 		t.Errorf("Source = %v, want profiling", bs.Source)
 	}
 	if bs.Action == nil || *bs.Action != api.SuggestionActionCreate {

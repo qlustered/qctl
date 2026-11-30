@@ -23,6 +23,9 @@ Then change that order:
 Count the rows a rule's row filter keeps:
   qctl table-rule test-filter <rule> --table <table>
 
+Queue a validation dry run of its saved configuration:
+  qctl table-rule validate <rule> --table <table>
+
 Propose a change to its params for an approver to apply:
   qctl table-rule propose <rule> --table <table> --set-param <key>=<value>
 
@@ -31,6 +34,6 @@ A rule's configuration and state change through a manifest instead:
 		Annotations: catalog.Parent(),
 		RunE:        cmdutil.SubcommandRequired,
 	}
-	cmd.AddCommand(newMoveCommand(), newRecheckCommand(), newTestFilterCommand(), newProposeCommand())
+	cmd.AddCommand(newMoveCommand(), newRecheckCommand(), newTestFilterCommand(), newProposeCommand(), newValidateCommand())
 	return cmd
 }

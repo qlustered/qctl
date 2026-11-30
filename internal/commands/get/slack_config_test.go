@@ -35,10 +35,10 @@ func setupSlackConfigTestCommand() *cobra.Command {
 
 func slackConfigFixture(alertTypes map[string]api.SlackAlertTypeConfig) api.OrgSlackConfig {
 	return api.OrgSlackConfig{
-		BrokerFileReceived: api.SlackUseCaseConfig{Enabled: true, Channels: []api.SlackDestination{api.Ops}},
+		BrokerFileReceived: api.SlackUseCaseConfig{Enabled: true, Channels: []api.SlackDestination{api.SlackDestinationOps}},
 		AlertUnattended: api.AlertUnattendedConfig{
 			Enabled:       true,
-			Channels:      []api.SlackDestination{api.Org, api.Ops},
+			Channels:      []api.SlackDestination{api.SlackDestinationOrg, api.SlackDestinationOps},
 			DelayHours:    map[string]int{"file_decision": 4, "blocking": 24},
 			ReminderHours: 12,
 			AlertTypes:    alertTypes,

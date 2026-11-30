@@ -70,7 +70,7 @@ func TestCanUseQuickCreate(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "with anomaly_threshold - cannot use quick",
+			name: "with max_retry_count - cannot use quick",
 			manifest: &TableManifest{
 				APIVersion: pkgmanifest.APIVersionV1,
 				Kind:       "Table",
@@ -80,23 +80,23 @@ func TestCanUseQuickCreate(t *testing.T) {
 					DatabaseName:     "db",
 					TableName:        "tbl",
 					BackupSettingsID: 1,
-					AnomalyThreshold: intPtr(50),
+					MaxRetryCount:    intPtr(50),
 				},
 			},
 			want: false,
 		},
 		{
-			name: "with detect_anomalies - cannot use quick",
+			name: "with guess_datetime_format_in_ingestion - cannot use quick",
 			manifest: &TableManifest{
 				APIVersion: pkgmanifest.APIVersionV1,
 				Kind:       "Table",
 				Metadata:   pkgmanifest.Metadata{Name: "test"},
 				Spec: TableSpec{
-					DestinationID:    1,
-					DatabaseName:     "db",
-					TableName:        "tbl",
-					BackupSettingsID: 1,
-					DetectAnomalies:  boolPtr(true),
+					DestinationID:                  1,
+					DatabaseName:                   "db",
+					TableName:                      "tbl",
+					BackupSettingsID:               1,
+					GuessDatetimeFormatInIngestion: boolPtr(true),
 				},
 			},
 			want: false,
@@ -209,10 +209,8 @@ func TestCanUseQuickCreate_ExplicitZeroValuesRequireFullCreate(t *testing.T) {
 		name   string
 		mutate func(*TableSpec)
 	}{
-		{name: "zero anomaly threshold", mutate: func(spec *TableSpec) { spec.AnomalyThreshold = intPtr(0) }},
 		{name: "zero max retry count", mutate: func(spec *TableSpec) { spec.MaxRetryCount = intPtr(0) }},
 		{name: "zero max tries to fix JSON", mutate: func(spec *TableSpec) { spec.MaxTriesToFixJSON = intPtr(0) }},
-		{name: "false detect anomalies", mutate: func(spec *TableSpec) { spec.DetectAnomalies = boolPtr(false) }},
 		{name: "false strict datetime format", mutate: func(spec *TableSpec) { spec.StrictlyOneDatetimeFormatInAColumn = boolPtr(false) }},
 		{name: "false guess datetime format", mutate: func(spec *TableSpec) { spec.GuessDatetimeFormatInIngestion = boolPtr(false) }},
 		{name: "false cell move suggestions", mutate: func(spec *TableSpec) { spec.EnableCellMoveSuggestions = boolPtr(false) }},
@@ -544,28 +542,20 @@ func TestManifestToPostRequest_WithoutSettingsModel(t *testing.T) {
 
 func TestDefaultsToPostRequest(t *testing.T) {
 	defaults := &api.DataSetSchemaFullDraft{
-		AnomalyThreshold:   50,
 		MaxRetryCount:      3,
 		MaxTriesToFixJSON:  3,
 		MigrationPolicy:    api.ApplyAsap,
 		DataLoadingProcess: api.DataLoadingProcessAppend,
 		BackupKeyFormat:    "{dataset_id}/{datetime}",
-		DetectAnomalies:    boolPtr(false),
 	}
 
 	req := defaultsToPostRequest(defaults)
 
-	if req.AnomalyThreshold == nil || *req.AnomalyThreshold != 50 {
-		t.Errorf("expected AnomalyThreshold 50, got %v", req.AnomalyThreshold)
-	}
 	if req.MaxRetryCount == nil || *req.MaxRetryCount != 3 {
 		t.Errorf("expected MaxRetryCount 3, got %v", req.MaxRetryCount)
 	}
 	if req.MaxTriesToFixJSON == nil || *req.MaxTriesToFixJSON != 3 {
 		t.Errorf("expected MaxTriesToFixJSON 3, got %v", req.MaxTriesToFixJSON)
-	}
-	if req.DetectAnomalies == nil || *req.DetectAnomalies != false {
-		t.Errorf("expected DetectAnomalies false, got %v", req.DetectAnomalies)
 	}
 	// Required fields should be zero-valued (set by applyManifestOverrides)
 	if req.Name != "" {
@@ -576,12 +566,10 @@ func TestDefaultsToPostRequest(t *testing.T) {
 func TestApplyManifestOverrides(t *testing.T) {
 	// Start with defaults
 	defaults := &api.DataSetSchemaFullDraft{
-		AnomalyThreshold:   50,
 		MaxRetryCount:      3,
 		MaxTriesToFixJSON:  3,
 		MigrationPolicy:    api.ApplyAsap,
 		DataLoadingProcess: api.DataLoadingProcessAppend,
-		DetectAnomalies:    boolPtr(false),
 	}
 	req := defaultsToPostRequest(defaults)
 
@@ -596,7 +584,7 @@ func TestApplyManifestOverrides(t *testing.T) {
 				BackupSettingsID:   1,
 				MigrationPolicy:    "apply_asap",
 				DataLoadingProcess: "append",
-				// AnomalyThreshold, MaxRetryCount, MaxTriesToFixJSON are nil
+				// MaxRetryCount, MaxTriesToFixJSON are nil
 			},
 		}
 
@@ -609,14 +597,8 @@ func TestApplyManifestOverrides(t *testing.T) {
 		}
 
 		// Nil fields should keep defaults
-		if reqCopy.AnomalyThreshold == nil || *reqCopy.AnomalyThreshold != 50 {
-			t.Errorf("expected AnomalyThreshold 50 (default), got %v", reqCopy.AnomalyThreshold)
-		}
 		if reqCopy.MaxRetryCount == nil || *reqCopy.MaxRetryCount != 3 {
 			t.Errorf("expected MaxRetryCount 3 (default), got %v", reqCopy.MaxRetryCount)
-		}
-		if reqCopy.DetectAnomalies == nil || *reqCopy.DetectAnomalies != false {
-			t.Errorf("expected DetectAnomalies false (default), got %v", reqCopy.DetectAnomalies)
 		}
 	})
 
@@ -631,27 +613,19 @@ func TestApplyManifestOverrides(t *testing.T) {
 				BackupSettingsID:   1,
 				MigrationPolicy:    "apply_asap",
 				DataLoadingProcess: "append",
-				AnomalyThreshold:   intPtr(10),
 				MaxRetryCount:      intPtr(5),
-				DetectAnomalies:    boolPtr(true),
 			},
 		}
 
 		reqCopy := req
 		applyManifestOverrides(&reqCopy, manifest)
 
-		if reqCopy.AnomalyThreshold == nil || *reqCopy.AnomalyThreshold != 10 {
-			t.Errorf("expected AnomalyThreshold 10 (override), got %v", reqCopy.AnomalyThreshold)
-		}
 		if reqCopy.MaxRetryCount == nil || *reqCopy.MaxRetryCount != 5 {
 			t.Errorf("expected MaxRetryCount 5 (override), got %v", reqCopy.MaxRetryCount)
 		}
 		// MaxTriesToFixJSON should keep default since manifest didn't set it
 		if reqCopy.MaxTriesToFixJSON == nil || *reqCopy.MaxTriesToFixJSON != 3 {
 			t.Errorf("expected MaxTriesToFixJSON 3 (default), got %v", reqCopy.MaxTriesToFixJSON)
-		}
-		if reqCopy.DetectAnomalies == nil || *reqCopy.DetectAnomalies != true {
-			t.Errorf("expected DetectAnomalies true (override), got %v", reqCopy.DetectAnomalies)
 		}
 	})
 }
@@ -663,11 +637,9 @@ func TestManifestToPatchRequest_PreservesExistingValues(t *testing.T) {
 		Name:                               "bdx-insurance-test",
 		MigrationPolicy:                    "apply_asap",
 		DataLoadingProcess:                 "append",
-		AnomalyThreshold:                   80,
 		MaxRetryCount:                      5,
 		MaxTriesToFixJSON:                  100,
 		BackupKeyFormat:                    "%Y/%m/{dataset_name}",
-		DetectAnomalies:                    boolPtr(false),
 		EnableCellMoveSuggestions:          boolPtr(false),
 		EncryptRawDataDuringBackup:         boolPtr(false),
 		QuarantineRowsUntilApproved:        boolPtr(false),
@@ -698,17 +670,11 @@ func TestManifestToPatchRequest_PreservesExistingValues(t *testing.T) {
 	}
 
 	// Existing values should be preserved, not null
-	if req.AnomalyThreshold == nil || *req.AnomalyThreshold != 80 {
-		t.Errorf("AnomalyThreshold = %v, want 80 (preserved from existing)", req.AnomalyThreshold)
-	}
 	if req.MaxRetryCount == nil || *req.MaxRetryCount != 5 {
 		t.Errorf("MaxRetryCount = %v, want 5 (preserved from existing)", req.MaxRetryCount)
 	}
 	if req.MaxTriesToFixJSON == nil || *req.MaxTriesToFixJSON != 100 {
 		t.Errorf("MaxTriesToFixJSON = %v, want 100 (preserved from existing)", req.MaxTriesToFixJSON)
-	}
-	if req.DetectAnomalies == nil || *req.DetectAnomalies != false {
-		t.Errorf("DetectAnomalies = %v, want false (preserved from existing)", req.DetectAnomalies)
 	}
 	if req.BackupKeyFormat == nil || *req.BackupKeyFormat != "%Y/%m/{dataset_name}" {
 		t.Errorf("BackupKeyFormat = %v, want preserved from existing", req.BackupKeyFormat)
@@ -717,14 +683,14 @@ func TestManifestToPatchRequest_PreservesExistingValues(t *testing.T) {
 
 func TestManifestToPatchRequest_OverridesExistingValues(t *testing.T) {
 	existing := &DatasetFull{
-		ID:                 3,
-		VersionID:          2,
-		Name:               "my-table",
-		MigrationPolicy:    "apply_asap",
-		DataLoadingProcess: "append",
-		AnomalyThreshold:   80,
-		MaxRetryCount:      5,
-		DetectAnomalies:    boolPtr(false),
+		ID:                             3,
+		VersionID:                      2,
+		Name:                           "my-table",
+		MigrationPolicy:                "apply_asap",
+		DataLoadingProcess:             "append",
+		MaxTriesToFixJSON:              80,
+		MaxRetryCount:                  5,
+		GuessDatetimeFormatInIngestion: boolPtr(false),
 	}
 
 	manifest := &TableManifest{
@@ -732,10 +698,10 @@ func TestManifestToPatchRequest_OverridesExistingValues(t *testing.T) {
 		Kind:       "Table",
 		Metadata:   pkgmanifest.Metadata{Name: "my-table"},
 		Spec: TableSpec{
-			MigrationPolicy:    "apply_asap",
-			DataLoadingProcess: "append",
-			AnomalyThreshold:   intPtr(50),
-			DetectAnomalies:    boolPtr(true),
+			MigrationPolicy:                "apply_asap",
+			DataLoadingProcess:             "append",
+			MaxTriesToFixJSON:              intPtr(50),
+			GuessDatetimeFormatInIngestion: boolPtr(true),
 		},
 	}
 
@@ -745,11 +711,11 @@ func TestManifestToPatchRequest_OverridesExistingValues(t *testing.T) {
 	}
 
 	// Manifest-specified fields should override
-	if req.AnomalyThreshold == nil || *req.AnomalyThreshold != 50 {
-		t.Errorf("AnomalyThreshold = %v, want 50 (overridden by manifest)", req.AnomalyThreshold)
+	if req.MaxTriesToFixJSON == nil || *req.MaxTriesToFixJSON != 50 {
+		t.Errorf("MaxTriesToFixJSON = %v, want 50 (overridden by manifest)", req.MaxTriesToFixJSON)
 	}
-	if req.DetectAnomalies == nil || *req.DetectAnomalies != true {
-		t.Errorf("DetectAnomalies = %v, want true (overridden by manifest)", req.DetectAnomalies)
+	if req.GuessDatetimeFormatInIngestion == nil || *req.GuessDatetimeFormatInIngestion != true {
+		t.Errorf("GuessDatetimeFormatInIngestion = %v, want true (overridden by manifest)", req.GuessDatetimeFormatInIngestion)
 	}
 	// Non-specified fields should keep existing values
 	if req.MaxRetryCount == nil || *req.MaxRetryCount != 5 {
@@ -835,7 +801,7 @@ func TestQuickCreateSeesEveryManifestField(t *testing.T) {
 // nonQuickCreateValue builds the value that must make canUseQuickCreate say no.
 //
 // For a pointer field that is the ZERO pointee, not an interesting one: the
-// manifest's whole reason for pointers is that `detect_anomalies: false` is a
+// manifest's whole reason for pointers is that `guess_datetime_format_in_ingestion: false` is a
 // value a user asked for, and a check written as `*spec.X` rather than
 // `spec.X != nil` would pass on a true and fail here
 // (TestCanUseQuickCreate_ExplicitZeroValuesRequireFullCreate covers the same

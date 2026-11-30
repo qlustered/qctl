@@ -58,7 +58,7 @@ func sampleProfilingJobFull() profiling.ProfilingJobFull {
 		SettingsModelID:  30,
 		MigrationModelID: nil,
 		State:            api.TrainingJobStateFinished,
-		Step:             api.Finished,
+		Step:             api.TrainingJobStepFinished,
 		AttemptID:        1,
 		UnresolvedAlerts: 0,
 		Msg:              &msg,

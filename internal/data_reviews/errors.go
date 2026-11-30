@@ -13,8 +13,8 @@ import (
 // The backend put rule-review, data-review and cell-thread comments on one
 // model, so qctl has one implementation of the error shaping and the user
 // directory that hang off it: internal/comments. These aliases keep that an
-// implementation detail of this package, exactly as internal/rule_reviews,
-// internal/comment_threads and internal/warnings do. internal/alerts and
+// implementation detail of this package, exactly as internal/rule_reviews and
+// internal/comment_threads do. internal/alerts and
 // internal/rule_suggestions still carry verbatim copies — those are the
 // anti-pattern, and this package is deliberately not a third one.
 type (

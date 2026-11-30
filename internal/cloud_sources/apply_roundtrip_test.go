@@ -41,6 +41,7 @@ func rtOverrides() map[string]any {
 		"datetime_allowed_characters_override":                         "",
 		"datetime_formats_override":                                    nil,
 		"datetime_formats_per_column_override":                         map[string][]string{"ts": {"%Y-%m-%dT%H:%M:%S%z"}},
+		"decimal_separator_override":                                   "comma",
 		"field_name_full_conversion_override":                          map[string]string{"Straße": "street", "a<b>": "a&b"},
 		"field_name_part_conversion_override":                          map[string]string{},
 		"fields_to_expand_override":                                    []string{"payload"},
@@ -115,6 +116,7 @@ func rtLiveBody(sourceType DataSourceType) map[string]any {
 		"broker_due_days":                 nil,
 		"export_request_days":             nil,
 		"preload_row_drop_share":          0.2,
+		"preload_key_drop_share":          0.8,
 		"source_time_zone":                "UTC",
 
 		"s3_bucket":       "",
@@ -216,9 +218,12 @@ func rtCases() []rtCase {
 	preciseShare["preload_row_drop_share"] = 0.123456789
 	nullShare := rtLiveBody(DataSourceTypeS3)
 	nullShare["preload_row_drop_share"] = nil
+	nullKeyShare := rtLiveBody(DataSourceTypeS3)
+	nullKeyShare["preload_key_drop_share"] = nil
 	return []rtCase{
 		{"precise row-drop share", preciseShare},
 		{"null row-drop share", nullShare},
+		{"null key-drop share", nullKeyShare},
 		{"s3", rtLiveBody(DataSourceTypeS3)},
 		{"series", series},
 		{"series by column", seriesByColumn},

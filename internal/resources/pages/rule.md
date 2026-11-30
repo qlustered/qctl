@@ -134,7 +134,7 @@ signature: d4711f6
 
 - `apply -f <file> -o name` prints `rule/<revision-uuid>`, including an unchanged result. Several applied documents print one reference per line in file order; prose goes to stderr.
 
-- `submit rules`, `submit rules --check` and `delete rules -f` need `ops:rule:create`, which only the `ops` role (Qluster operations staff) holds; any other role, `admin` included, gets a 403 (exit 4). `enable`, `disable`, `set-default`, `delete rule`, dry runs and attaching a revision to a table need other permissions, not that one. [backend]
+- `submit rules`, `submit rules --check` and `delete rules -f` need `rule:create`, which the `admin`, `member`, `agent` and `ops` roles hold; `editor`, `read_only` and `external` get a 403 (exit 4). A deployment that runs rule code without the WebAssembly sandbox withholds `rule:create` from every role but `ops`: `qctl auth me` lists it under Withheld Permissions, and `admin`, `member` and `agent` get a 403 reading `On this deployment, only Qluster operations staff submit rule code.` `enable`, `disable`, `set-default`, `delete rule`, dry runs and attaching a revision to a table need other permissions, not that one. [backend]
 - `submit rules` and `submit rules --check` reject files above 500,000 Unicode code points with exit 2 before sending them; their Size preview counts code points, including combining marks separately.
 - Server preflight for `submit rules` and `submit rules --check` also caps each file at 500,000 UTF-8 bytes, so a file within qctl's character limit can still receive a 422 for its byte size. [backend]
 - Empty positional rule references exit 2 before authentication or requests.

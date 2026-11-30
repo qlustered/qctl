@@ -58,7 +58,7 @@ func sampleFullSuggestion(state api.SuggestionState) api.DatasetRuleSuggestionSc
 		ID:                    rsDescribeSuggestionUUID,
 		Action:                api.SuggestionActionUpdate,
 		State:                 state,
-		Source:                api.User,
+		Source:                api.SuggestionSourceUser,
 		DatasetID:             8,
 		InstanceName:          "high_confidence_dedupe",
 		OrganizationID:        uuid.MustParse(rsDescribeOrgID),

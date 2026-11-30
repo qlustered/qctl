@@ -101,11 +101,11 @@ func BuildSuggestionGate(pending []api.DatasetRuleSuggestionSchema, migrationMod
 			Name:        s.InstanceName,
 			Action:      string(s.Action),
 			IsCandidate: rule_suggestions.IsCandidate(&s),
-			IsCarried:   s.Source == api.RecreatedPeriod,
+			IsCarried:   s.Source == api.SuggestionSourceRecreatedPeriod,
 		}
 		onMigration := s.MigrationModelID != nil && *s.MigrationModelID == *migrationModelID
 		if !onMigration {
-			if (s.Source == api.User || s.Source == api.Profiling || s.Source == api.RecreatedPeriod) && !entry.IsCandidate {
+			if (s.Source == api.SuggestionSourceUser || s.Source == api.SuggestionSourceProfiling || s.Source == api.SuggestionSourceRecreatedPeriod) && !entry.IsCandidate {
 				gate.JobApply = append(gate.JobApply, entry)
 			}
 			continue

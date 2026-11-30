@@ -26,9 +26,8 @@ func (c *Client) GetData(accessToken string, datasetID int, params *api.GetDataP
 }
 
 // GetDataWithBody is GetData plus the response body exactly as the server sent
-// it, for output that must not pass through DataPage: its FieldDisplayFormats
-// and Labels have no null element, so decoding turns the null format of a
-// non-numeric column into {kind: "", decimals: null} and a null label into "".
+// it, for output that must not pass through DataPage, which drops any key it
+// does not declare.
 func (c *Client) GetDataWithBody(accessToken string, datasetID int, params *api.GetDataParams, opts ...DataQueryOption) (*DataPage, []byte, error) {
 	apiClient, err := client.New(client.Config{
 		BaseURL:     c.baseURL,
@@ -45,8 +44,12 @@ func (c *Client) GetDataWithBody(accessToken string, datasetID int, params *api.
 
 	var resp *api.GetDataResponse
 	if c.thirdParty {
+		thirdParams, convErr := thirdPartyParams[api.GetThirdPartyDataParams](params)
+		if convErr != nil {
+			return nil, nil, convErr
+		}
 		rawResponse, requestErr := apiClient.API.GetThirdPartyData(
-			context.Background(), c.organizationID, datasetID, (*api.GetThirdPartyDataParams)(params), applyDataQueryOptions(opts)...)
+			context.Background(), c.organizationID, datasetID, thirdParams, applyDataQueryOptions(opts)...)
 		err = requestErr
 		if err == nil {
 			resp, err = api.ParseGetDataResponse(rawResponse)

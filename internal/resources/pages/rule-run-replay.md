@@ -14,7 +14,10 @@ signature: 5a0e85e
 
 ## EXAMPLES
 
-    # find a rule run id: every evidence block on a row is headed "## RUN <id>"
+    # find a rule run id: a table's runs, newest first
+    qctl get rule-runs orders
+
+    # or the runs that touched one row: each evidence block is headed "## RUN <id>"
     qctl describe row 1042 --table orders
 
     # replay run 4711 over up to 1000 of the rows it wrote evidence for
@@ -37,7 +40,7 @@ signature: 5a0e85e
 
 ## GOTCHAS
 
-- rule-run ids do not have a listing of their own: `qctl describe row <row-id> --table <table>` prints one block per run that recorded a verdict for that row, headed `## RUN <id>`, and that id is what `qctl run rule-run-replay` takes.
+- `qctl run rule-run-replay` takes a rule-run id or a `rule-run/<id>` reference: `qctl get rule-runs <table>` lists a table's runs (`-o name` prints the references), and `qctl describe row <row-id> --table <table>` heads each run that recorded a verdict for that row `## RUN <id>`.
 - `--max-rows` decides WHICH rows are replayed, not only how many: the run's first that many evidence rows in row-id order are pinned, so the same cap on the same run pins the same rows and a different cap is a different sample. [backend]
 - a non-positive `--max-rows` is refused client-side with exit 2 before anything is sent — the OpenAPI generator dropped the spec's `exclusiveMinimum: 0`, so the field arrives in `internal/api` as a plain `*int` and nothing downstream would catch it until the backend's own 422.
 - launching is NOT idempotent: a second `qctl run rule-run-replay 4711` starts a second replay rather than returning the first, and the backend indexes `rule_run_id` without a uniqueness constraint, so there is nothing to make it return the earlier one; what bounds concurrent launches is a per-user cap answering 429. [backend]
@@ -55,6 +58,7 @@ signature: 5a0e85e
 
 ## SEE ALSO
 
+- `qctl explain rule-run`
 - `qctl explain dry-run-job`
 - `qctl explain data`
 - `qctl explain table-rule`

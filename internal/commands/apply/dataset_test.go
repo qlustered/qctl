@@ -59,7 +59,6 @@ func sampleDatasetFullForApply() datasets.DatasetFull {
 	orgID := types.UUID{}
 	orgID.UnmarshalText([]byte("123e4567-e89b-12d3-a456-426614174000"))
 
-	anomaly := 10
 	maxRetry := 2
 	maxTries := 1
 
@@ -73,7 +72,6 @@ func sampleDatasetFullForApply() datasets.DatasetFull {
 		MigrationPolicy:             api.ApplyAsap,
 		State:                       api.DataSetStateActive,
 		OrganizationID:              orgID,
-		AnomalyThreshold:            anomaly,
 		MaxRetryCount:               maxRetry,
 		MaxTriesToFixJSON:           maxTries,
 		BackupSettingsID:            1,
@@ -81,7 +79,6 @@ func sampleDatasetFullForApply() datasets.DatasetFull {
 		DataLoadingProcess:          api.DataLoadingProcessAppend,
 		EncryptRawDataDuringBackup:  testutil.BoolPtr(false),
 		QuarantineRowsUntilApproved: testutil.BoolPtr(false),
-		DetectAnomalies:             testutil.BoolPtr(true),
 		SettingsModel:               api.SettingsSchema{},
 		BackupSettingsList:          []api.OptionTypeSchema{},
 		DestinationsList:            []api.OptionTypeSchema{},
@@ -90,7 +87,6 @@ func sampleDatasetFullForApply() datasets.DatasetFull {
 
 func sampleDatasetDefaults() api.DataSetSchemaFullDraft {
 	return api.DataSetSchemaFullDraft{
-		AnomalyThreshold:   50,
 		MaxRetryCount:      3,
 		MaxTriesToFixJSON:  3,
 		MigrationPolicy:    api.ApplyAsap,
@@ -247,7 +243,7 @@ spec:
   database_name: analytics
   table_name: orders
   backup_settings_id: 1
-  anomaly_threshold: 10
+  max_retry_count: 2
 `)
 	root := setupApplyRoot()
 	root.SilenceUsage = true
@@ -310,7 +306,6 @@ spec:
   data_loading_process: append
   backup_settings_id: 1
   backup_key_format: "{dataset_id}/{data_source_id}"
-  anomaly_threshold: 10
   max_retry_count: 2
   max_tries_to_fix_json: 1
 `)
@@ -458,10 +453,8 @@ spec:
   table_name: orders
   backup_settings_id: 1
   backup_key_format: "{dataset_id}/{data_source_id}"
-  anomaly_threshold: 12
   max_retry_count: 4
   max_tries_to_fix_json: 2
-  detect_anomalies: true
 `)
 
 	rootCmd := setupApplyRoot()
@@ -476,8 +469,8 @@ spec:
 	if patchReq.VersionID != existing.VersionID {
 		t.Fatalf("expected version_id %d, got %d", existing.VersionID, patchReq.VersionID)
 	}
-	if patchReq.AnomalyThreshold == nil || *patchReq.AnomalyThreshold != 12 {
-		t.Fatalf("expected anomaly_threshold 12, got %+v", patchReq.AnomalyThreshold)
+	if patchReq.MaxRetryCount == nil || *patchReq.MaxRetryCount != 4 {
+		t.Fatalf("expected max_retry_count 4, got %+v", patchReq.MaxRetryCount)
 	}
 	if patchReq.MigrationPolicy == nil || *patchReq.MigrationPolicy != existing.MigrationPolicy {
 		t.Errorf("omitted migration policy changed: %v", patchReq.MigrationPolicy)
@@ -729,8 +722,8 @@ spec:
 }
 
 // TestApplyDatasetUpdateResendsStoredNumbersExactly: apply seeds its PATCH from
-// the table it reads, so the read must keep an integer past 2^53 that the two
-// map-valued fields hold, or the PATCH writes a different number back.
+// the table it reads, so the read must keep an integer past 2^53 that a
+// map-valued settings field holds, or the PATCH writes a different number back.
 func TestApplyDatasetUpdateResendsStoredNumbersExactly(t *testing.T) {
 	env := testutil.NewTestEnv(t)
 	defer env.Cleanup()
@@ -744,7 +737,6 @@ func TestApplyDatasetUpdateResendsStoredNumbersExactly(t *testing.T) {
 	// 12345678901234567 > 2^53: a float64 holds it as 12345678901234568.
 	const big = "12345678901234567"
 	existing := sampleDatasetFullForApply()
-	existing.NotAnomaliesPerColumn = &map[string]any{"account_id": []any{"BIG"}}
 	existing.SettingsModel = api.SettingsSchema{
 		ID:                                   7,
 		VersionID:                            2,
@@ -815,8 +807,7 @@ spec:
 	}
 
 	var body struct {
-		NotAnomaliesPerColumn map[string][]json.Number `json:"not_anomalies_per_column"`
-		SettingsModel         struct {
+		SettingsModel struct {
 			DefaultValueForFieldWhenCastingError map[string]json.Number `json:"default_value_for_field_when_casting_error"`
 		} `json:"settings_model"`
 	}
@@ -824,9 +815,6 @@ spec:
 	dec.UseNumber()
 	if err := dec.Decode(&body); err != nil {
 		t.Fatalf("decode the PATCH body %s: %v", patch, err)
-	}
-	if got := body.NotAnomaliesPerColumn["account_id"]; len(got) != 1 || got[0] != big {
-		t.Errorf("not_anomalies_per_column.account_id = %v, want [%s]", got, big)
 	}
 	if got := body.SettingsModel.DefaultValueForFieldWhenCastingError["account_id"]; got != big {
 		t.Errorf("settings_model.default_value_for_field_when_casting_error.account_id = %v, want %s", got, big)

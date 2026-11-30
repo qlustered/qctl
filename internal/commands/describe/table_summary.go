@@ -98,6 +98,7 @@ func fetchTableSummary(cmd *cobra.Command, ctx *cmdutil.CommandContext, tableID 
 			}
 			s.QuarantineByHold = quarantineHolds(counts)
 			s.QuarantineNotLoaded = counts.NotLoaded
+			s.QuarantinePlaceholderRows = counts.PlaceholderRows
 		}
 	}
 
@@ -209,9 +210,11 @@ func fetchTableSummary(cmd *cobra.Command, ctx *cmdutil.CommandContext, tableID 
 	}
 
 	unresolved := false
+	// Blockers only: an open warning does not hold the table up.
+	blocker := api.IssueSeverityBlocker
 	alertsClient := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
 	if page, err := alertsClient.GetAlerts(token, alerts.GetAlertsParams{
-		DatasetID: &tableID, Resolved: &unresolved, Limit: 1,
+		DatasetID: &tableID, Resolved: &unresolved, Limit: 1, Severity: &blocker,
 	}); err != nil {
 		s.Alerts.Unavailable = warn("alerts", err)
 	} else if page.TotalRows != nil {

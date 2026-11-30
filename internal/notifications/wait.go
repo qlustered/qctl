@@ -228,9 +228,9 @@ var failureProducers = map[Producer]bool{
 // outcomeTypes is the notification types a wait for p polls.
 func (p Producer) outcomeTypes() []Type {
 	if failureProducers[p] {
-		return []Type{api.FileReadyToDownload, api.FileDownloadFailed}
+		return []Type{api.NotificationTypeFileReadyToDownload, api.NotificationTypeFileDownloadFailed}
 	}
-	return []Type{api.FileReadyToDownload}
+	return []Type{api.NotificationTypeFileReadyToDownload}
 }
 
 // rejectsAction reports whether a wait for p refuses a row whose
@@ -267,8 +267,8 @@ func rowHandle(n *Notification) string {
 // checked by matchOutcome.
 func (opts WaitOptions) accepts(n *Notification) (ours, ok bool) {
 	switch n.NotificationType {
-	case api.FileReadyToDownload:
-	case api.FileDownloadFailed:
+	case api.NotificationTypeFileReadyToDownload:
+	case api.NotificationTypeFileDownloadFailed:
 		if !failureProducers[opts.Producer] {
 			return false, false
 		}
@@ -310,13 +310,13 @@ func (opts WaitOptions) accepts(n *Notification) (ours, ok bool) {
 // because the backend orders the listing last_notified_at DESC, created_at
 // DESC, id DESC.
 func matchReadyFile(rows []Notification, opts WaitOptions) *Notification {
-	return matchOutcome(rows, opts, api.FileReadyToDownload)
+	return matchOutcome(rows, opts, api.NotificationTypeFileReadyToDownload)
 }
 
 // matchFailedFile is matchReadyFile for the file_download_failed row that
 // says OUR request made no file, or nil.
 func matchFailedFile(rows []Notification, opts WaitOptions) *Notification {
-	return matchOutcome(rows, opts, api.FileDownloadFailed)
+	return matchOutcome(rows, opts, api.NotificationTypeFileDownloadFailed)
 }
 
 // matchOutcome is matchReadyFile over the rows of type typ.

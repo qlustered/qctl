@@ -11,13 +11,13 @@ import (
 func TestValidateAcceptsACompleteAction(t *testing.T) {
 	p := Present{}
 	p.Set("new_value", true)
-	if err := Validate("map_value", api.AlertActionFields["map_value"], p); err != nil {
+	if err := Validate("map_value", api.ActionFieldsFor(api.IssueSeverityBlocker, "map_value"), p); err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
 }
 
 func TestValidateRejectsAMissingRequiredField(t *testing.T) {
-	err := Validate("map_value", api.AlertActionFields["map_value"], Present{})
+	err := Validate("map_value", api.ActionFieldsFor(api.IssueSeverityBlocker, "map_value"), Present{})
 	if err == nil {
 		t.Fatal("want an error for a missing required field")
 	}
@@ -32,7 +32,7 @@ func TestValidateRejectsAMissingRequiredField(t *testing.T) {
 func TestValidateRejectsAnUnsatisfiedOneOfGroup(t *testing.T) {
 	p := Present{}
 	p.Set("new_value", true)
-	err := Validate("overwrite_value", api.AlertActionFields["overwrite_value"], p)
+	err := Validate("overwrite_value", api.ActionFieldsFor(api.IssueSeverityBlocker, "overwrite_value"), p)
 	if err == nil {
 		t.Fatal("want an error: overwrite_value needs a row selector")
 	}
@@ -48,7 +48,7 @@ func TestValidateRejectsAFieldTheActionDoesNotRead(t *testing.T) {
 	p := Present{}
 	p.Set("new_value", true)
 	p.Set("sheet_name", true)
-	err := Validate("map_value", api.AlertActionFields["map_value"], p)
+	err := Validate("map_value", api.ActionFieldsFor(api.IssueSeverityBlocker, "map_value"), p)
 	if err == nil {
 		t.Fatal("want an error: map_value does not read sheet_name")
 	}
@@ -65,7 +65,7 @@ func TestValidateRejectsAFieldTheActionDoesNotRead(t *testing.T) {
 func TestValidateReportsEveryProblemAtOnce(t *testing.T) {
 	p := Present{}
 	p.Set("sheet_name", true)
-	err := Validate("overwrite_value", api.AlertActionFields["overwrite_value"], p)
+	err := Validate("overwrite_value", api.ActionFieldsFor(api.IssueSeverityBlocker, "overwrite_value"), p)
 	if err == nil {
 		t.Fatal("want an error")
 	}
@@ -81,7 +81,7 @@ func TestValidateReportsEveryProblemAtOnce(t *testing.T) {
 func TestValidateRejectsAnyFieldOnAParameterlessAction(t *testing.T) {
 	p := Present{}
 	p.Set("new_value", true)
-	err := Validate("disable_rule", api.AlertActionFields["disable_rule"], p)
+	err := Validate("disable_rule", api.ActionFieldsFor(api.IssueSeverityBlocker, "disable_rule"), p)
 	if err == nil {
 		t.Fatal("want an error: disable_rule reads no fields")
 	}
@@ -90,5 +90,19 @@ func TestValidateRejectsAnyFieldOnAParameterlessAction(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "reads no fields") {
 		t.Errorf("message should say the action reads no fields, got %q", err)
+	}
+}
+
+// The warning contract is its own map: map_value_once is blocker-only.
+func TestValidateReadsTheWarningContract(t *testing.T) {
+	p := Present{}
+	p.Set("new_value", true)
+	p.Set("map_value_once", true)
+	if err := Validate("map_value", api.ActionFieldsFor(api.IssueSeverityBlocker, "map_value"), p); err != nil {
+		t.Fatalf("blocker map_value reads map_value_once: %v", err)
+	}
+	err := Validate("map_value", api.ActionFieldsFor(api.IssueSeverityWarning, "map_value"), p)
+	if code := qerrors.GetExitCode(err); err == nil || code != qerrors.ExitBadUsage {
+		t.Fatalf("warning map_value must refuse map_value_once with exit 2, got %v (exit %d)", err, code)
 	}
 }

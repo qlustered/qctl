@@ -24,7 +24,7 @@ func TestDescribeCloudSource_QuarantineBreakdown(t *testing.T) {
 		"passed_validation":0,"failed_validation":35,
 		"on_hold":2,"approved":0,"waiting_for_approval":4,"held_for_approval":20,
 		"held_for_approval_by_reason":{"table_setting":18,"future_reason":2},
-		"not_loaded":1
+		"not_loaded":1,"placeholder_rows":1
 	}`
 	for _, format := range []string{"table", "json", "yaml"} {
 		t.Run(format, func(t *testing.T) {
@@ -47,6 +47,7 @@ func TestDescribeCloudSource_QuarantineBreakdown(t *testing.T) {
 					"Rows:         9182 clean / 41 quarantined (0 passed validation, 35 failed validation)\n",
 					"Quarantine:   on_hold=2 approved=0 waiting_for_approval=4 held_for_approval=20 (table_setting=18 future_reason=2)\n",
 					"Not loaded:   1 duplicate copy not loaded: a reviewer kept another copy\n",
+					"Placeholders: 1 record an earlier period had that the file is missing (placeholder rows, not in the counts above)\n",
 				} {
 					if !strings.Contains(out, want) {
 						t.Errorf("summary lacks %q:\n%s", want, out)
@@ -68,6 +69,9 @@ func TestDescribeCloudSource_QuarantineBreakdown(t *testing.T) {
 			}
 			if n := summary.QuarantineNotLoaded; n == nil || *n != 1 {
 				t.Errorf("not loaded = %v, want 1", n)
+			}
+			if n := summary.QuarantinePlaceholders; n == nil || *n != 1 {
+				t.Errorf("placeholder rows = %v, want 1", n)
 			}
 		})
 	}

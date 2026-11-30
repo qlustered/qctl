@@ -57,7 +57,7 @@ const summaryDatasetJSON = `{
   "database_name": "analytics", "schema_name": "public", "table_name": "trips",
   "migration_policy": "ask_user", "data_loading_process": "append_skip_identical_rows",
   "backup_settings_id": 9, "backup_key_format": "{source}/{date}",
-  "anomaly_threshold": 5, "max_retry_count": 3, "max_tries_to_fix_json": 2,
+  "max_retry_count": 3, "max_tries_to_fix_json": 2,
   "clean_rows_count": 9182, "bad_rows_count": 41,
   "problem_domains": [{"id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "name": "Trips", "slug": "trips"}],
   "column_concepts": [{"dataset_col": "amount", "concept": {"id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "name": "Premium", "slug": "premium"}}],
@@ -272,6 +272,9 @@ func describeTableMock(t *testing.T) (*testutil.MockAPIServer, *testutil.TestEnv
 		}
 		if got := q.Get("limit"); got != "1" {
 			t.Errorf("GET /alerts: limit = %q, want \"1\"", got)
+		}
+		if got := q.Get("severity"); got != "blocker" {
+			t.Errorf("GET /alerts: open-alert count severity = %q, want \"blocker\"", got)
 		}
 		testutil.RespondJSON(w, http.StatusOK, json.RawMessage(summaryAlertsJSON))
 	})

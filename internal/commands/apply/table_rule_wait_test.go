@@ -118,7 +118,7 @@ func serveNotifications(mock *testutil.MockAPIServer, byRule ...[2]string) {
 			msg := entry[1]
 			results = append(results, api.NotificationSchema{
 				ID:               uuid.New(),
-				NotificationType: api.ValidationFailed,
+				NotificationType: api.NotificationTypeValidationFailed,
 				DatasetRuleID:    &ruleID,
 				Msg:              &msg,
 				OrganizationID:   uuid.MustParse(testOrgID),

@@ -21,6 +21,7 @@ const copyBodyTemplate = `{
 	"csv_delimiter":null, "s3_region_name":null,
 	"infer_datetime_override":false, "null_values_override":["NULL"],
 	"value_mapping_override":{}, "xls_date_mode_override":null,
+	"decimal_separator_override":"comma",
 	"s3_access_key":"unmasked-access-key", "s3_secret_key":"•••••••",
 	"sftp_password":"•••••••", "sftp_ssh_key":"•••••••",
 	"sftp_ssh_key_passphrase":"•••••••", "gpg_private_key":"•••••••",
@@ -44,7 +45,8 @@ const copyBodyExpected = `{
 	"schedule":"", "delete_source_file_after_backup":false, "sftp_port":0,
 	"chunk_size_to_read_for_header":9007199254740993, "raw_headers":[],
 	"infer_datetime_override":false, "null_values_override":["NULL"],
-	"value_mapping_override":{}, "s3_access_key":"unmasked-access-key"
+	"value_mapping_override":{}, "decimal_separator_override":"comma",
+	"s3_access_key":"unmasked-access-key"
 }`
 
 func TestBuildCopyBody(t *testing.T) {

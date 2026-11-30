@@ -22,14 +22,15 @@ func TestSpecMetadataIsNotEmpty(t *testing.T) {
 		min  int
 	}{
 		{"IssueTypeAlertActions", len(IssueTypeAlertActions), 100},
+		{"IssueTypeBlockerActions", len(IssueTypeBlockerActions), 100},
 		{"IssueTypeWarningActions", len(IssueTypeWarningActions), 40},
 		{"AlertActionFields", len(AlertActionFields), 60},
 		{"WarningActionFields", len(WarningActionFields), 10},
 		{"StringEnumValues", len(StringEnumValues), 90},
 		{"OperationPermissions", len(OperationPermissions), 300},
 		{"RolePermissions", len(RolePermissions), 5},
-		{"AlertActionCatalog.Actions", len(AlertActionCatalog.Actions), 60},
-		{"AlertActionCatalog.IssueTypes", len(AlertActionCatalog.IssueTypes), 100},
+		{"BlockerActionCatalog.Actions", len(BlockerActionCatalog.Actions), 60},
+		{"BlockerActionCatalog.IssueTypes", len(BlockerActionCatalog.IssueTypes), 100},
 		{"WarningActionCatalog.Actions", len(WarningActionCatalog.Actions), 10},
 		{"WarningActionCatalog.IssueTypes", len(WarningActionCatalog.IssueTypes), 40},
 	}
@@ -110,6 +111,7 @@ func TestIssueTypeActionsAreWellFormedAndCarryTheMigrationAlert(t *testing.T) {
 		actions map[string][]string
 	}{
 		{"IssueTypeAlertActions", IssueTypeAlertActions},
+		{"IssueTypeBlockerActions", IssueTypeBlockerActions},
 		{"IssueTypeWarningActions", IssueTypeWarningActions},
 	}
 	for _, m := range maps {
@@ -361,7 +363,7 @@ func TestActionCatalogDescribesEveryOfferedAction(t *testing.T) {
 		catalog ActionCatalog
 		offered map[string][]string
 	}{
-		{"alert", AlertActionCatalog, IssueTypeAlertActions},
+		{"blocker", BlockerActionCatalog, IssueTypeBlockerActions},
 		{"warning", WarningActionCatalog, IssueTypeWarningActions},
 	} {
 		for issueType, actions := range tc.offered {
@@ -380,10 +382,10 @@ func TestActionCatalogDescribesEveryOfferedAction(t *testing.T) {
 // for a pair the generator kept, and the action's own entry elsewhere.
 func TestActionCatalogEntryPrefersTheIssueTypeOverride(t *testing.T) {
 	overridden := 0
-	for issueType, it := range AlertActionCatalog.IssueTypes {
+	for issueType, it := range BlockerActionCatalog.IssueTypes {
 		for action, want := range it.Actions {
 			overridden++
-			got, ok := AlertActionCatalog.Entry(issueType, action)
+			got, ok := BlockerActionCatalog.Entry(issueType, action)
 			if !ok || got.Description != want.Description {
 				t.Errorf("Entry(%s, %s) = %q, want the override %q", issueType, action, got.Description, want.Description)
 			}
@@ -392,12 +394,39 @@ func TestActionCatalogEntryPrefersTheIssueTypeOverride(t *testing.T) {
 	if overridden == 0 {
 		t.Fatal("no alert issue type overrides an action entry; the generator stopped emitting them")
 	}
-	own := AlertActionCatalog.Actions["try_again"]
-	got, ok := AlertActionCatalog.Entry("bug", "try_again")
-	if _, overrides := AlertActionCatalog.IssueTypes["bug"].Actions["try_again"]; !overrides && (!ok || got.Description != own.Description) {
+	own := BlockerActionCatalog.Actions["try_again"]
+	got, ok := BlockerActionCatalog.Entry("bug", "try_again")
+	if _, overrides := BlockerActionCatalog.IssueTypes["bug"].Actions["try_again"]; !overrides && (!ok || got.Description != own.Description) {
 		t.Errorf("Entry(bug, try_again) = %q, want try_again's own entry %q", got.Description, own.Description)
 	}
-	if _, ok := AlertActionCatalog.Entry("no_such_issue_type", "try_again"); ok {
+	if _, ok := BlockerActionCatalog.Entry("no_such_issue_type", "try_again"); ok {
 		t.Error("Entry for an unknown issue type must report false")
+	}
+}
+
+// The severity lookups return the warning side for a warning and the blocker
+// side otherwise; overwrite_rule_outputs is offered on warnings only.
+func TestSeverityLookups(t *testing.T) {
+	if _, ok := ActionCatalogFor(IssueSeverityWarning).Actions["overwrite_rule_outputs"]; !ok {
+		t.Error("ActionCatalogFor(warning) lacks overwrite_rule_outputs")
+	}
+	if _, ok := ActionCatalogFor(IssueSeverityBlocker).Actions["overwrite_rule_outputs"]; ok {
+		t.Error("ActionCatalogFor(blocker) offers the warning-only overwrite_rule_outputs")
+	}
+	if got, want := len(IssueTypeActionsFor(IssueSeverityWarning)), len(IssueTypeWarningActions); got != want {
+		t.Errorf("IssueTypeActionsFor(warning) has %d types, want %d", got, want)
+	}
+	if got, want := len(IssueTypeActionsFor(IssueSeverityBlocker)), len(IssueTypeBlockerActions); got != want {
+		t.Errorf("IssueTypeActionsFor(blocker) has %d types, want %d", got, want)
+	}
+	for action, want := range WarningActionFields {
+		if got := ActionFieldsFor(IssueSeverityWarning, action); got.Note != want.Note {
+			t.Errorf("ActionFieldsFor(warning, %s) is not WarningActionFields[%s]", action, action)
+		}
+	}
+	for action, want := range AlertActionFields {
+		if got := ActionFieldsFor(IssueSeverityBlocker, action); got.Note != want.Note {
+			t.Errorf("ActionFieldsFor(blocker, %s) is not AlertActionFields[%s]", action, action)
+		}
 	}
 }

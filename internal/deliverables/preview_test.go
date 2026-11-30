@@ -32,7 +32,7 @@ func TestPreviewDecodesExactRowAndCellNumbers(t *testing.T) {
 	if got := row["nested"].(map[string]interface{})["max"]; got != json.Number("18446744073709551615") {
 		t.Errorf("nested max = %v (%T)", got, got)
 	}
-	if got := *(*result.Cells)[0].Value; got != int64(9007199254740993) {
+	if got := (*result.Cells)[0].Value; got != int64(9007199254740993) {
 		t.Errorf("cell = %v (%T)", got, got)
 	}
 }

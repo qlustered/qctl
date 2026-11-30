@@ -18,12 +18,14 @@ type DatasetRuleDisplay struct {
 	Rule                     string                      `json:"rule"`
 	RuleRevisionID           string                      `json:"rule_revision_id"`
 	Release                  string                      `json:"release"`
+	NewerRelease             *string                     `json:"newer_release,omitempty"`
 	Position                 int                         `json:"position"`
 	State                    string                      `json:"state"`
 	Filter                   string                      `json:"filter"`
 	ValidationState          *api.ValidationEvidenceKind `json:"validation_state,omitempty"`
 	PendingMigrationModelID  *int                        `json:"pending_migration_model_id,omitempty"`
 	SchemaChangeBlocksEnable bool                        `json:"schema_change_blocks_enable"`
+	ValidationBlocksEnable   bool                        `json:"validation_blocks_enable"`
 	// Severity is the rule instance's RuleSeverity policy, printed verbatim:
 	// warning, blocker or as_declared. It is not a property of any finding.
 	//
@@ -69,12 +71,14 @@ func ToDisplayList(rules []DatasetRuleTiny) []DatasetRuleDisplay {
 			Rule:                     r.FamilyName,
 			RuleRevisionID:           r.RuleRevisionID.String(),
 			Release:                  r.Release,
+			NewerRelease:             newerRelease(r.NewerReleaseAvailable, r.NewestRelease),
 			Position:                 r.Position,
 			State:                    state,
 			Filter:                   row_filters.Label(r.RowFilter),
 			ValidationState:          r.ValidationState,
 			PendingMigrationModelID:  r.PendingMigrationModelID,
 			SchemaChangeBlocksEnable: r.SchemaChangeBlocksEnable,
+			ValidationBlocksEnable:   r.ValidationBlocksEnable,
 			Severity:                 string(r.Severity),
 			Author:                   rule_versions.FormatAuthor(r.CreatedByUser),
 			CreatedAt:                r.CreatedAt,
@@ -96,16 +100,25 @@ func DetailToDisplay(d *DatasetRuleDetail) DatasetRuleDisplay {
 		Rule:                     d.FamilyName,
 		RuleRevisionID:           d.RuleRevision.ID.String(),
 		Release:                  d.RuleRevision.Release,
+		NewerRelease:             newerRelease(d.NewerReleaseAvailable, d.NewestRelease),
 		State:                    state,
 		Filter:                   row_filters.Label(d.RowFilter),
 		ValidationState:          d.ValidationState,
 		PendingMigrationModelID:  d.PendingMigrationModelID,
 		SchemaChangeBlocksEnable: d.SchemaChangeBlocksEnable,
+		ValidationBlocksEnable:   d.ValidationBlocksEnable,
 		Severity:                 string(d.Severity),
 		Author:                   rule_versions.FormatAuthor(d.CreatedByUser),
 		CreatedAt:                d.CreatedAt,
 		UpdatedAt:                d.UpdatedAt,
 	}
+}
+
+func newerRelease(available bool, release *string) *string {
+	if !available {
+		return nil
+	}
+	return release
 }
 
 // titleCase converts "pending_validation" → "Pending Validation".

@@ -249,13 +249,13 @@ func searchReplaceFlags(cmd *cobra.Command) (searchReplaceTerms, error) {
 func matchMode(regex, caseSensitive bool) api.SearchMatchMode {
 	switch {
 	case regex && caseSensitive:
-		return api.Regex
+		return api.SearchMatchModeRegex
 	case regex:
-		return api.RegexCaseInsensitive
+		return api.SearchMatchModeRegexCaseInsensitive
 	case caseSensitive:
-		return api.Contains
+		return api.SearchMatchModeContains
 	default:
-		return api.ContainsCaseInsensitive
+		return api.SearchMatchModeContainsCaseInsensitive
 	}
 }
 

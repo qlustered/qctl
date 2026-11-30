@@ -1,5 +1,5 @@
 // Package pii_reveals is the domain client for revealing one masked
-// personal-data value: a table cell, or an alert's or warning's message.
+// personal-data value: a table cell, or an alert's message.
 package pii_reveals //nolint:revive // Established package-path style in this repo (rule_reviews, comment_threads, pii_grants).
 
 import (
@@ -23,9 +23,8 @@ type Reveal = api.PiiRevealSchema
 
 // Target kinds, as the request body's kind discriminator spells them.
 const (
-	KindCell    = "cell"
-	KindAlert   = "alert"
-	KindWarning = "warning"
+	KindCell  = "cell"
+	KindAlert = "alert"
 )
 
 // CellTarget names one cell: a row of the table's clean rows, or of its
@@ -34,14 +33,9 @@ func CellTarget(rowID int, field string, isBadData bool) any {
 	return api.RevealCellSchema{Kind: KindCell, RowID: rowID, FieldName: field, IsBadData: isBadData}
 }
 
-// AlertTarget names one alert's message.
+// AlertTarget names one alert's message, blocker or warning.
 func AlertTarget(alertID int) any {
 	return api.RevealAlertSchema{Kind: KindAlert, AlertID: alertID}
-}
-
-// WarningTarget names one warning's message.
-func WarningTarget(warningID int) any {
-	return api.RevealWarningSchema{Kind: KindWarning, WarningID: warningID}
 }
 
 // Client handles HTTP requests for personal-data reveals.

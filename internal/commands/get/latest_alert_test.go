@@ -145,7 +145,7 @@ func TestLatestAlertPositionalNameReachesTheView(t *testing.T) {
 // --table <name> -- every EXAMPLE in latest-alert.md uses it, yet every other
 // test in this file passes --table-id and never exercises name resolution at
 // all. The mock server serves the real /datasets name lookup (the same
-// pattern get/warnings_test.go and get/table_rule_test.go use), so this
+// pattern get/table_rule_test.go uses), so this
 // exercises cmdutil.ResolveTableIDFromFlags's name path for real rather than
 // stubbing the resolved id -- and it is the only test that reaches
 // renderOptions.label()'s named branch and latestAlertPayload.TableName.

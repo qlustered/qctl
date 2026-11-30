@@ -16,7 +16,6 @@ import (
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
 	"github.com/qlustered/qctl/internal/testutil"
-	"github.com/qlustered/qctl/internal/warnings"
 )
 
 func writeManifest(t *testing.T, body string) string {
@@ -70,26 +69,28 @@ func TestResolveRefusesFailFastWithoutFile(t *testing.T) {
 	}
 }
 
-// The kind is spelled from warnings.WarningResolutionKind, not typed out: a
-// test carrying the literal would keep passing after a rename while the
-// friendly message it is checking pointed at a kind nobody can write.
-func TestResolveRefusesTheOtherVerbsKind(t *testing.T) {
-	newAlertTestEnv(t)
+// WarningResolution folded into AlertResolution: a manifest still carrying it
+// is refused like any other foreign kind, before any request, naming the kind
+// to write instead.
+func TestResolveRefusesTheRetiredWarningResolutionKind(t *testing.T) {
+	mock := newAlertTestEnv(t)
+	gets := 0
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts/9", func(w http.ResponseWriter, _ *http.Request) {
+		gets++
+		testutil.RespondJSON(w, http.StatusOK, mapValueAlert())
+	})
 	path := writeManifest(t, fmt.Sprintf(
-		"apiVersion: %s\nkind: %s\nmetadata:\n  id: 9\nspec:\n  action: not_anomaly\n",
-		pkgmanifest.APIVersionV1, warnings.WarningResolutionKind))
+		"apiVersion: %s\nkind: WarningResolution\nmetadata:\n  id: 9\nspec:\n  action: map_value\n  new_value: x\n",
+		pkgmanifest.APIVersionV1))
 	_, err := runAlertCommand(t, "alert", "resolve", "-f", path)
-	if err == nil {
-		t.Fatalf("want a refusal: %s belongs to `qctl warning resolve`", warnings.WarningResolutionKind)
+	if code := qerrors.GetExitCode(err); err == nil || code != qerrors.ExitBadUsage {
+		t.Fatalf("want exit %d, got %v (exit %d)", qerrors.ExitBadUsage, err, code)
 	}
-	if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
-		t.Errorf("exit code = %d, want %d", code, qerrors.ExitBadUsage)
+	if !strings.Contains(err.Error(), alerts.AlertResolutionKind) {
+		t.Errorf("message should name the kind to write, got %q", err)
 	}
-	if !strings.Contains(err.Error(), "warning resolve") {
-		t.Errorf("message should name the other verb, got %q", err)
-	}
-	if !strings.Contains(err.Error(), warnings.WarningResolutionKind) {
-		t.Errorf("message should name the kind it rejected, got %q", err)
+	if gets != 0 {
+		t.Errorf("alert reads = %d, want none for a refused kind", gets)
 	}
 }
 
@@ -147,8 +148,8 @@ func TestResolveFileDrivesAParameterizedAction(t *testing.T) {
 	}
 }
 
-// map_value_once is alert-only, and the alert side keeps sending it:
-// `qctl warning resolve -f` refusing the key must not leak into this verb.
+// map_value_once is blocker-only: a blocker keeps sending it, while the
+// warning contract refuses it (TestWarningResolveFileAppliesTheWarningContract).
 func TestResolveFileSendsMapValueOnce(t *testing.T) {
 	mock := newAlertTestEnv(t)
 	registerResolvingGetAlert(mock, mapValueAlert())
@@ -300,7 +301,7 @@ func mapValueAlertWithID(id int) alerts.AlertFull {
 		ID:               id,
 		DatasetID:        42,
 		DatasetName:      "orders",
-		IssueType:        api.AlertTypeAnomaly,
+		IssueType:        api.AlertTypeValidation,
 		Resolved:         &resolved,
 		FieldName:        strPtrForTest("amount"),
 		FieldValue:       strPtrForTest("1,420.00"),

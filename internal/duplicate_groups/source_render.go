@@ -6,6 +6,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/terminal"
 )
 
@@ -105,6 +106,19 @@ func MemberSources(members []SourceMember) []int {
 	}
 	sort.Ints(ids)
 	return ids
+}
+
+// SplitDeleted is members split into those with no DeletedAt and those with
+// one, each in its original order.
+func SplitDeleted(members []SourceMember) (live, deleted []SourceMember) {
+	for _, m := range members {
+		if m.DeletedAt == nil {
+			live = append(live, m)
+		} else {
+			deleted = append(deleted, m)
+		}
+	}
+	return live, deleted
 }
 
 // RenderSourceDetail is the describe duplicate-group --sender text payload for
@@ -226,27 +240,61 @@ func renderSourceDecision(b *strings.Builder, g *SourceGroup) {
 }
 
 func renderSourceMembers(b *strings.Builder, members []SourceMember) {
-	fmt.Fprintf(b, "\nYOUR COPIES (%d)\n", len(members))
-	if len(members) == 0 {
+	live, deleted := SplitDeleted(members)
+	fmt.Fprintf(b, "\nYOUR COPIES (%d)\n", len(live))
+	if len(live) > 0 {
+		w := tabwriter.NewWriter(b, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(w, "  MEMBER\tROW\tSOURCE\tFILE\tFILE-ROW\tLOCATION\tOUTCOME")
+		for _, m := range live {
+			file, fileRow := memberFile(m)
+			outcome := "-"
+			if m.Outcome != nil {
+				outcome = terminal.Sanitize(string(*m.Outcome))
+			}
+			fmt.Fprintf(w, "  %d\t%d\t%d\t%s\t%s\t%s\t%s\n", m.ID, m.RowID, m.DataSourceModelID, file, fileRow,
+				terminal.Sanitize(string(m.Location)), outcome)
+		}
+		_ = w.Flush()
+	}
+	if len(deleted) == 0 {
 		return
 	}
+	fmt.Fprintf(b, "\nYOUR DELETED COPIES (%d)\n", len(deleted))
 	w := tabwriter.NewWriter(b, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "  MEMBER\tROW\tSOURCE\tFILE\tFILE-ROW\tLOCATION\tOUTCOME")
-	for _, m := range members {
-		file, fileRow, outcome := "-", "-", "-"
-		if m.StoredItemID != nil {
-			file = fmt.Sprintf("file/%d", *m.StoredItemID)
-		}
-		if m.FileRowNumber != nil {
-			fileRow = fmt.Sprint(*m.FileRowNumber)
-		}
-		if m.Outcome != nil {
-			outcome = terminal.Sanitize(string(*m.Outcome))
-		}
+	fmt.Fprintln(w, "  MEMBER\tROW\tSOURCE\tFILE\tFILE-ROW\tDELETED-BY\tDELETED")
+	for _, m := range deleted {
+		file, fileRow := memberFile(m)
 		fmt.Fprintf(w, "  %d\t%d\t%d\t%s\t%s\t%s\t%s\n", m.ID, m.RowID, m.DataSourceModelID, file, fileRow,
-			terminal.Sanitize(string(m.Location)), outcome)
+			deleterText(m.DeletedBy), stamp(*m.DeletedAt))
 	}
 	_ = w.Flush()
+}
+
+// memberFile is m's "file/<id>" and file row number, each "-" when unset.
+func memberFile(m SourceMember) (file, fileRow string) {
+	file, fileRow = "-", "-"
+	if m.StoredItemID != nil {
+		file = fmt.Sprintf("file/%d", *m.StoredItemID)
+	}
+	if m.FileRowNumber != nil {
+		fileRow = fmt.Sprint(*m.FileRowNumber)
+	}
+	return file, fileRow
+}
+
+// deleterText is u's "First Last", else its email, else its id, sanitized;
+// "-" for nil.
+func deleterText(u *api.UserInfoTinySchema) string {
+	if u == nil {
+		return "-"
+	}
+	if name := strings.TrimSpace(strings.TrimSpace(u.FirstName) + " " + strings.TrimSpace(u.LastName)); name != "" {
+		return terminal.Sanitize(name)
+	}
+	if u.Email != "" {
+		return terminal.Sanitize(u.Email)
+	}
+	return u.ID.String()
 }
 
 func renderSourceResponses(b *strings.Builder, title string, responses []SourceResponse) {
@@ -282,47 +330,66 @@ func renderSourceDiscussion(b *strings.Builder, tableID int, g *SourceGroup) {
 
 // SourceNextActions is the NEXT ACTIONS block for g as its sender sees it:
 // the respond and withdraw-response commands, or why the caller may not
-// respond.
+// respond. Only the cloud sources of g's undeleted members are offered.
 func SourceNextActions(tableID int, g *SourceGroup) string {
 	c := &g.Caller
+	live, _ := SplitDeleted(g.Members)
 	var lines []string
 	if !c.CanRespond {
-		lines = append(lines, "  "+respondRefusalText(c.Reason))
-	} else {
-		source := ""
-		if ids := MemberSources(g.Members); len(ids) > 1 {
-			source = " --cloud-source-id <id>"
-			names := make([]string, len(ids))
-			for i, id := range ids {
-				names[i] = fmt.Sprint(id)
-			}
-			lines = append(lines, "  # your copies are on cloud sources "+strings.Join(names, ", ")+
-				": name the one you answer for")
-		}
-		sel := fmt.Sprintf("%s --kind %%s --comment <text>%s --table-id %d", g.ID, source, tableID)
-		lines = append(lines,
-			"  qctl duplicate-group respond "+fmt.Sprintf(sel, "separate-rows")+
-				"   # ask that the copies load as separate rows: a request, not a decision; the table's reviewers decide",
-			"  qctl duplicate-group respond "+fmt.Sprintf(sel, "corrected-file-follows")+
-				"   # say a corrected file will follow")
-		if len(g.Responses) > 0 {
-			lines = append(lines, "  # a new response replaces its cloud source's live one")
-		}
-		for _, r := range g.Responses {
-			lines = append(lines, fmt.Sprintf("  qctl duplicate-group withdraw-response %s %s --table-id %d   # withdraw the live %s",
-				g.ID, r.ID, tableID, terminal.Sanitize(string(r.Kind))))
-		}
+		lines = append(lines, "  "+respondRefusalText(c.Reason, len(live) == 0 && len(g.Members) > 0))
+		return "\nNEXT ACTIONS\n" + strings.Join(lines, "\n") + "\n"
 	}
+	ids := MemberSources(live)
+	source := ""
+	if len(ids) > 1 {
+		source = " --cloud-source-id <id>"
+		names := make([]string, len(ids))
+		for i, id := range ids {
+			names[i] = fmt.Sprint(id)
+		}
+		lines = append(lines, "  # your copies are on cloud sources "+strings.Join(names, ", ")+
+			": name the one you answer for")
+	}
+	sel := fmt.Sprintf("%s --kind %%s --comment <text>%s --table-id %d", g.ID, source, tableID)
+	lines = append(lines,
+		"  qctl duplicate-group respond "+fmt.Sprintf(sel, "separate-rows")+
+			"   # ask that the copies load as separate rows: a request, not a decision; the table's reviewers decide",
+		"  qctl duplicate-group respond "+fmt.Sprintf(sel, "corrected-file-follows")+
+			"   # say a corrected file will follow")
+	offered := map[int]bool{}
+	for _, id := range ids {
+		offered[id] = true
+	}
+	var withdraw, stranded []string
+	for _, r := range g.Responses {
+		kind := terminal.Sanitize(string(r.Kind))
+		if offered[r.DataSourceModelID] {
+			withdraw = append(withdraw, fmt.Sprintf("  qctl duplicate-group withdraw-response %s %s --table-id %d   # withdraw the live %s",
+				g.ID, r.ID, tableID, kind))
+			continue
+		}
+		stranded = append(stranded, fmt.Sprintf("  # cloud-source/%d has no undeleted copy of yours in the group: "+
+			"its live %s can be neither replaced nor withdrawn", r.DataSourceModelID, kind))
+	}
+	if len(withdraw) > 0 {
+		lines = append(lines, "  # a new response replaces its cloud source's live one")
+	}
+	lines = append(lines, withdraw...)
+	lines = append(lines, stranded...)
 	return "\nNEXT ACTIONS\n" + strings.Join(lines, "\n") + "\n"
 }
 
-// respondRefusalText explains why the caller may not respond.
-func respondRefusalText(reason *RespondRefusal) string {
+// respondRefusalText explains why the caller may not respond; allDeleted
+// reads not_permitted as every copy of the caller's being deleted.
+func respondRefusalText(reason *RespondRefusal, allDeleted bool) string {
 	if reason == nil {
 		return "you may not respond on this group"
 	}
 	switch *reason {
 	case "not_permitted":
+		if allDeleted {
+			return "you may not respond: every copy of yours in the group is deleted, so it takes no response from you"
+		}
 		return "you may not respond: responding needs DATASET_INGEST_UPLOAD, which every role but read_only has " +
 			"and a read_only grant on the table withholds"
 	case "ended":

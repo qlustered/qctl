@@ -99,6 +99,7 @@ func RenderNextActionsPlain(a *AlertFull, canPrompt bool) string {
 	b.WriteString(rowFilterLine(a))
 	b.WriteString(duplicateGroupLines(a))
 	b.WriteString(lateFileLines(a))
+	b.WriteString(warningRowsLine(a))
 	return b.String()
 }
 
@@ -141,10 +142,10 @@ func FindDuplicateGroupCommand(a *AlertFull, row string) string {
 	return fmt.Sprintf("qctl get duplicate-groups --table-id %d --row-id <a %s row's id>", a.DatasetID, row)
 }
 
-// duplicateGroupLines is the route from a duplicate-group hold alert to its
-// group, and "" for any other alert.
+// duplicateGroupLines is the route from a duplicate-group hold blocker to its
+// group, and "" for any other issue.
 func duplicateGroupLines(a *AlertFull) string {
-	if !IsDuplicateGroupHold(a.IssueType) {
+	if !IsDuplicateGroupHold(a.IssueType) || IsWarning(a) {
 		return ""
 	}
 	if a.IssueType == api.AlertTypeDuplicateNotLoaded {
@@ -188,26 +189,27 @@ func writeActionLines(b *strings.Builder, a *AlertFull, action string, canPrompt
 	// --yes), and where the caller can do neither the line names the
 	// action instead of a command that would be refused.
 	mode := ModeOf(a.ActionModes, action)
-	verb := "resolve"
+	verb := VerbResolve
 	if mode == api.ActionModePropose {
-		verb = "propose"
+		verb = VerbPropose
 	}
 	switch {
 	case mode == api.ActionModeNone:
 		b.WriteString(NotOpenLine(action))
-	case NeedsManifest(action):
+	case NeedsManifest(a.Severity, verb, action):
 		fmt.Fprintf(b, "  qctl alert %s %d --action %s --dry-run\n", verb, a.ID, action)
 		// Keep naming the fields: the manifest is editable and the reader
 		// has to know what to fill in. (The older line sent them to the web
 		// UI, which stopped being true when --dry-run shipped.)
 		fmt.Fprintf(b, "    needs extra input (%s) that --action alone cannot supply, so the\n",
-			strings.Join(ManifestInputNames(action), ", "))
+			strings.Join(ManifestInputNames(a.Severity, verb, action), ", "))
 		b.WriteString("    runnable form is the generator above — edit what it writes, then:\n")
 		fmt.Fprintf(b, "      qctl alert %s -f <file>\n", verb)
 	case mode == api.ActionModePropose:
-		fmt.Fprintf(b, "  qctl alert propose %d --action %s%s\n", a.ID, action, RequiredFlagArgs(action))
+		fmt.Fprintf(b, "  qctl alert propose %d --action %s%s\n", a.ID, action, RequiredFlagArgs(a.Severity, verb, action))
 	default:
-		fmt.Fprintf(b, "  qctl alert resolve %d --action %s%s%s\n", a.ID, action, RequiredFlagArgs(action), YesFlag(action, canPrompt))
+		fmt.Fprintf(b, "  %s%s\n", FlagForm(a, action), YesFlag(action, canPrompt))
+		b.WriteString(ruleOutputsNote(a, action))
 	}
 	if action == string(api.AlertActionApplyMigration) && mode != api.ActionModeNone {
 		_, note := ApplyMigrationKeyArgs(a.DatasetID, nil, false)
@@ -216,10 +218,10 @@ func writeActionLines(b *strings.Builder, a *AlertFull, action string, canPrompt
 	if mode == api.ActionModePropose {
 		b.WriteString(ProposeNote(a.ChangeProposal, "alert"))
 	}
-	if entry, ok := api.AlertActionCatalog.Entry(string(a.IssueType), action); ok {
+	if entry, ok := api.ActionCatalogFor(a.Severity).Entry(string(a.IssueType), action); ok {
 		b.WriteString(CatalogNote(entry))
 	}
-	b.WriteString(backendActionNote(action))
+	b.WriteString(backendActionNote(a.Severity, action))
 	// Per action, like the needs-input line above. upgrade_rule_revision
 	// creates a replacement rule; sending it twice is what
 	// RULE_UPGRADE_REPLACEMENT_EXISTS refuses. Nothing on the resolve path
@@ -230,11 +232,20 @@ func writeActionLines(b *strings.Builder, a *AlertFull, action string, canPrompt
 		b.WriteString("    not idempotent — do not re-send it after a partial failure\n")
 	}
 	b.WriteString(renderRelatedAlertEffect(a, action))
-	b.WriteString(fanOutNote(action))
-	if action == string(api.AlertActionIgnoreColumnForFutureAnomalies) && Resolves(mode) {
-		b.WriteString("    BULK — permanently ignores the column and resolves unresolved anomaly\n")
-		b.WriteString("    alerts on the same column and settings model; prompts unless --yes\n")
+	b.WriteString(fanOutNote(a.Severity, action))
+}
+
+// ruleOutputsNote names the columns --set takes when action is
+// overwrite_rule_outputs and a carries rule_output_columns, and is ""
+// otherwise.
+func ruleOutputsNote(a *AlertFull, action string) string {
+	if action != string(api.AlertActionOverwriteRuleOutputs) || a.RuleOutputColumns == nil {
+		return ""
 	}
+	if len(*a.RuleOutputColumns) == 0 {
+		return "    the rule writes no column, so --set has nothing to take\n"
+	}
+	return fmt.Sprintf("    --set takes the rule's output columns: %s\n", strings.Join(*a.RuleOutputColumns, ", "))
 }
 
 // fieldNamesResolutionLines is the column-mapping entry of the footer, in the
@@ -260,20 +271,21 @@ func fieldNamesResolutionLines(a *AlertFull) string {
 			b.WriteString(ProposeNote(a.ChangeProposal, "alert"))
 		}
 	}
-	if it, ok := api.AlertActionCatalog.IssueTypes[string(a.IssueType)]; ok && it.FieldNamesResolution != nil {
+	if it, ok := api.ActionCatalogFor(a.Severity).IssueTypes[string(a.IssueType)]; ok && it.FieldNamesResolution != nil {
 		b.WriteString(CatalogNote(*it.FieldNamesResolution))
 	}
 	return b.String()
 }
 
-// backendActionNote returns the backend's note on action, indented, for the
-// actions whose outcome it spells out, and "" for the rest.
-func backendActionNote(action string) string {
+// backendActionNote returns the backend's note on action for an issue of
+// severity, indented, for the actions whose outcome it spells out, and "" for
+// the rest.
+func backendActionNote(severity api.IssueSeverity, action string) string {
 	switch api.AlertAction(action) {
 	case api.AlertActionDiscardCellOverride, api.AlertActionReapplyCellOverride,
 		api.AlertActionReleaseHeldFile, api.AlertActionRejectHeldFile, api.AlertActionSendHeldFileToPeriod,
 		api.AlertActionUseHeldEmailFile, api.AlertActionRejectHeldEmailFile:
-		return "    " + api.AlertActionFields[action].Note + "\n"
+		return "    " + api.ActionFieldsFor(severity, action).Note + "\n"
 	default:
 		return ""
 	}
@@ -302,15 +314,16 @@ func lateFileLines(a *AlertFull) string {
 			source, cmdutil.ShellArg(*a.Body.PeriodKey))
 }
 
-// fanOutNote describes the cross-source reach of a listed action.
-func fanOutNote(action string) string {
+// fanOutNote describes the cross-source reach of a listed action on an issue
+// of severity.
+func fanOutNote(severity api.IssueSeverity, action string) string {
 	if !FansOutAcrossSources(action) {
 		return ""
 	}
 	if noun := AcceptedPrefix(action); noun != "" {
 		return PrefixFanOutNote(noun) + "\n"
 	}
-	if api.AlertActionFields[action].NeedsInput() {
+	if api.ActionFieldsFor(severity, action).NeedsInput() {
 		return "    also resolves this issue on the table's other data sources,\n" +
 			"    limited to this issue's cloud source for external users,\n" +
 			"    and learns a setting the backend reuses on FUTURE data\n"
@@ -320,8 +333,7 @@ func fanOutNote(action string) string {
 }
 
 // PrefixFanOutNote is the NEXT ACTIONS annotation for an action AcceptedPrefix
-// names, given that name, with no trailing newline. The warning footer prints
-// the same lines.
+// names, given that name, with no trailing newline.
 func PrefixFanOutNote(noun string) string {
 	return "    also resolves every open alert and warning of this type whose value\n" +
 		fmt.Sprintf("    carries the %s you accept, on any of the table's data sources,\n", noun) +
@@ -363,11 +375,10 @@ func formatAlertIDs(ids []int) string {
 	return strings.Join(formatted, ", ")
 }
 
-// rowFilterLine is the route from an alert to the quarantine rows it holds:
-// the twin of the trailer warnings.RenderNextActions prints for a warning's
-// rows. It is per-alert, not per-action — the rows are what the alert is
-// ABOUT, so they belong to no single action — and it returns "" for an alert
-// that holds none.
+// rowFilterLine is the route from a blocker to the quarantine rows it holds.
+// It is per-alert, not per-action — the rows are what the alert is ABOUT, so
+// they belong to no single action — and it returns "" for a warning, which
+// holds no row, and for a blocker that holds none.
 //
 // GATED ON IsRowLevel, which is "muted" in the backend's own vocabulary (the
 // get_alerts_core docstring in atlas capi/capi/views/alert_view_core.py
@@ -393,9 +404,19 @@ func formatAlertIDs(ids []int) string {
 // to keep a row visible under this filter while it is queued for reprocessing
 // and its token has been cleared.
 func rowFilterLine(a *AlertFull) string {
-	if !a.IsRowLevel {
+	if !a.IsRowLevel || IsWarning(a) {
 		return ""
 	}
 	return fmt.Sprintf("the quarantine rows this alert holds: qctl get data %d --is-bad-data --alert-item-id %d\n",
+		a.DatasetID, a.ID)
+}
+
+// warningRowsLine is the footer line for a warning naming the quarantined
+// rows that resolving it republishes for reprocess, and "" for a blocker.
+func warningRowsLine(a *AlertFull) string {
+	if !IsWarning(a) {
+		return ""
+	}
+	return fmt.Sprintf("resolving republishes this warning's quarantined rows: qctl get data %d --is-bad-data --alert-item-id %d\n",
 		a.DatasetID, a.ID)
 }

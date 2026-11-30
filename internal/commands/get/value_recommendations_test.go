@@ -154,13 +154,12 @@ func TestGetValueRecommendations_BareLookupSendsTheTableAsDatasetID(t *testing.T
 	if sent["value"] != "CA" {
 		t.Errorf("value = %v, want CA", sent["value"])
 	}
-	assertNulls(t, sent, "settings_model_id", "data_source_model_id", "alert_item_id", "warning_item_id_")
+	assertNulls(t, sent, "settings_model_id", "data_source_model_id", "alert_item_id")
 
-	// The trailing underscore is the backend's own spelling. A rename here
-	// would send the warning id into a field the recommender never reads, and
-	// the route would answer 200 with a silently unscoped list.
-	if !strings.Contains(e.bodies[0], `"warning_item_id_"`) {
-		t.Errorf("body does not carry warning_item_id_ under its wire name: %s", e.bodies[0])
+	// warning_item_id_ left the request with the issue merge: alert_item_id
+	// names either severity.
+	if strings.Contains(e.bodies[0], "warning_item_id") {
+		t.Errorf("body carries the removed warning_item_id_ field: %s", e.bodies[0])
 	}
 
 	for _, want := range []string{"VALUE", "STRONG", "California", "Canada"} {
@@ -220,7 +219,7 @@ func TestGetValueRecommendations_CloudSourceIDIsPassedThroughUnresolved(t *testi
 	if sent["data_source_model_id"] != float64(9) {
 		t.Errorf("data_source_model_id = %v, want 9", sent["data_source_model_id"])
 	}
-	assertNulls(t, sent, "alert_item_id", "warning_item_id_", "settings_model_id")
+	assertNulls(t, sent, "alert_item_id", "settings_model_id")
 }
 
 // --cloud-source is a NAME, and the resolver scopes the search by dataset_id
@@ -249,35 +248,21 @@ func TestGetValueRecommendations_CloudSourceNameIsResolvedWithinTheTable(t *test
 	}
 }
 
-// The two issue flags, each on its own, so a value leaking into the other
-// field could not hide behind a sibling that serialized correctly.
-func TestGetValueRecommendations_IssueIDsRideUnderTheirOwnWireNames(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		flag   string
-		set    string
-		unset  string
-		wantID float64
-	}{
-		{"alert", "--alert-item-id", "alert_item_id", "warning_item_id_", 8817},
-		{"warning", "--warning-item-id", "warning_item_id_", "alert_item_id", 991},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			e := newRecommendEnv(t, http.StatusOK, recommendTwoValues)
+// --alert-item-id rides under alert_item_id for an alert of either severity;
+// there is no second issue field for it to leak into.
+func TestGetValueRecommendations_AlertItemIDRidesUnderItsWireName(t *testing.T) {
+	e := newRecommendEnv(t, http.StatusOK, recommendTwoValues)
 
-			id := "8817"
-			if tc.name == "warning" {
-				id = "991"
-			}
-			if _, _, err := e.run(t, "orders", "--field", "state", "--value", "Calif.", tc.flag, id); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			sent := e.sent(t)
-			if sent[tc.set] != tc.wantID {
-				t.Errorf("%s = %v, want %v", tc.set, sent[tc.set], tc.wantID)
-			}
-			assertNulls(t, sent, tc.unset, "data_source_model_id")
-		})
+	if _, _, err := e.run(t, "orders", "--field", "state", "--value", "Calif.", "--alert-item-id", "8817"); err != nil {
+		t.Fatalf("exit code = %d, err = %v", qerrors.GetExitCode(err), err)
+	}
+	sent := e.sent(t)
+	if sent["alert_item_id"] != float64(8817) {
+		t.Errorf("alert_item_id = %v, want 8817", sent["alert_item_id"])
+	}
+	assertNulls(t, sent, "data_source_model_id")
+	if strings.Contains(e.bodies[0], "warning_item_id") {
+		t.Errorf("body carries the removed warning_item_id_ field: %s", e.bodies[0])
 	}
 }
 
@@ -292,8 +277,8 @@ func TestGetValueRecommendations_FlagRefusalsExitTwoWithoutARequest(t *testing.T
 		name string
 		args []string
 	}{
-		{"both issue flags", []string{"orders", "--field", "state", "--value", "CA",
-			"--alert-item-id", "1", "--warning-item-id", "2"}},
+		{"removed --warning-item-id", []string{"orders", "--field", "state", "--value", "CA",
+			"--warning-item-id", "2"}},
 		{"both source flags", []string{"orders", "--field", "state", "--value", "CA",
 			"--cloud-source", "s3-nightly", "--cloud-source-id", "7"}},
 		{"no --field", []string{"orders", "--value", "CA"}},
@@ -307,8 +292,8 @@ func TestGetValueRecommendations_FlagRefusalsExitTwoWithoutARequest(t *testing.T
 			"--cloud-source-id", "-1"}},
 		{"zero --alert-item-id", []string{"orders", "--field", "state", "--value", "CA",
 			"--alert-item-id", "0"}},
-		{"negative --warning-item-id", []string{"orders", "--field", "state", "--value", "CA",
-			"--warning-item-id", "-5"}},
+		{"negative --alert-item-id", []string{"orders", "--field", "state", "--value", "CA",
+			"--alert-item-id", "-5"}},
 		{"two tables", []string{"orders", "--table", "trips", "--field", "state", "--value", "CA"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -553,9 +538,9 @@ func TestGetValueRecommendations_ServerErrorsCarryTheirExitCodes(t *testing.T) {
 	}
 }
 
-// An explicit issue id selects a different recommendation path. A miss must
+// An explicit alert id selects a different recommendation path. A miss must
 // therefore stay distinguishable from the ordinary list the route would have
-// produced without that issue, for both wire spellings.
+// produced without that alert.
 func TestGetValueRecommendations_MissingIssueExitsNotFound(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -564,7 +549,6 @@ func TestGetValueRecommendations_MissingIssueExitsNotFound(t *testing.T) {
 		message string
 	}{
 		{"alert", "--alert-item-id", "alert_item_id", "Alert not found."},
-		{"warning", "--warning-item-id", "warning_item_id_", "Warning not found."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newRecommendEnv(t, http.StatusNotFound,

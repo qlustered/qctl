@@ -201,8 +201,9 @@ func TestPlainKeepsUnionIntegers(t *testing.T) {
 func TestEveryCloudSourceCredentialIsSecret(t *testing.T) {
 	credential := []string{"password", "passphrase", "secret", "token", "_key"}
 	// notCredential names the fields that look like a credential and are not:
-	// a series intake's first and last period, such as "2026-10".
-	notCredential := []string{"start_period_key", "end_period_key"}
+	// a series intake's first and last period, such as "2026-10", and the
+	// key-drop share of the pre-load check.
+	notCredential := []string{"start_period_key", "end_period_key", "preload_key_drop_share"}
 	sm := New()
 	typ := reflect.TypeOf(api.DataSourceModelAllOptionalSchema{})
 	checked := 0

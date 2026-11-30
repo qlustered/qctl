@@ -15,7 +15,6 @@ import (
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/output"
 	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
-	"github.com/qlustered/qctl/internal/warnings"
 	"github.com/spf13/cobra"
 )
 
@@ -35,6 +34,42 @@ type resolveInput struct {
 	noKeyColumns bool
 	// comment is --comment, nil when it was not given.
 	comment *string
+	// rowIDs is --row-id, de-duplicated in order; nil when it was not given.
+	rowIDs []int
+	// set is --set, nil when it was not given.
+	set map[string]string
+	// reason is --reason, nil when it was not given.
+	reason *string
+}
+
+// valueFlag names the first of --row-id, --set and --reason given, "" when
+// none is.
+func (in resolveInput) valueFlag() string {
+	switch {
+	case in.rowIDs != nil:
+		return "--row-id"
+	case in.set != nil:
+		return "--set"
+	case in.reason != nil:
+		return "--reason"
+	}
+	return ""
+}
+
+// givenValueFlags lists the request field of each of --row-id, --set and
+// --reason given, in that order.
+func (in resolveInput) givenValueFlags() []string {
+	var fields []string
+	if in.rowIDs != nil {
+		fields = append(fields, "ids")
+	}
+	if in.set != nil {
+		fields = append(fields, "field_name_to_value")
+	}
+	if in.reason != nil {
+		fields = append(fields, "reason")
+	}
+	return fields
 }
 
 // keyFlag names the key flag given, "" when neither is.
@@ -58,6 +93,9 @@ func (in resolveInput) spec() alerts.AlertResolutionSpec {
 		spec.NoKeyColumns = &in.noKeyColumns
 	}
 	spec.Comment = in.comment
+	spec.IDs = in.rowIDs
+	spec.FieldNameToValue = in.set
+	spec.Reason = in.reason
 	return spec
 }
 
@@ -122,7 +160,73 @@ func (in *resolveInput) readValueFlags(cmd *cobra.Command) error {
 		}
 		in.comment = &comment
 	}
+	return in.readRowFlags(cmd)
+}
+
+// readRowFlags reads --row-id, --set and --reason into in. A command that
+// does not register them reads none.
+func (in *resolveInput) readRowFlags(cmd *cobra.Command) error {
+	if cmd.Flags().Lookup("row-id") == nil {
+		return nil
+	}
+	if cmd.Flags().Changed("row-id") {
+		ids, _ := cmd.Flags().GetIntSlice("row-id")
+		seen := make(map[int]bool, len(ids))
+		in.rowIDs = make([]int, 0, len(ids))
+		for _, id := range ids {
+			if id <= 0 {
+				return qerrors.NewBadUsagef("invalid --row-id %d: expected a positive row id", id)
+			}
+			if !seen[id] {
+				seen[id] = true
+				in.rowIDs = append(in.rowIDs, id)
+			}
+		}
+	}
+	if cmd.Flags().Changed("set") {
+		pairs, _ := cmd.Flags().GetStringArray("set")
+		set, err := parseSetPairs(pairs)
+		if err != nil {
+			return err
+		}
+		in.set = set
+	}
+	if cmd.Flags().Changed("reason") {
+		reason, _ := cmd.Flags().GetString("reason")
+		if reason == "" {
+			return qerrors.NewBadUsage("--reason cannot be empty: omit it to record no reason")
+		}
+		in.reason = &reason
+	}
 	return nil
+}
+
+// parseSetPairs reads --set's column=value pairs. The value may be empty and
+// may contain '='; the column may not be empty or repeated.
+func parseSetPairs(pairs []string) (map[string]string, error) {
+	set := make(map[string]string, len(pairs))
+	for _, pair := range pairs {
+		column, value, ok := strings.Cut(pair, "=")
+		if !ok || column == "" {
+			return nil, qerrors.NewBadUsagef("invalid --set %q: expected <column>=<value>", pair)
+		}
+		if _, dup := set[column]; dup {
+			return nil, qerrors.NewBadUsagef("--set names column %q twice: give each column once", column)
+		}
+		set[column] = value
+	}
+	return set, nil
+}
+
+// valueFlagField is the request field a value flag sets.
+func valueFlagField(flag string) string {
+	switch flag {
+	case "--row-id":
+		return "ids"
+	case "--set":
+		return "field_name_to_value"
+	}
+	return "reason"
 }
 
 // checkFileFlags refuses the flags -f takes from each document instead.
@@ -144,6 +248,9 @@ func (in resolveInput) checkFileFlags() error {
 	case in.comment != nil:
 		return qerrors.NewBadUsage(
 			"--comment cannot be combined with -f: the comment is spec.comment in each document")
+	case in.valueFlag() != "":
+		return qerrors.NewBadUsagef(
+			"%s cannot be combined with -f: set spec.%s in each document", in.valueFlag(), valueFlagField(in.valueFlag()))
 	}
 	return nil
 }
@@ -164,6 +271,10 @@ func (in resolveInput) checkDryRunFlags() error {
 	case in.comment != nil:
 		return qerrors.NewBadUsage(
 			"--comment cannot be combined with --dry-run: set spec.comment in the manifest it writes")
+	case in.valueFlag() != "":
+		return qerrors.NewBadUsagef(
+			"%s cannot be combined with --dry-run: set spec.%s in the manifest it writes",
+			in.valueFlag(), valueFlagField(in.valueFlag()))
 	}
 	return nil
 }
@@ -212,7 +323,50 @@ func (in resolveInput) withAlertID(value string) (resolveInput, error) {
 		return in, qerrors.NewBadUsagef(
 			"%s chooses a table's key columns on apply_migration, and action %q takes no key choice", flag, in.action)
 	}
-	return in, nil
+	return in, in.checkValueFlagsRead()
+}
+
+// checkValueFlagsRead refuses, with exit 2, a --row-id, --set or --reason
+// whose field neither severity's contract for the action reads.
+func (in resolveInput) checkValueFlagsRead() error {
+	for _, field := range in.givenValueFlags() {
+		if !api.AlertActionFields[in.action].Accepts(field) && !api.WarningActionFields[in.action].Accepts(field) {
+			return qerrors.NewBadUsagef("%s sets %s, and action %q does not read it",
+				rowFlagFor(field), field, in.action)
+		}
+	}
+	return nil
+}
+
+// rowFlagFor is the flag that sets field, one of the request fields
+// givenValueFlags lists.
+func rowFlagFor(field string) string {
+	return alerts.FlagFor(api.IssueSeverityWarning, alerts.VerbResolve, field)
+}
+
+// checkRowFlags refuses, with exit 2, a --row-id, --set or --reason whose
+// field the fetched alert's own field contract does not read, then on a
+// warning a field of the action that one of them supplies and none was given
+// for.
+func (in resolveInput) checkRowFlags(alert *alerts.AlertFull) error {
+	fields := api.ActionFieldsFor(alert.Severity, in.action)
+	given := in.givenValueFlags()
+	for _, field := range given {
+		if !fields.Accepts(field) {
+			return qerrors.NewBadUsagef("%s sets %s, and action %q does not read it on alert %d",
+				rowFlagFor(field), field, in.action, alert.ID)
+		}
+	}
+	if !alerts.IsWarning(alert) || alerts.NeedsManifest(alert.Severity, alerts.VerbResolve, in.action) {
+		return nil
+	}
+	for _, name := range fields.Required {
+		flag := alerts.FlagFor(alert.Severity, alerts.VerbResolve, name)
+		if flag != "" && !slices.Contains(given, name) {
+			return qerrors.NewBadUsagef("action %q needs %s:\n  %s", in.action, flag, alerts.FlagForm(alert, in.action))
+		}
+	}
+	return nil
 }
 
 // runResolveFile applies every document of path in file order.
@@ -276,15 +430,6 @@ func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 			"expected apiVersion '%s', got '%s'", pkgmanifest.APIVersionV1, res.APIVersion)
 	}
 	if res.Kind != alerts.AlertResolutionKind {
-		// warnings.WarningResolutionKind, not the literal: a rename must not be
-		// able to leave this friendly cross-verb message pointing at a kind that
-		// no longer exists. internal/warnings depends on neither this package
-		// nor internal/alerts, so there is no cycle.
-		if res.Kind == warnings.WarningResolutionKind {
-			return "", resolvedAlert{}, qerrors.NewBadUsagef(
-				"kind %s belongs to 'qctl warning resolve -f', not to 'qctl alert resolve -f'",
-				warnings.WarningResolutionKind)
-		}
 		return "", resolvedAlert{}, qerrors.NewBadUsagef(
 			"kind %q is not accepted here: 'qctl alert resolve -f' takes %s", res.Kind, alerts.AlertResolutionKind)
 	}
@@ -302,6 +447,9 @@ func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 		return "", resolvedAlert{}, fmt.Errorf("failed to get alert %d: %w", alertID, err)
 	}
 	if err := res.Spec.ValidateAlert(alert); err != nil {
+		return "", resolvedAlert{}, err
+	}
+	if err := res.Spec.ValidateFor(alert); err != nil {
 		return "", resolvedAlert{}, err
 	}
 	if err := res.Spec.ValidateScopes(alert); err != nil {
@@ -326,8 +474,7 @@ func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 		report := staged.Report("alert", alertID, readErr == nil && isResolved(after), readErr, rerun)
 		return strings.TrimRight(report, "\n"), result, nil
 	}
-	note := strings.TrimRight(anomalyResolutionNote(alert, res.Spec.Action), "\n")
-	return outcomeLine(alertID, res.Spec, after, readErr) + note, result, nil
+	return outcomeLine(alertID, res.Spec, after, readErr), result, nil
 }
 
 // outcomeLine is the one-line outcome of spec sent to alert alertID, from the
@@ -385,11 +532,6 @@ func confirmResolution(cmd *cobra.Command, ctx *cmdutil.CommandContext, alert *a
 // Two sentinels exist because internal/pkg/manifest cannot import cmdutil:
 // cmdutil already depends on that package, so the arrow only runs one way and
 // the join has to happen here.
-//
-// The warning side carries the identical three declarations. The two resolve
-// packages are deliberate twins (see confirmResolution),
-// and a shared copy would have to live in cmdutil, which would make the
-// generic prompt helper depend on the manifest package for two callers.
 type declinedDocument struct{ err error }
 
 func (d declinedDocument) Error() string   { return d.err.Error() }
@@ -415,9 +557,6 @@ func promptForResolution(cmd *cobra.Command, ctx *cmdutil.CommandContext, alert 
 		return nil
 	}
 	yes, _ := cmd.Flags().GetBool("yes")
-	if action == string(api.AlertActionIgnoreColumnForFutureAnomalies) {
-		return confirmIgnoreColumn(cmd.ErrOrStderr(), alert, yes)
-	}
 	if migration == nil {
 		migration = alerts.ReadMigration(ctx, alert.DatasetID)
 	}

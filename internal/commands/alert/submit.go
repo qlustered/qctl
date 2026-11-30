@@ -3,20 +3,28 @@ package alert
 import (
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 
 	"github.com/qlustered/qctl/internal/alerts"
+	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/catalog"
 	"github.com/qlustered/qctl/internal/cmdutil"
+	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/user_submitted"
 	"github.com/spf13/cobra"
 )
 
+// submitSeverities are the values --severity accepts.
+var submitSeverities = []api.IssueSeverity{api.IssueSeverityBlocker, api.IssueSeverityWarning}
+
 func newSubmitCommand() *cobra.Command {
 	var (
-		rows    []int
-		fields  []string
-		comment string
-		suggest []string
+		rows     []int
+		fields   []string
+		comment  string
+		suggest  []string
+		severity string
 	)
 
 	cmd := &cobra.Command{
@@ -24,8 +32,17 @@ func newSubmitCommand() *cobra.Command {
 		Short: "Raise an ad-hoc alert on cells of quarantined rows",
 		Long: `Raise an ad-hoc, hand-written alert on named cells of named rows.
 
-This HOLDS each flagged row in quarantine until the flag is retracted or the
-flagged value changes. It is a blocking action on production data.
+--severity picks what the alert does to the rows:
+
+  blocker (default)  HOLDS each flagged row in quarantine until the flag is
+                     retracted or the flagged value changes. It is a blocking
+                     action on production data, so it asks first.
+  warning            does NOT hold the row: it is advisory only, and does not
+                     ask. Once the row's other issues clear, the row goes
+                     clean CARRYING the warning, and from then on the note can
+                     go stale — editing the flagged cell on a clean row does
+                     not update or clear it, because nothing revisits clean
+                     rows. Submit a blocker if the objection must survive that.
 
 The rows must ALREADY be quarantined — find them with
 'qctl get data <table> --is-bad-data'. A row that is not a live quarantined
@@ -50,7 +67,8 @@ The --comment also becomes the first comment of a new comment thread on the
 flagged cells: one thread per submit, covering every row it newly flagged. A
 [@label](mention:<uuid>) link in the comment notifies that user, as in any
 comment; a bare @name notifies nobody, and the submit notifies no one else.
-The output names the thread and the command that reads it:
+The output names the thread and the command that reads it (a warning's
+headline reads "alert/8817 (warning) flagged ..."):
 
   alert/8817 flagged rows 1042, 1043
   discussion: comment-thread/<uuid> (your --comment is its first comment)
@@ -76,13 +94,12 @@ one is named on its own output line.
 also carries each row's own record id, submitted_by and thread_id, and moves
 those lines to stderr; -o name prints alert/<id> for each alert.
 
-For an objection that must not hold the row, use 'qctl warning submit' — but
-read its --help first: a warning can go stale.
-
 Examples:
   qctl alert submit --table orders --row 1042 --field amount --comment "wrong FX rate"
   qctl alert submit --table orders --row 1042 --row 1043 --field amount --field currency \
       --comment "FX mismatch" --yes
+  qctl alert submit --table orders --row 1042 --field amount --comment "looks off" \
+      --severity warning
   qctl alert submit --table-id 42 --row 1042 --field amount \
       --comment "wrong FX rate" --suggest 1420.00`,
 		Annotations: cmdutil.WithFormats(catalog.For("alert"), "table", "json", "yaml", "name"),
@@ -91,12 +108,17 @@ Examples:
 			// Before Bootstrap and the table lookup, both of which cost a
 			// request: an over-cap or malformed target set is decidable
 			// locally, and a typo must cost nothing.
+			sev, err := parseSubmitSeverity(severity)
+			if err != nil {
+				return err
+			}
 			body, err := user_submitted.SubmitRequest{
 				Rows: rows, Fields: fields, Comment: comment, Suggest: suggest,
 			}.Build()
 			if err != nil {
 				return err
 			}
+			body.Severity = &sev
 			if err := cmdutil.ValidateTableSelectorFromFlags(cmd); err != nil {
 				return err
 			}
@@ -110,9 +132,11 @@ Examples:
 				return err
 			}
 
-			yes, _ := cmd.Flags().GetBool("yes")
-			if err := confirmSubmit(cmd.ErrOrStderr(), datasetID, len(rows), len(fields), yes); err != nil {
-				return err
+			if sev == api.IssueSeverityBlocker {
+				yes, _ := cmd.Flags().GetBool("yes")
+				if err := confirmSubmit(cmd.ErrOrStderr(), datasetID, len(rows), len(fields), yes); err != nil {
+					return err
+				}
 			}
 
 			client := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
@@ -127,10 +151,10 @@ Examples:
 			// re-run the command with a verbosity flag to find out.
 			out := cmdutil.NewResultWriter(cmd)
 			if err := user_submitted.ReportSubmit(out.Human, cmd.ErrOrStderr(),
-				user_submitted.KindAlert, datasetID, result, cmdutil.NewQuarantineRowProber(ctx, datasetID)); err != nil {
+				sev, datasetID, result, cmdutil.NewQuarantineRowProber(ctx, datasetID)); err != nil {
 				return err
 			}
-			return out.Write(result, user_submitted.IssueNames(user_submitted.KindAlert, result)...)
+			return out.Write(result, user_submitted.IssueNames(result)...)
 		},
 	}
 
@@ -143,8 +167,43 @@ Examples:
 		"What is wrong with these cells (required; 1-2000 chars; immutable once submitted)")
 	cmd.Flags().StringArrayVar(&suggest, "suggest", nil,
 		"Value you think the cell should hold (repeatable; optional)")
-	cmd.Flags().Bool("yes", false, "Skip the confirmation prompt (for scripted/non-interactive use)")
+	cmd.Flags().StringVar(&severity, "severity", string(api.IssueSeverityBlocker),
+		"Severity of the alert: "+submitSeverityNames()+" (a warning does not hold the row)")
+	if err := cmd.RegisterFlagCompletionFunc("severity", completeSubmitSeverity); err != nil {
+		panic(err) // a completion function that is not registered is a programming error
+	}
+	cmd.Flags().BoolP("yes", "y", false,
+		"Skip the confirmation prompt (for scripted/non-interactive use; a warning never prompts)")
 	return cmd
+}
+
+// parseSubmitSeverity returns raw as a severity; an unknown value is bad
+// usage (exit 2).
+func parseSubmitSeverity(raw string) (api.IssueSeverity, error) {
+	severity := api.IssueSeverity(raw)
+	if !slices.Contains(submitSeverities, severity) {
+		return "", qerrors.NewBadUsagef("invalid --severity %q (expected one of: %s)", raw, submitSeverityNames())
+	}
+	return severity, nil
+}
+
+// submitSeverityNames is submitSeverities joined for a message.
+func submitSeverityNames() string {
+	names := make([]string, len(submitSeverities))
+	for i, s := range submitSeverities {
+		names[i] = string(s)
+	}
+	return strings.Join(names, ", ")
+}
+
+func completeSubmitSeverity(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	var out []string
+	for _, s := range submitSeverities {
+		if strings.HasPrefix(string(s), toComplete) {
+			out = append(out, string(s))
+		}
+	}
+	return out, cobra.ShellCompDirectiveNoFileComp
 }
 
 // confirmSubmit gets agreement before holding production rows in quarantine.

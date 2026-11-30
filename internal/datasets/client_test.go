@@ -46,7 +46,6 @@ func sampleDatasetFull() DatasetFull {
 	encryptBackup := true
 	quarantine := false
 	removeOutliers := false
-	detectAnomalies := false
 	enableCellMove := false
 	strictDatetime := false
 	guessDatetime := false
@@ -64,21 +63,19 @@ func sampleDatasetFull() DatasetFull {
 		EncryptRawDataDuringBackup:  &encryptBackup,
 		QuarantineRowsUntilApproved: &quarantine,
 		RemoveOutliersWhenRecommendingNumericValidators: &removeOutliers,
-		DetectAnomalies:                    &detectAnomalies,
-		EnableCellMoveSuggestions:          &enableCellMove,
-		StrictlyOneDatetimeFormatInAColumn: &strictDatetime,
-		GuessDatetimeFormatInIngestion:     &guessDatetime,
-		AnomalyThreshold:                   50,
-		MaxRetryCount:                      3,
-		MaxTriesToFixJSON:                  3,
-		BackupKeyFormat:                    "{dataset_id}/{data_source_id}/{datetime}",
-		BackupSettingsID:                   1,
-		DestinationID:                      1,
-		DestinationName:                    "postgres_main",
-		DataLoadingProcess:                 api.DataLoadingProcessAppend,
-		SettingsModel:                      api.SettingsSchema{},
-		BackupSettingsList:                 []api.OptionTypeSchema{},
-		DestinationsList:                   []api.OptionTypeSchema{},
+		EnableCellMoveSuggestions:                       &enableCellMove,
+		StrictlyOneDatetimeFormatInAColumn:              &strictDatetime,
+		GuessDatetimeFormatInIngestion:                  &guessDatetime,
+		MaxRetryCount:                                   3,
+		MaxTriesToFixJSON:                               3,
+		BackupKeyFormat:                                 "{dataset_id}/{data_source_id}/{datetime}",
+		BackupSettingsID:                                1,
+		DestinationID:                                   1,
+		DestinationName:                                 "postgres_main",
+		DataLoadingProcess:                              api.DataLoadingProcessAppend,
+		SettingsModel:                                   api.SettingsSchema{},
+		BackupSettingsList:                              []api.OptionTypeSchema{},
+		DestinationsList:                                []api.OptionTypeSchema{},
 	}
 }
 

@@ -24,7 +24,7 @@ func (s *runTestServer) answerOrganizationRuns(t *testing.T, status int, body st
 	t.Helper()
 	s.RegisterHandler("GET", strings.TrimSuffix(runTestPath, "/"), func(w http.ResponseWriter, r *http.Request) {
 		checkDeliverableToken(t, r)
-		s.runQueries = append(s.runQueries, r.URL.RawQuery)
+		s.runQueries = append(s.runQueries, r.URL.Query().Encode())
 		testutil.RespondJSON(w, status, json.RawMessage(body))
 	})
 }

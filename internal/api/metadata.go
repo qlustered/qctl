@@ -2,8 +2,8 @@ package api
 
 import "strings"
 
-// ActionFields describes the request fields the backend expects alongside an
-// alert or warning resolve action. It is the Go form of the spec's
+// ActionFields describes the request fields the backend expects alongside a
+// resolve action for a blocker or a warning. It is the Go form of the spec's
 // x-alert-action-fields / x-warning-action-fields extensions.
 //
 // Treat it as the backend describes it: an upper bound. A fetched alert's own
@@ -115,9 +115,8 @@ func (f ActionFields) AllNames() []string {
 	return names
 }
 
-// ActionCatalog is the Go form of the spec's x-alert-action-catalog /
-// x-warning-action-catalog extensions: what resolving an issue with each
-// action does.
+// ActionCatalog is one severity's side of the spec's x-alert-action-catalog
+// extension: what resolving an issue with each action does.
 type ActionCatalog struct {
 	// Actions holds each action's own entry.
 	Actions map[string]ActionCatalogEntry
@@ -185,4 +184,30 @@ func (c ActionCatalog) Entry(issueType, action string) (ActionCatalogEntry, bool
 	}
 	e, ok := c.Actions[action]
 	return e, ok
+}
+
+// ActionCatalogFor returns the catalog for issues of severity.
+func ActionCatalogFor(severity IssueSeverity) ActionCatalog {
+	if severity == IssueSeverityWarning {
+		return WarningActionCatalog
+	}
+	return BlockerActionCatalog
+}
+
+// IssueTypeActionsFor returns, per issue type, the actions the backend can
+// offer for an issue of severity.
+func IssueTypeActionsFor(severity IssueSeverity) map[string][]string {
+	if severity == IssueSeverityWarning {
+		return IssueTypeWarningActions
+	}
+	return IssueTypeBlockerActions
+}
+
+// ActionFieldsFor returns the request fields action expects when it resolves
+// an issue of severity.
+func ActionFieldsFor(severity IssueSeverity, action string) ActionFields {
+	if severity == IssueSeverityWarning {
+		return WarningActionFields[action]
+	}
+	return AlertActionFields[action]
 }

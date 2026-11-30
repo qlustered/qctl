@@ -54,7 +54,10 @@ const submissionCleanRow = `{"data_source_model_id":44,"period_key":"2026-09","p
   "recipient":{"id":"cccccccc-dddd-4eee-8fff-000000000000","email":"files@cove.example","first_name":"Cora","last_name":"Vale"},
   "recipient_refusal":null,"report_refusal":null},"waiting_file":null}`
 
-var submissionBoardJSON = `{"series_id":"` + submissionSeriesID + `","series_name":"Monthly bordereau","frequency":"monthly","files_waiting_for_period":[],
+var submissionBoardJSON = `{"series_id":"` + submissionSeriesID + `","series_name":"Monthly bordereau","frequency":"monthly",
+ "files_waiting_for_period":[{"stored_item_id":970,"file_name":"which-month.csv","created_at":"2026-10-05T08:00:00Z",
+  "data_source_model_id":43,"broker_name":"Bolt Re","sender":null,"alert_item_id":813,"reason":"no_period_in_name",
+  "asked_user":null,"asked_at":null,"offered_period_keys":[],"waiting_on":"you"}],
  "period_key":"2026-09","period_start":"2026-09-01","period_end":"2026-09-30","broker_due":"2026-10-10",
  "mga_deadline":"2026-10-20","is_locked":true,"counts":` + submissionCountsJSON + `,
  "rows":[` + submissionLateRow + `,` + submissionHeldRow + `,` + submissionCleanRow + `],
@@ -155,13 +158,19 @@ func TestGetSubmissionStatusesScopes(t *testing.T) {
 			name:     "series by name, period being collected",
 			args:     []string{"--series", "Monthly bordereau"},
 			requests: []string{"GET " + submissionSeriesPath, "GET " + submissionBoardPath},
-			stdout: []string{"CLOUD-SOURCE-ID", "STATUS", "DAYS-LATE", "ALERT-ID", "LAST-REMINDED",
-				"Acme Brokers", "late", "Bolt Re", "on_hold", "held.csv", "812", "Cove Partners", "clean", "cove-sept.csv"},
+			stdout: []string{"CLOUD-SOURCE-ID", "STATUS", "DAYS-LATE", "ALERT-ID", "WAITING-ON", "LAST-REMINDED",
+				"Acme Brokers", "late", "Bolt Re", "on_hold", "held.csv", "812", "broker", "Cove Partners", "clean", "cove-sept.csv"},
 			stderr: []string{
 				"Series:        Monthly bordereau (" + submissionSeriesID + "), monthly\n",
 				"Period:        2026-09 (2026-09-01 to 2026-09-30), locked\n",
 				"Broker due:    2026-10-10\n", "MGA deadline:  2026-10-20\n",
-				"4 intakes: 1 late, 1 on_hold, 1 expected, 1 clean\n",
+				"4 intakes: 1 late, 1 on_hold, 1 expected, 1 clean\n" +
+					`1 file needs you, oldest file/970 "which-month.csv" (Bolt Re, waiting for its period); ` +
+					"1 file waits on a broker or Qluster\n" +
+					"2 change proposals await your review on this series\n" +
+					`Deliverable "Monthly bordereau pack" to Lloyd's: signed_off, due 2026-10-23, at risk from 2026-10-20, run 31 signed off `,
+				"Next: qctl describe file 970 ",
+				"Next: qctl get change-proposals --reviewable --series " + submissionSeriesID + " ",
 				"Next: qctl describe alert 812",
 			},
 		},
@@ -212,6 +221,69 @@ func TestGetSubmissionStatusesScopes(t *testing.T) {
 				t.Errorf("prose reached stdout:\n%s", out)
 			}
 		})
+	}
+}
+
+// A row whose issues report target has rows the broker can fix, no refusal
+// and no report sent gets a send-issues-report hint on either board; a row
+// whose last send waits for the rule approval does not.
+func TestGetSubmissionStatusesReportHint(t *testing.T) {
+	ready := strings.Replace(submissionHeldRow, `"issues_report_waiting_reason":"approval_required"`,
+		`"issues_report_waiting_reason":null`, 1)
+	for _, tc := range []struct {
+		name string
+		args []string
+		path string
+		body string
+		want bool
+	}{
+		{"series board, waiting for the rule approval", []string{"--series", submissionSeriesID}, submissionBoardPath,
+			submissionBoardJSON, false},
+		{"series board", []string{"--series", submissionSeriesID}, submissionBoardPath,
+			strings.Replace(submissionBoardJSON, submissionHeldRow, ready, 1), true},
+		{"intake board", []string{"--cloud-source-id", "42"}, submissionIntakePath, "[" + ready + "]", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := newSubmissionsEnv(t)
+			mock.RegisterHandler("GET", tc.path, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, json.RawMessage(tc.body))
+			})
+			out, errOut, err := runGetSubmissionStatuses(t, tc.args...)
+			if err != nil {
+				t.Fatalf("Execute: %v\n%s", err, errOut)
+			}
+			hint := "Next: qctl file send-issues-report 900 "
+			if got := strings.Contains(errOut, hint); got != tc.want {
+				t.Errorf("hint shown = %v, want %v:\n%s", got, tc.want, errOut)
+			}
+			if strings.Contains(out, "Next:") {
+				t.Errorf("hint reached stdout:\n%s", out)
+			}
+		})
+	}
+}
+
+// The new row columns render from the board's files and report target.
+func TestGetSubmissionStatusesSenderAndReportColumns(t *testing.T) {
+	newSubmissionsEnv(t)
+	out, errOut, err := runGetSubmissionStatuses(t, "--series", submissionSeriesID, "--no-headers", "--columns",
+		"cloud_source_id,waiting_on,channel,sender,issues_report_waiting,report_file_id,report_recipient,report_refusal,recipient_refusal,broker_fixable_rows")
+	if err != nil {
+		t.Fatalf("Execute: %v\n%s", err, errOut)
+	}
+	want := [][]string{
+		{"42", "-", "-", "-", "-", "-", "-", "-", "-", "-"},
+		{"43", "broker", "email", "-", "approval_required", "900", "ops@bolt.example", "-", "-", "2"},
+		{"44", "-", "email", "files@cove.example", "-", "950", "files@cove.example", "-", "-", "0"},
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != len(want) {
+		t.Fatalf("rows = %q", out)
+	}
+	for i, line := range lines {
+		if got := strings.Fields(line); !reflect.DeepEqual(got, want[i]) {
+			t.Errorf("row %d = %v, want %v", i, got, want[i])
+		}
 	}
 }
 

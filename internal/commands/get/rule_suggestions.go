@@ -42,10 +42,10 @@ var suggestionStates = []api.SuggestionState{
 // suggestionStates, typed generated constants make a rename fail to compile,
 // while the matching AST test catches a value added by a later client regen.
 var suggestionSources = []api.SuggestionSource{
-	api.Periodic,
-	api.Profiling,
-	api.RecreatedPeriod,
-	api.User,
+	api.SuggestionSourcePeriodic,
+	api.SuggestionSourceProfiling,
+	api.SuggestionSourceRecreatedPeriod,
+	api.SuggestionSourceUser,
 }
 
 // validSuggestionStates is suggestionStates as strings, in declaration order.

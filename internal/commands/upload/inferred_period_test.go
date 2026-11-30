@@ -120,7 +120,8 @@ func TestUploadFileStopsWhenNoPeriodIsInferred(t *testing.T) {
 }
 
 // Only an uploader_chooses series source takes its period from the file name;
-// any other source with no table still needs one, and nothing is inferred.
+// any other source with no table still needs one, and nothing is inferred. An
+// internal user is offered --period for any other series source.
 func TestUploadFileWithoutATableOrPeriodRefusesOtherSources(t *testing.T) {
 	for _, mode := range []string{"", "file_name", "column", routingLatestUnlocked} {
 		t.Run(mode, func(t *testing.T) {
@@ -131,6 +132,9 @@ func TestUploadFileWithoutATableOrPeriodRefusesOtherSources(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), "table is required") {
 				t.Errorf("error = %v", err)
+			}
+			if offered := strings.Contains(err.Error(), "--period <key>"); offered != (mode != "") {
+				t.Errorf("--period offered = %v for routing mode %q: %v", offered, mode, err)
 			}
 			if reqs := mock.Requests(); !reflect.DeepEqual(reqs, []string{"GET " + deltaOrgPath("/users/me"), "GET " + deltaOrgPath("/data-sources/7")}) {
 				t.Errorf("requests = %v", reqs)

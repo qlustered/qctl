@@ -74,6 +74,7 @@ func sampleAlertFull() alerts.AlertFull {
 		DataSourceModelID:            &dataSourceID,
 		DataSourceModelName:          &dataSourceName,
 		IssueType:                    "MISSING_COLUMN",
+		Severity:                     api.IssueSeverityBlocker,
 		Count:                        3,
 		Msg:                          "Column 'email' is missing from 3 files",
 		CreatedAt:                    &createdAt,
@@ -101,11 +102,9 @@ func sampleAlertFull() alerts.AlertFull {
 func sampleAlertFullWithBody() alerts.AlertFull {
 	alert := sampleAlertFull()
 	fileName := "data.csv"
-	anomalyScore := 85
 	strong := true
 	alert.Body = &api.AlertBodySchema{
-		FileName:     &fileName,
-		AnomalyScore: &anomalyScore,
+		FileName: &fileName,
 		TopSuggestedValues: &[]api.ValueRecommendationTinySchema{
 			{Value: "email", Strong: &strong},
 		},
@@ -376,7 +375,6 @@ func TestDescribeAlertCommand_VerboseShowsFullDetails(t *testing.T) {
 	bodyFields := []string{
 		"body:",
 		"file_name: data.csv",
-		"anomaly_score: 85",
 		"top_suggested_values:",
 		"value: email",
 		"allowed_values:",
@@ -1248,12 +1246,8 @@ func TestDescribeAlertRawDumpHonorsAContextConfiguredTableView(t *testing.T) {
 	}
 }
 
-// alertWithDeclaredSeverity is an alert the rule declared `warning` and the
-// rule instance's severity policy promoted. That is the only value an ALERT
-// can carry: the backend writes the key when `severity != declared_severity`
-// (atlas IssueContext.is_promoted, common/common/exceptions.py) and an alert's
-// own severity is blocker by construction (`if issue_context.is_blocker:`,
-// rule_checker.py get_issue_exception_from_issue_context).
+// alertWithDeclaredSeverity is a blocker the rule declared `warning` and the
+// rule instance's severity policy promoted.
 func alertWithDeclaredSeverity() alerts.AlertFull {
 	sev := api.IssueSeverityWarning
 	a := sampleAlertFull()
@@ -1277,7 +1271,7 @@ func TestDescribeAlertNotesDeclaredSeverityAtEveryTier(t *testing.T) {
 			for _, want := range []string{
 				"DECLARED SEVERITY",
 				"the rule marked this issue warning",
-				"(alert)",
+				"(blocker)",
 			} {
 				if !strings.Contains(out, want) {
 					t.Errorf("output should contain %q, got:\n%s", want, out)
@@ -1674,6 +1668,92 @@ func TestDescribeAlertShowsIngestionJobsAtVerbose(t *testing.T) {
 	for _, want := range []string{"ingestion_job_ids:", "ingestion_jobs:", "kind: file", "file_name: orders.csv", "stored_item_id: 41", "state: done"} {
 		if !strings.Contains(verbose.stdout, want) {
 			t.Errorf("-v output should contain %q, got:\n%s", want, verbose.stdout)
+		}
+	}
+}
+
+// warningAlert is sampleAlertFull as a warning a table rule raised.
+func warningAlert() alerts.AlertFull {
+	a := sampleAlertFull()
+	a.Severity = api.IssueSeverityWarning
+	a.IsRowLevel = true
+	a.RuleInputColumns = &[]string{"amount", "currency"}
+	a.RuleOutputColumns = &[]string{"amount"}
+	return a
+}
+
+// Every view names the alert's severity and its rule's columns.
+func TestDescribeAlertRendersSeverityAndRuleColumns(t *testing.T) {
+	stats := respondAffectingRows(2)
+	for _, args := range [][]string{nil, {"-v"}, {"-o", "json"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			run := runDescribeAlertWithStats(t, warningAlert(), stats, args...)
+			if run.err != nil {
+				t.Fatalf("describe alert: %v\n%s", run.err, run.stderr)
+			}
+			var doc struct {
+				Spec struct {
+					Severity          string   `yaml:"severity"`
+					RuleInputColumns  []string `yaml:"rule_input_columns"`
+					RuleOutputColumns []string `yaml:"rule_output_columns"`
+				} `yaml:"spec"`
+			}
+			if err := yaml.Unmarshal([]byte(run.stdout), &doc); err != nil {
+				t.Fatalf("output did not parse: %v\n%s", err, run.stdout)
+			}
+			if doc.Spec.Severity != "warning" {
+				t.Errorf("spec.severity = %q, want warning:\n%s", doc.Spec.Severity, run.stdout)
+			}
+			if strings.Join(doc.Spec.RuleInputColumns, ",") != "amount,currency" ||
+				strings.Join(doc.Spec.RuleOutputColumns, ",") != "amount" {
+				t.Errorf("rule columns = %v / %v:\n%s", doc.Spec.RuleInputColumns, doc.Spec.RuleOutputColumns, run.stdout)
+			}
+		})
+	}
+	run := runDescribeAlertWithStats(t, sampleAlertFull(), stats, "-o", "table", "--max-column-width", "0")
+	if run.err != nil {
+		t.Fatalf("describe alert -o table: %v\n%s", run.err, run.stderr)
+	}
+	if !strings.Contains(run.stdout, `"severity":"blocker"`) {
+		t.Errorf("-o table should carry the severity:\n%s", run.stdout)
+	}
+}
+
+// The get and stats routes 404 unless a severity filter matches, so describe
+// sends none.
+func TestDescribeAlertSendsNoSeverity(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	t.Cleanup(env.Cleanup)
+	mock := testutil.NewMockAPIServer()
+	t.Cleanup(mock.Close)
+	endpointKey, _ := config.NormalizeEndpointKey(mock.Server.URL)
+	env.SetupConfigWithOrg(mock.Server.URL, "test@example.com", testOrgID)
+	env.SetupCredential(endpointKey, testOrgID, "test-token")
+
+	var queries []string
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts/1", func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.RawQuery)
+		testutil.RespondJSON(w, http.StatusOK, warningAlert())
+	})
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts/1/stats", func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.RawQuery)
+		respondAffectingRows(2)(w, r)
+	})
+
+	cmd := setupAlertTestCommand()
+	cmd.SetArgs([]string{"describe", "alert", "1"})
+	var buf bytes.Buffer
+	cmd.SetOut(&buf)
+	cmd.SetErr(&buf)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute() error = %v\n%s", err, buf.String())
+	}
+	if len(queries) != 2 {
+		t.Fatalf("want the get and the stats read, got %d requests", len(queries))
+	}
+	for _, q := range queries {
+		if strings.Contains(q, "severity") {
+			t.Errorf("describe alert sent a severity filter: %q", q)
 		}
 	}
 }

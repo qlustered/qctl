@@ -182,7 +182,7 @@ func TestRetractWritesTheResponse(t *testing.T) {
 		registerGetAlert8817(mock, userSubmittedAlert())
 		registerAlertRetract(mock, new(map[string]interface{}), api.UserSubmittedIssueRetractResponseSchema{
 			IssueResolved: true,
-			Results:       []api.UserSubmittedIssueRetractResultSchema{{RowID: 1042, Status: api.Retracted}},
+			Results:       []api.UserSubmittedIssueRetractResultSchema{{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted}},
 		})
 
 		stdout, stderr, err := runAlertCommandSplit(t,

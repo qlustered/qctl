@@ -16,14 +16,15 @@ import (
 // keptWhenOmitted holds the nullableOnWire keys a manifest that leaves them
 // out keeps rather than clears: the columns of schedule and source_time_zone
 // are NOT NULL, a series source refuses a null table_series_id or
-// routing_mode, and only ops may change preload_row_drop_share, which a new
-// source stores as 0.2.
+// routing_mode, and only ops may change preload_row_drop_share or
+// preload_key_drop_share, which a new source stores as 0.2 and 0.8.
 var keptWhenOmitted = map[string]bool{
 	"schedule":               true,
 	"source_time_zone":       true,
 	"table_series_id":        true,
 	"routing_mode":           true,
 	"preload_row_drop_share": true,
+	"preload_key_drop_share": true,
 }
 
 // secretMask is a value a cloud source read carries in place of a credential.

@@ -1,6 +1,6 @@
-# Propose an alert or warning resolution or a rule-param change, and decide one
+# Propose an alert resolution or a rule-param change, and decide one
 
-A **change proposal** is an alert or warning resolution, or a change to a
+A **change proposal** is an alert resolution, of either severity, or a change to a
 table rule's params, written by one person and applied only when an approver
 approves it. A table's change review policy
 decides which roles may resolve a change directly, which may only propose it,
@@ -8,7 +8,7 @@ and which may approve it: `alert resolve` answers 403
 `CHANGE_PROPOSAL_REQUIRED` when you may propose that change but not apply it.
 Approving runs the resolution, or the params patch, as the approver.
 
-    qctl alert propose 9 --action not_anomaly
+    qctl alert propose 9 --action ignore_issue_for_value
     qctl get change-proposals --reviewable
     qctl describe change-proposal <proposal-id>
     qctl change-proposal approve <proposal-id> --yes
@@ -18,14 +18,14 @@ Proposal ids are full UUIDs: copy them from command output.
 ## 1. Propose (author)
 
 ```bash
-qctl alert propose 9 --action not_anomaly          # or: qctl warning propose 55 --action ...
-qctl alert propose 9 --action map_value --dry-run  # an action that needs input: write the manifest first
-qctl alert propose -f fix.yaml --also-alert 10     # the filled-in manifest, also resolving alert 10
+qctl alert propose 9 --action ignore_issue_for_value   # a blocker or a warning alike
+qctl alert propose 9 --action map_value --dry-run      # an action that needs input: write the manifest first
+qctl alert propose -f fix.yaml --also-alert 10         # the filled-in manifest, also resolving alert 10
 ```
 
 `propose` sends exactly the body `resolve` would send and checks it the same
 way first. The proposal goes straight to review (`pending_review`) and holds
-its alert or warning, and every one it also resolves, until it is decided;
+its alert, and every one it also resolves, until it is decided;
 `--draft` keeps it a draft that holds nothing until you submit it. A
 row-scoped payload (`ignore_rule_for_row` or `overwrite_value`, and on a
 warning `overwrite_rule_outputs`, naming `ids`) holds only those rows of its
@@ -54,8 +54,8 @@ records the rule's params at that moment as its base params and stages a
 validation dry run of the live rule against the proposed params; the proposal
 cannot be approved until that run has finished without rule errors. If the
 rule's params change under it, REVIEW reads `stale` (`rule_params_changed`)
-until an edit re-records them. `--also-alert` and `--also-warning` may name
-only issues the rule itself raised.
+until an edit re-records them. `--also-alert` may name only issues the rule
+itself raised.
 
 PAYLOAD and `--set-param` use the units `qctl get table-rule -o yaml` shows;
 REVIEW's params change and base params use the units the rule stores. They
@@ -75,7 +75,7 @@ qctl describe change-proposal 0190bbbb-1111-2222-3333-444444444444
 ```
 
 The text payload shows the target issue as it is now, the payload as the
-`AlertResolution` or `WarningResolution` manifest it carries, and a REVIEW
+`AlertResolution` manifest it carries, and a REVIEW
 section: the server's review computed for you now.
 
 - `Validity: current` applies as submitted; `stale` needs an edit (the
@@ -101,7 +101,7 @@ NEXT ACTIONS lists only the steps the server allows you now.
 ```bash
 qctl change-proposal approve 0190bbbb-1111-2222-3333-444444444444 --yes
 qctl change-proposal request-changes 0190bbbb-1111-2222-3333-444444444444 --reason "map 14-20 to 1420"
-qctl change-proposal reject 0190bbbb-1111-2222-3333-444444444444 --reason "the anomaly is real"
+qctl change-proposal reject 0190bbbb-1111-2222-3333-444444444444 --reason "the value is wrong"
 ```
 
 `approve` prints the payload and the review, asks for confirmation at a

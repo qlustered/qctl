@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/dataset_rules"
 	"github.com/qlustered/qctl/internal/testutil"
@@ -18,17 +19,18 @@ func TestGetTableRulesCommand_ReadinessColumns(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			mock := newTableRulesTestEnv(t)
 			rule := sampleDatasetRuleTiny()
-			want := []string{"VALIDATION-STATE", "PENDING-MIGRATION-MODEL-ID", "SCHEMA-CHANGE-BLOCKS-ENABLE", "false"}
+			want := []string{"VALIDATION-STATE", "PENDING-MIGRATION-MODEL-ID", "SCHEMA-CHANGE-BLOCKS-ENABLE", "VALIDATION-BLOCKS-ENABLE", "false", "false"}
 			if name == "blocked" {
 				validation, migration := api.ValidationEvidenceKindQueued, 42
 				rule.ValidationState = &validation
 				rule.PendingMigrationModelID = &migration
 				rule.SchemaChangeBlocksEnable = true
-				want = []string{"VALIDATION-STATE", "PENDING-MIGRATION-MODEL-ID", "SCHEMA-CHANGE-BLOCKS-ENABLE", "queued", "42", "true"}
+				rule.ValidationBlocksEnable = true
+				want = []string{"VALIDATION-STATE", "PENDING-MIGRATION-MODEL-ID", "SCHEMA-CHANGE-BLOCKS-ENABLE", "VALIDATION-BLOCKS-ENABLE", "queued", "42", "true", "true"}
 			}
 			registerTableRulesListHandler(mock, "1", []dataset_rules.DatasetRuleTiny{rule})
 			cmd := setupTableRulesTestCommand()
-			cmd.SetArgs([]string{"get", "table-rules", "--table-id", "1", "--columns", "validation_state,pending_migration_model_id,schema_change_blocks_enable"})
+			cmd.SetArgs([]string{"get", "table-rules", "--table-id", "1", "--columns", tableRuleReadinessColumns})
 			var stdout, stderr bytes.Buffer
 			cmd.SetOut(&stdout)
 			cmd.SetErr(&stderr)
@@ -46,6 +48,8 @@ func TestGetTableRulesCommand_ReadinessColumns(t *testing.T) {
 	}
 }
 
+const tableRuleReadinessColumns = "validation_state,pending_migration_model_id,schema_change_blocks_enable,validation_blocks_enable"
+
 func TestGetTableRuleCommand_Readiness(t *testing.T) {
 	mock := newTableRulesTestEnv(t)
 	detail := sampleDatasetRuleDetail()
@@ -54,7 +58,10 @@ func TestGetTableRuleCommand_Readiness(t *testing.T) {
 	detail.ValidationState = &validation
 	detail.PendingMigrationModelID = &migration
 	detail.SchemaChangeBlocksEnable = true
-	detail.ValidationBlocksEnable = false
+	detail.ValidationBlocksEnable = true
+	detail.NewerReleaseAvailable = true
+	detail.NewestRelease = new("1.10.0")
+	detail.NewestRevisionID = new(uuid.MustParse("aaaa0000-bbbb-cccc-dddd-eeeeeeee0002"))
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/dataset-rules/"+detail.ID.String(), func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, detail)
 	})
@@ -62,7 +69,7 @@ func TestGetTableRuleCommand_Readiness(t *testing.T) {
 		t.Run(format, func(t *testing.T) {
 			cmd := setupTableRuleTestCommand()
 			cmd.SetArgs([]string{"get", "table-rule", detail.ID.String(), "--table-id", "1", "-o", format,
-				"--columns", "validation_state,pending_migration_model_id,schema_change_blocks_enable"})
+				"--columns", tableRuleReadinessColumns + ",newer_release"})
 			var stdout, stderr bytes.Buffer
 			cmd.SetOut(&stdout)
 			cmd.SetErr(&stderr)
@@ -70,7 +77,8 @@ func TestGetTableRuleCommand_Readiness(t *testing.T) {
 				t.Fatal(err)
 			}
 			if format == "table" {
-				want := []string{"VALIDATION-STATE", "PENDING-MIGRATION-MODEL-ID", "SCHEMA-CHANGE-BLOCKS-ENABLE", "queued", "42", "true"}
+				want := []string{"VALIDATION-STATE", "PENDING-MIGRATION-MODEL-ID", "SCHEMA-CHANGE-BLOCKS-ENABLE", "VALIDATION-BLOCKS-ENABLE",
+					"NEWER-RELEASE", "queued", "42", "true", "true", *detail.NewestRelease}
 				if got := strings.Fields(stdout.String()); !slices.Equal(got, want) {
 					t.Errorf("output fields = %v, want %v", got, want)
 				}
@@ -84,7 +92,8 @@ func TestGetTableRuleCommand_Readiness(t *testing.T) {
 			}
 			for key, want := range map[string]any{
 				"validation_state": "queued", "pending_migration_id": 42,
-				"schema_change_blocks_enable": true, "validation_blocks_enable": false,
+				"schema_change_blocks_enable": true, "validation_blocks_enable": true,
+				"newer_release_available": true, "newest_release": *detail.NewestRelease, "newest_revision_id": detail.NewestRevisionID.String(),
 			} {
 				if got, ok := doc.Status[key]; !ok || got != want {
 					t.Errorf("status.%s = %v (present %v), want %v", key, got, ok, want)

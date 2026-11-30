@@ -115,7 +115,7 @@ func TestSuggestionAcceptFilterPreviewGoesToStderrUnderJSON(t *testing.T) {
 	mock := newSuggestionTestEnv(t)
 	mock.RegisterHandler("GET", listURL, func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
-			Results: []api.DatasetRuleSuggestionTinySchema{tinyRow(sugID2, api.SuggestionActionUpdate, api.Profiling)},
+			Results: []api.DatasetRuleSuggestionTinySchema{tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceProfiling)},
 		})
 	})
 	mock.RegisterHandler("POST", bulkAcceptURL, func(w http.ResponseWriter, r *http.Request) {

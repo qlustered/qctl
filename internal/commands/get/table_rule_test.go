@@ -129,7 +129,7 @@ func TestGetTableRuleCommand_ByName(t *testing.T) {
 	}
 }
 
-func TestGetTableRuleCommand_ByUUID(t *testing.T) {
+func TestGetTableRuleCommand_ByUUIDShowsNewerRelease(t *testing.T) {
 	env := testutil.NewTestEnv(t)
 	defer env.Cleanup()
 
@@ -141,6 +141,9 @@ func TestGetTableRuleCommand_ByUUID(t *testing.T) {
 	env.SetupCredential(endpointKey, testOrgID, "test-token")
 
 	detail := sampleDatasetRuleDetail()
+	newest := "1.10.0"
+	detail.NewerReleaseAvailable = true
+	detail.NewestRelease = &newest
 	fullUUID := detail.ID.String()
 
 	// Only detail endpoint needed — UUID skips list resolution
@@ -161,8 +164,10 @@ func TestGetTableRuleCommand_ByUUID(t *testing.T) {
 	}
 
 	output := buf.String()
-	if !strings.Contains(output, "email_check") {
-		t.Errorf("Output should contain 'email_check', got: %s", output)
+	for _, want := range []string{"email_check", "NEWER-RELEASE", newest} {
+		if !strings.Contains(output, want) {
+			t.Errorf("output missing %q:\n%s", want, output)
+		}
 	}
 }
 

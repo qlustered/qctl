@@ -36,6 +36,12 @@ each row tripped.
 
     qctl get data orders --is-bad-data --include-dataset-rule-ids
 
+Owned tables can also show placeholder rows for records missing from a file.
+Those rows can count toward `Matching Rows`, while `Bad Rows` counts only
+ordinary quarantined rows. Use `-o json` and look for a non-null entry in
+`placeholders` at the same position as the row in `results`. Shared-table
+reads and data exports omit placeholders.
+
 Start from a rule family with `--rule <slug>`:
 
     qctl get table-rules orders
@@ -53,10 +59,11 @@ reading rows or queuing an export. A matched family can have no flagged rows.
 `--state disabled` lists paused rules; it filters lifecycle state rather than
 the validation evidence shown by `describe table-rule`.
 
-Every flagged cell carries an `[A<id>]` or `[W<id>]` marker. The Issues
-column lists every token on the row with its backend field name, including
-whole-row issues that have no cell, and `--include-issues` adds one ISSUES line
-per distinct alert or warning id. See `qctl guide triage-alerts` for the longer
+Every flagged cell carries an `[A<id>]` (blocker) or `[W<id>]` (warning)
+marker, `<id>` being the alert's id either way. The Issues column lists every
+token on the row with its backend field name, including whole-row issues that
+have no cell, and `--include-issues` adds one ISSUES line per distinct alert
+or warning id. See `qctl guide triage-alerts` for the longer
 investigation workflow, and `qctl guide edit-data` to fix the values themselves.
 
 A cell pinned by a steward's overwrite carries `[S]`, on the clean page as well

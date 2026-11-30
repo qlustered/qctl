@@ -230,7 +230,7 @@ func standardFieldTable() *DatasetFull {
 		BackupSettingsID:   1,
 		MigrationPolicy:    api.ApplyAsap,
 		DataLoadingProcess: api.DataLoadingProcessAppend,
-		AnomalyThreshold:   10,
+		MaxRetryCount:      10,
 		ProblemDomains:     &[]api.DatasetProblemDomainSchema{{Slug: "old-kind"}},
 		ColumnConcepts:     &[]api.DatasetColumnConceptSchema{{DatasetCol: "age", Concept: api.DatasetConceptSchema{Slug: "old-concept"}}},
 	}
@@ -285,7 +285,7 @@ spec:
   schema_name: public
   table_name: orders
   backup_settings_id: 1
-  anomaly_threshold: 12
+  max_retry_count: 12
   ` + key + `: ` + value + "\n")
 }
 
@@ -328,7 +328,7 @@ func TestColumnConceptsKeySendsTheSameRequestsAsColumnStandardFields(t *testing.
 				for _, change := range plan.Changes() {
 					paths = append(paths, change.Path)
 				}
-				if !reflect.DeepEqual(paths, []string{"spec.anomaly_threshold", "spec.column_standard_fields"}) {
+				if !reflect.DeepEqual(paths, []string{"spec.column_standard_fields", "spec.max_retry_count"}) {
 					t.Errorf("%s: change paths = %v", key, paths)
 				}
 				body, ok := plan.ColumnConceptsBody().(*api.DatasetColumnConceptsPutRequestSchema)

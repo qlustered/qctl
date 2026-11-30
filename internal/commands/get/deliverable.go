@@ -19,8 +19,8 @@ least 8 hex digits. Deliverables in the trash match too.
 
 The table view is the deliverable's get deliverables row; -o name prints its
 deliverable/<uuid> reference. JSON and YAML print it as a kind: Deliverable
-manifest for 'qctl apply -f', carrying one release: the enabled one, else the
-only one, else none, and that release's sheet bindings, when it has any, as
+manifest for 'qctl apply -f', including spec.due_days. It carries one release:
+the enabled one, else the only one, else none, and its sheet bindings as
 spec.sheets. The manifest never carries spec.template or a sheet's row filter.`,
 		Annotations: catalog.For("deliverable"),
 		Args:        cobra.ExactArgs(1),

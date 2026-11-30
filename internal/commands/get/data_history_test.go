@@ -54,7 +54,7 @@ func TestGetDataCellHistory(t *testing.T) {
 					for _, want := range []string{
 						"| 11 | flag-only@example.com [F] |",
 						"## CELL HISTORY", "Checked by Bea (admin)", "Row approved by cam@example.com (member)",
-						"Sent for approval: October fixes", "Flag alert cleared", `"baseline":{"upstream":9007199254740993}`,
+						"Sent for approval: October fixes", "Flag blocker cleared", `"baseline":{"upstream":9007199254740993}`,
 					} {
 						if !strings.Contains(out, want) {
 							t.Errorf("missing %q:\n%s", want, out)

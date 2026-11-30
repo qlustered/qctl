@@ -197,6 +197,8 @@ func TestPrepareSwapParksOnAVacantKeyOfTheFrequency(t *testing.T) {
 		{api.Monthly, "2026-01", "2026-02", "9999-12", "9999-11"},
 		{api.Quarterly, "2026-Q1", "2026-Q2", "", "9999-Q4"},
 		{api.Quarterly, "2026-Q1", "2026-Q2", "9999-Q4", "9999-Q3"},
+		{api.Semiannual, "2026-H1", "2026-H2", "", "9999-H2"},
+		{api.Semiannual, "2026-H1", "2026-H2", "9999-H2", "9999-H1"},
 	} {
 		t.Run(string(tc.frequency)+"/"+tc.parked, func(t *testing.T) {
 			members := []Member{{SeriesID: id, DatasetID: 42, PeriodKey: tc.a}, {SeriesID: id, DatasetID: 43, PeriodKey: tc.b}}

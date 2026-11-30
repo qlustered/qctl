@@ -84,10 +84,10 @@ commands the sections below give for `series_escalation`,
 `-o yaml` and `-o name` print none. Select a proposal's context explicitly
 with:
 
-    qctl get notifications --type change_proposal_submitted --columns type,table,change_proposal_id,alert_item_id,warning_item_id,msg
+    qctl get notifications --type change_proposal_submitted --columns type,table,change_proposal_id,alert_item_id,msg
 
-`alert_item_id` or `warning_item_id` identifies the issue the proposal
-resolves; either column is blank when absent.
+`alert_item_id` identifies the issue the proposal resolves, of either
+severity; the column is blank when absent.
 
 A mention that carries `review_id` is on a rule review's discussion, which
 `describe comment-thread` cannot read; `describe rule-review` prints it. One

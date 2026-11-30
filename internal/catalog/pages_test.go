@@ -127,11 +127,11 @@ func TestCatalogHasEveryExpectedResource(t *testing.T) {
 	want := []string{
 		"alert", "alias", "backup-settings", "change-proposal", "change-review-policy", "cli", "cloud-source", "comment-thread", "composite-dry-run-job", "composite-run-job", "context", "data",
 		"data-review", "data-review-group", "data-review-policy", "deliverable", "deliverable-revision", "deliverable-run", "deliverable-template", "destination", "dry-run-job", "duplicate-group", "email-sender", "error-incident",
-		"file", "history", "ingestion-job", "latest-alert", "linked-table", "notification", "notification-preference", "org",
+		"file", "history", "inbound-email", "ingestion-job", "latest-alert", "linked-table", "notification", "notification-preference", "org",
 		"pii-access-request", "pii-grant", "pii-reveal", "privilege-request", "profiling-job", "rule", "rule-merge", "rule-review", "rule-review-policy", "rule-revision",
-		"release", "rule-run-replay", "rule-suggestion", "rule-upgrade", "session", "slack-config", "soft-deleted-tables", "standard-field", "submission-status", "table", "table-config", "table-copy",
+		"release", "rule-run", "rule-run-replay", "rule-suggestion", "rule-upgrade", "session", "slack-config", "soft-deleted-tables", "standard-field", "submission-status", "table", "table-config", "table-copy",
 		"queue-message", "table-kind", "table-member", "table-rule", "table-rule-template",
-		"table-schema", "table-series", "tables-overview", "warning",
+		"table-schema", "table-series", "tables-overview",
 	}
 	built, err := catalog.Build(realRoot(t))
 	if err != nil {
@@ -238,8 +238,8 @@ func TestFrontmatterReferences(t *testing.T) {
 // `qctl explain <res>` resolves its component from the page's `schema:`
 // frontmatter now; it used to resolve it through schema.SchemaMapping, a
 // per-resource map. Checking only that the ref is *some* value in that map
-// meant alert.md could say `openapi:WarningSchema` and the whole suite still
-// passed, with `qctl explain alert` silently serving the warning schema — an
+// meant alert.md could say `openapi:MenuStatsSchema` and the whole suite still
+// passed, with `qctl explain alert` silently serving latest-alert's schema — an
 // error that was impossible while the map did the resolving. So: the page and
 // the map must agree, resource by resource.
 //
@@ -770,10 +770,6 @@ func TestCheckRestampCatchesUnwrittenUsage(t *testing.T) {
 // than an oversight. The exception list is the one recorded in the spec's
 // content plan: these resources have no multi-command task of their own.
 func TestEveryResourceHasAGuideOrAReason(t *testing.T) {
-	// "warning" was on this list ("covered inside triage-alerts") until the
-	// user-submitted verbs shipped: triage-alerts now documents
-	// `qctl warning submit`, so warning.md points at it directly.
-	//
 	// "composite-run-job" left it when `qctl run composite-run-job` shipped:
 	// link-tables now walks find-the-failure, fix, rebuild, follow the run.
 	//
@@ -796,6 +792,9 @@ func TestEveryResourceHasAGuideOrAReason(t *testing.T) {
 		// prints the describe line for the replay it created, so a topic
 		// would restate that one line and nothing else.
 		"rule-run-replay": "a launch whose own output names the single follow-up read; no multi-command task",
+		// A listing and a read of one entry; -o name feeds the listing straight
+		// into the read, and the read is self-contained.
+		"rule-run": "a listing whose -o name output is what the single follow-up read takes; no multi-command task",
 		// An ops surface, not a user task flow: the routes are gated on the
 		// ops role, so a guide would teach a sequence almost no reader of the
 		// guides can run. The page's own EXAMPLES carry the find-then-repair

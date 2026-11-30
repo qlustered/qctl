@@ -85,7 +85,7 @@ func TestBulkAcceptSendsFilterWithoutIDs(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, api.BulkSuggestionResultSchema{Processed: 3, Errors: []string{}})
 	})
 
-	src := api.Profiling
+	src := api.SuggestionSourceProfiling
 	act := api.SuggestionActionUpdate
 	if _, err := c.BulkAccept("test-token", 8, BulkSelector{Source: &src, Action: &act}); err != nil {
 		t.Fatalf("BulkAccept: %v", err)
@@ -207,7 +207,7 @@ func TestBulkDismissSendsFilterWithoutIDs(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, api.BulkSuggestionResultSchema{Processed: 2, Errors: []string{}})
 	})
 
-	src := api.User
+	src := api.SuggestionSourceUser
 	act := api.SuggestionActionDelete
 	if _, err := c.BulkDismiss("test-token", 8, BulkSelector{Source: &src, Action: &act}, true); err != nil {
 		t.Fatalf("BulkDismiss: %v", err)

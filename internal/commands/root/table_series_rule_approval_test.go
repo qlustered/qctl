@@ -24,17 +24,19 @@ const (
 )
 
 // ruleApprovalRecord is seriesTestRecord's rule set at ruleFingerprint: the
-// big-ID table with two rules and table 42 with one, last approved at
-// approvedFingerprint.
+// big-ID table with two enabled rules and a deleted one, and table 42 with one
+// enabled rule and a disabled one, last approved at approvedFingerprint.
 const ruleApprovalRecord = `{
   "approved":false,
   "fingerprint":"` + ruleFingerprint + `",
   "rule_set":[
     {"dataset_id":9007199254740993,"rules":[
       {"dataset_rule_id":"d1","instance_name":"Premium positive","position":1,"severity":"error","params":{"limit":9007199254740993},"state":"enabled"},
-      {"dataset_rule_id":"d2","instance_name":"Dates","position":2,"severity":"warning","params":{},"state":"enabled"}]},
+      {"dataset_rule_id":"d2","instance_name":"Dates","position":2,"severity":"warning","params":{},"state":"enabled"},
+      {"dataset_rule_id":"d4","instance_name":"Old dates","position":3,"severity":"warning","params":{},"state":"deleted"}]},
     {"dataset_id":42,"rules":[
-      {"dataset_rule_id":"d3","instance_name":"Premium positive","position":1,"severity":"error","params":{},"state":"enabled"}]}
+      {"dataset_rule_id":"d3","instance_name":"Premium positive","position":1,"severity":"error","params":{},"state":"enabled"},
+      {"dataset_rule_id":"d5","instance_name":"Dates","position":2,"severity":"warning","params":{},"state":"disabled"}]}
   ],
   "approvals":[
     {"id":7,"approved_by_id":"` + ruleApproverID + `","approved_at":"2026-10-01T09:00:00Z",
@@ -63,12 +65,15 @@ func ruleApprovalServer(t *testing.T, record string) *testutil.MockAPIServer {
 		t.Fatal(err)
 	}
 	reset := func() {
-		for _, path := range [][]string{{"get", "table-series"}, {"table-series", "approve-rules"}} {
+		for _, path := range [][]string{
+			{"get", "table-series"}, {"describe", "table-series"},
+			{"table-series", "approve-rules"}, {"table-series", "request-rule-approval"},
+		} {
 			cmd, _, err := GetRootCmd().Find(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range []string{"rule-approval", "periods", "fingerprint", "yes"} {
+			for _, name := range []string{"rule-approval", "periods", "period", "fingerprint", "yes", "message"} {
 				if f := cmd.Flags().Lookup(name); f != nil {
 					_ = f.Value.Set(f.DefValue)
 					f.Changed = false
@@ -137,7 +142,7 @@ func TestGetTableSeriesRuleApprovalFormats(t *testing.T) {
 			}
 			switch format {
 			case "table":
-				for _, s := range []string{"APPROVED", "FINGERPRINT", "false", ruleFingerprint, ruleApproverID, "2026-10-01T09:00:00Z"} {
+				for _, s := range []string{"APPROVED", "FINGERPRINT", "ENABLED-RULES", "false", ruleFingerprint, ruleApproverID, "2026-10-01T09:00:00Z"} {
 					if !strings.Contains(out, s) {
 						t.Errorf("output lacks %q: %s", s, out)
 					}
@@ -149,7 +154,7 @@ func TestGetTableSeriesRuleApprovalFormats(t *testing.T) {
 					}
 				}
 				if len(fields) != 7 || fields[2] != "2" || fields[3] != "3" || fields[6] != "1" {
-					t.Errorf("row = %v, want 2 tables, 3 rules, 1 approval", fields)
+					t.Errorf("row = %v, want 2 tables, 3 enabled rules, 1 approval", fields)
 				}
 			case "name":
 				if out != "table-series/"+seriesTestID+"\n" {
@@ -189,7 +194,8 @@ func TestGetTableSeriesRuleApprovalUsageFailsBeforeBootstrap(t *testing.T) {
 func TestApproveRulesPreviewsThenApprovesTheReviewedFingerprint(t *testing.T) {
 	for _, format := range []string{"table", "json", "yaml", "name"} {
 		t.Run(format, func(t *testing.T) {
-			mock := ruleApprovalServer(t, ruleApprovalRecord)
+			record := strings.Replace(ruleApprovalRecord, `"approved":false`, `"approved":false,`+typedRuleReviewFields, 1)
+			mock := ruleApprovalServer(t, record)
 			approved := approvedRuleRecord(t)
 			answerApproval(t, mock, http.StatusOK, approved)
 			out, stderr, err := runApproveRules(t, "Monthly bordereau", "--yes", "-o", format)
@@ -200,8 +206,9 @@ func TestApproveRulesPreviewsThenApprovesTheReviewedFingerprint(t *testing.T) {
 			if got := mock.Requests(); !reflect.DeepEqual(got, want) {
 				t.Errorf("requests = %v, want %v", got, want)
 			}
-			for _, s := range []string{ruleFingerprint, "table 9007199254740993: 2 rules", "table 42: 1 rules",
-				"Tables:      2, 3 rules", "Last approval: 2026-10-01T09:00:00Z by " + ruleApproverID} {
+			for _, s := range []string{ruleFingerprint, "table 9007199254740993: 2 enabled rules", "table 42: 1 enabled rules",
+				"Tables:      2, 3 enabled rules", "Last approval: 2026-10-01T09:00:00Z by " + ruleApproverID,
+				"Rule \"Premium bounds\"", "Approved configuration"} {
 				if !strings.Contains(stderr, s) {
 					t.Errorf("preview lacks %q: %s", s, stderr)
 				}
@@ -286,7 +293,7 @@ func TestApproveRulesRefusalsKeepTheirExitCode(t *testing.T) {
 			if qerrors.GetExitCode(err) != tc.exit {
 				t.Fatalf("exit = %d, error = %v", qerrors.GetExitCode(err), err)
 			}
-			if got := strings.Contains(err.Error(), "qctl get table-series "+seriesTestID+" --rule-approval"); got != tc.hint {
+			if got := strings.Contains(err.Error(), "qctl describe table-series "+seriesTestID+" --rule-approval"); got != tc.hint {
 				t.Errorf("hint = %t, want %t: %v", got, tc.hint, err)
 			}
 		})

@@ -410,3 +410,67 @@ func TestAHintedConflictStillExitsTwo(t *testing.T) {
 		t.Errorf("error lacks the hint line:\n%s", err.Error())
 	}
 }
+
+func TestTableHasPeriodRulesHintNamesEachRule(t *testing.T) {
+	msg := "Table 42 is period '2026-07' of series 'Monthly' and its rule(s) 'in-period' (id 550e8400-e29b-41d4-a716-446655440000) " +
+		"check dates against that period. Disable or delete them before the table leaves its series."
+	body := seriesConflictBody("TABLE_HAS_PERIOD_RULES", msg,
+		`{"dataset_rules":[{"id":"550e8400-e29b-41d4-a716-446655440000","instance_name":"in-period"},{"id":"","instance_name":"no-id"}]}`)
+	err := HandleHTTPErrorFromBytes(409, body, "apply failed")
+	if got := qerrors.GetExitCode(err); got != 2 {
+		t.Errorf("exit code = %d, want 2", got)
+	}
+	want := msg + "\n(Code: TABLE_HAS_PERIOD_RULES, ID: req-1)\n" +
+		"Hint: Disable each rule: apply its TableRule manifest with `spec.state: disabled`, then retry:\n" +
+		"  qctl get table-rule 550e8400-e29b-41d4-a716-446655440000 --table-id <table> -o yaml # \"in-period\""
+	if got := formatBody(t, body); got != want {
+		t.Errorf("Format() =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestTableHasPeriodRulesHintWithoutContextFallsBack(t *testing.T) {
+	msg := "Table 42 is period '2026-07' of series 'Monthly' and its rule(s) check dates against that period."
+	want := msg + "\n(Code: TABLE_HAS_PERIOD_RULES, ID: req-1)\n" +
+		"Hint: Disable each rule: apply its TableRule manifest with `spec.state: disabled`, then retry. " +
+		"`qctl get table-rule <id> --table-id <table> -o yaml` writes the manifest of a rule the message names."
+	for _, ctx := range []string{"", `{"dataset_rules":[]}`, `{"dataset_rules":"x"}`} {
+		if got := formatBody(t, seriesConflictBody("TABLE_HAS_PERIOD_RULES", msg, ctx)); got != want {
+			t.Errorf("context %q: Format() =\n%s\nwant\n%s", ctx, got, want)
+		}
+	}
+}
+
+func TestRuleValidationRequiredHintNamesTheValidateCommand(t *testing.T) {
+	msg := "Cannot enable Table Rule — its last validation, dry run #9, failed."
+	hint := "Hint: Start the validation dry run with `qctl table-rule validate <rule> --table <table> --wait`, then enable the rule once it passes."
+	for _, tc := range []struct {
+		context string
+		hinted  bool
+	}{
+		{`{"validation_evidence":"none","dry_run_job_id":null}`, true},
+		{`{"validation_evidence":"failed","dry_run_job_id":9}`, true},
+		{`{"validation_evidence":"stale","dry_run_job_id":9}`, true},
+		{`{"validation_evidence":"queued","dry_run_job_id":9}`, false},
+		{`{"validation_evidence":"in_flight","dry_run_job_id":9}`, false},
+	} {
+		want := msg + "\n(Code: RULE_VALIDATION_REQUIRED, ID: req-1)"
+		if tc.hinted {
+			want += "\n" + hint
+		}
+		if got := formatBody(t, seriesConflictBody(CodeRuleValidationRequired, msg, tc.context)); got != want {
+			t.Errorf("context %q: Format() =\n%s\nwant\n%s", tc.context, got, want)
+		}
+	}
+}
+
+func TestRuleValidationRequiredHintWithoutContextIsConditional(t *testing.T) {
+	msg := "Cannot enable Table Rule."
+	want := msg + "\n(Code: RULE_VALIDATION_REQUIRED, ID: req-1)\n" +
+		"Hint: Unless the rule's validation is already queued or running, start it with " +
+		"`qctl table-rule validate <rule> --table <table> --wait`, then enable the rule once it passes."
+	for _, ctx := range []string{"", `{"dry_run_job_id":9}`, `{"validation_evidence":7}`} {
+		if got := formatBody(t, seriesConflictBody(CodeRuleValidationRequired, msg, ctx)); got != want {
+			t.Errorf("context %q: Format() =\n%s\nwant\n%s", ctx, got, want)
+		}
+	}
+}

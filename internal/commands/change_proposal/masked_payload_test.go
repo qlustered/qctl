@@ -10,18 +10,12 @@ import (
 )
 
 func TestMetadataOnlyEditOmitsThePayload(t *testing.T) {
-	for _, operation := range []api.ChangeReviewOperation{
-		api.ChangeReviewOperationAlertResolve,
-		api.ChangeReviewOperationWarningResolve,
-		api.ChangeReviewOperationDatasetRulePatch,
-	} {
-		t.Run(string(operation), func(t *testing.T) {
+	for _, target := range []string{"blocker", "warning", "rule"} {
+		t.Run(target, func(t *testing.T) {
 			for _, args := range [][]string{
 				{"--submit"},
 				{"--also-alert", "10"},
-				{"--also-warning", "56"},
 				{"--clear-also-alerts"},
-				{"--clear-also-warnings"},
 				{"--depends-on", holderID},
 				{"--remove-depends-on"},
 				{"--note", "Reviewed"},
@@ -30,10 +24,10 @@ func TestMetadataOnlyEditOmitsThePayload(t *testing.T) {
 				t.Run(args[0], func(t *testing.T) {
 					mock := newEnv(t)
 					p := proposal(api.ChangeProposalStateDraft, 2)
-					switch operation {
-					case api.ChangeReviewOperationWarningResolve:
-						p.Operation, p.AlertItemID, p.WarningItemID = operation, nil, intPtr(55)
-					case api.ChangeReviewOperationDatasetRulePatch:
+					switch target {
+					case "warning":
+						p.AlertItemID = intPtr(55)
+					case "rule":
 						p = ruleProposal(api.ChangeProposalStateDraft, 2)
 					}
 					current := asJSON(t, p)
@@ -70,27 +64,27 @@ func TestEditRefusesToMergeMaskedParams(t *testing.T) {
 }
 
 func TestEditCanReplaceMaskedPayload(t *testing.T) {
-	for _, operation := range []api.ChangeReviewOperation{api.ChangeReviewOperationAlertResolve, api.ChangeReviewOperationWarningResolve} {
+	for _, severity := range []string{"blocker", "warning"} {
 		for _, useFile := range []bool{false, true} {
-			t.Run(string(operation)+"/file="+map[bool]string{true: "yes", false: "no"}[useFile], func(t *testing.T) {
+			t.Run(severity+"/file="+map[bool]string{true: "yes", false: "no"}[useFile], func(t *testing.T) {
 				mock := newEnv(t)
 				p := proposal(api.ChangeProposalStateDraft, 2)
-				p.Operation = operation
 				doc := mapValueDoc
-				if operation == api.ChangeReviewOperationWarningResolve {
-					p.AlertItemID, p.WarningItemID = nil, intPtr(55)
-					doc = strings.ReplaceAll(strings.ReplaceAll(doc, "AlertResolution", "WarningResolution"), `id: "9"`, `id: "55"`)
+				if severity == "warning" {
+					// A warning's map_value takes no map_value_once.
+					p.AlertItemID = intPtr(55)
+					doc = strings.ReplaceAll(doc, `id: "9"`, `id: "55"`)
 					doc = strings.ReplaceAll(doc, "  map_value_once: true\n", "")
-					serveJSON(mock, "GET", warningURL, http.StatusOK, anomalyWarning(api.MapValue, api.NotAnomaly))
+					serveJSON(mock, "GET", warningURL, http.StatusOK, warningAlert(api.AlertActionMapValue, api.AlertActionIgnoreIssueForValue))
 				} else {
-					serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionMapValue, api.AlertActionNotAnomaly))
+					serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionMapValue, api.AlertActionIgnoreIssueForValue))
 				}
 				current := asJSON(t, p)
 				current["masked_fields"] = []string{"customer_email"}
 				current["payload"] = map[string]interface{}{"action": "map_value", "new_value": "MASKED_OLD_VALUE"}
 				serveJSON(mock, "GET", proposalURL, http.StatusOK, current)
 				got := captureJSON(mock, "PATCH", proposalURL, http.StatusOK, p)
-				args := []string{"--action", "not_anomaly"}
+				args := []string{"--action", "ignore_issue_for_value"}
 				if useFile {
 					args = []string{"-f", writeFile(t, doc)}
 				}
@@ -99,7 +93,7 @@ func TestEditCanReplaceMaskedPayload(t *testing.T) {
 					t.Fatal(err)
 				}
 				payload, _ := (*got)["payload"].(map[string]interface{})
-				wantAction, wantValue := "not_anomaly", interface{}(nil)
+				wantAction, wantValue := "ignore_issue_for_value", interface{}(nil)
 				if useFile {
 					wantAction, wantValue = "map_value", "1420"
 				}

@@ -51,9 +51,11 @@ stages a validation dry run of the live rule against the proposed params, so it
 can be refused with 429 over your dry-run budget, or with 409 when the table has
 no active data source. A draft stages nothing until it is submitted.
 
---also-alert and --also-warning name alerts and warnings this rule raised that
-the change also addresses; a submitted proposal holds them, and another
-proposal naming one is refused with 409 CHANGE_PROPOSAL_ACTIVE. --depends-on
+--also-alert names alerts (blockers or warnings) this rule raised that the
+change also addresses; a submitted proposal holds them, and another
+proposal naming one is refused with 409 CHANGE_PROPOSAL_ACTIVE.
+'qctl get alerts --rule <rule> --table <t> --addressable' lists the alerts it
+may name. --depends-on
 <proposal-id> makes approving it wait until that draft, pending_review or
 changes_requested proposal of the same table is executed or obsolete.
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/catalog"
 	"github.com/qlustered/qctl/internal/cmdutil"
@@ -26,11 +27,19 @@ being collected. The default view shows its details, members and Deadlines;
 prints its table-series/<uuid> reference without reading the schedule. When
 the series reads but its schedule does not, the view prints without the
 Deadlines (deadline_schedule: null) and the command exits with the schedule
-error's code.`,
+error's code.
+
+Use --rule-approval for the rule review, including per-period configurations,
+changes since approval and waiting broker reports. It conflicts with --period.
+JSON and YAML print the server's rule approval record, and -o name prints
+table-series/<uuid>.`,
 		Annotations: cmdutil.WithFormats(catalog.For("table-series"), "table", "json", "yaml", "name"),
 		Args:        cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := table_series.ValidateReference(args[0]); err != nil {
+				return err
+			}
+			if err := cmdutil.ValidateConflictingFlags(cmd, []string{"period", "rule-approval"}); err != nil {
 				return err
 			}
 			period, _ := cmd.Flags().GetString("period")
@@ -47,6 +56,9 @@ error's code.`,
 			id, err := c.ResolveID(ctx.Credential.AccessToken, args[0])
 			if err != nil {
 				return err
+			}
+			if review, _ := cmd.Flags().GetBool("rule-approval"); review {
+				return describeRuleApproval(cmd, c, ctx.Credential.AccessToken, id, args[0])
 			}
 			item, err := c.Get(ctx.Credential.AccessToken, id)
 			if err != nil {
@@ -70,8 +82,27 @@ error's code.`,
 		},
 	}
 	cmd.Flags().String("period", "", "The period whose deadline dates to show, e.g. 2026-09 or 2026-Q3 (default: the period being collected)")
+	cmd.Flags().Bool("rule-approval", false, "Show the rule configuration and changes awaiting approval")
 	cmdutil.DeclareColumns(cmd, []table_series.Display(nil))
 	return cmd
+}
+
+func describeRuleApproval(cmd *cobra.Command, c *table_series.Client, token string, id uuid.UUID, ref string) error {
+	approval, err := c.GetRuleApproval(token, id)
+	if err != nil {
+		return err
+	}
+	out := cmd.OutOrStdout()
+	format, _ := cmd.Flags().GetString("output")
+	switch output.Format(format) {
+	case output.FormatJSON, output.FormatYAML:
+		return table_series.WriteRuleApproval(out, format, approval)
+	case output.FormatName:
+		_, err = fmt.Fprintf(out, "table-series/%s\n", id)
+	default:
+		_, err = fmt.Fprint(out, table_series.FormatRuleApprovalPreview(ref, &approval.Status))
+	}
+	return err
 }
 
 // tableSeriesDescription is describe table-series' JSON and YAML: the series record plus its deadline schedule.

@@ -87,6 +87,7 @@ Examples:
 					}
 					summary.QuarantineByHold = quarantineHolds(counts)
 					summary.QuarantineNotLoaded = counts.NotLoaded
+					summary.QuarantinePlaceholders = counts.PlaceholderRows
 				}
 			}
 

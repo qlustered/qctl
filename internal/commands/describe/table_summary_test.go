@@ -280,3 +280,59 @@ func TestDescribeTable_NotLoadedCountIsShownWhenAboveZero(t *testing.T) {
 		})
 	}
 }
+
+// placeholder_rows gets a line of its own only when it is above zero, and the
+// payload carries it whenever the server sent it.
+func TestDescribeTable_PlaceholderRowsAreShownWhenAboveZero(t *testing.T) {
+	const counts = `{"on_hold":2,"approved":7,"waiting_for_approval":4,"held_for_approval":20,` +
+		`"passed_validation":6,"failed_validation":35`
+	for _, tc := range []struct {
+		name     string
+		body     string
+		wantLine bool
+		wantKey  string // "" = the key must be absent
+	}{
+		{"three rows", counts + `,"placeholder_rows":3}`, true, "3"},
+		{"none", counts + `,"placeholder_rows":0}`, false, "0"},
+		{"a server without the count", counts + `}`, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock, env := describeTableMock(t)
+			defer mock.Close()
+			defer env.Cleanup()
+			mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/12/quarantine/count-by-status",
+				func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, json.RawMessage(tc.body))
+				})
+
+			out, _, err := runDescribeTable(t, "12")
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			const line = "\nPlaceholders: 3 records an earlier period had that the file is missing " +
+				"(placeholder rows, not in the counts above)\n"
+			if got := strings.Contains(out, line); got != tc.wantLine {
+				t.Errorf("Placeholders line present = %v, want %v:\n%s", got, tc.wantLine, out)
+			}
+			if !tc.wantLine && strings.Contains(out, "Placeholders:") {
+				t.Errorf("unexpected Placeholders line:\n%s", out)
+			}
+			for _, format := range []string{outputFormatJSON, outputFormatYAML} {
+				out, _, err := runDescribeTable(t, "12", "-o", format)
+				if err != nil {
+					t.Fatalf("-o %s: %v", format, err)
+				}
+				got, present := structuredPayload(t, format, out)["quarantine_placeholder_rows"]
+				if tc.wantKey == "" {
+					if present {
+						t.Errorf("-o %s: quarantine_placeholder_rows = %v, want absent", format, got)
+					}
+					continue
+				}
+				if fmt.Sprintf("%v", got) != tc.wantKey {
+					t.Errorf("-o %s: quarantine_placeholder_rows = %v, want %s", format, got, tc.wantKey)
+				}
+			}
+		})
+	}
+}

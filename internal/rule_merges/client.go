@@ -96,6 +96,7 @@ type templateEntryJSON struct {
 	RowFilter      json.RawMessage                        `json:"row_filter,omitempty"`
 	Rule           string                                 `json:"rule"`
 	Severity       *api.RuleSeverity                      `json:"severity,omitempty"`
+	UnmappedFields *[]string                              `json:"unmapped_fields,omitempty"`
 }
 
 // MarshalJSON encodes rule, release and each other key whose field is
@@ -110,6 +111,7 @@ func (e TemplateEntry) MarshalJSON() ([]byte, error) {
 		Release:        e.Release,
 		Rule:           e.Rule,
 		Severity:       e.Severity,
+		UnmappedFields: e.UnmappedFields,
 	}
 	if e.RowFilterSet || e.RowFilter != nil {
 		raw, err := json.Marshal(e.RowFilter)

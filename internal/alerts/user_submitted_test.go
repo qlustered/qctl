@@ -24,7 +24,7 @@ func TestSubmitUserIssuesPostsTheBody(t *testing.T) {
 			testutil.RespondJSON(w, http.StatusOK, api.UserSubmittedIssueCreateResponseSchema{
 				IssueItemIds: []int{8817},
 				Results: []api.UserSubmittedIssueResultSchema{
-					{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}},
+					{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}},
 				},
 			})
 		})
@@ -37,7 +37,7 @@ func TestSubmitUserIssuesPostsTheBody(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SubmitUserIssues: %v", err)
 	}
-	if len(result.Results) != 1 || result.Results[0].Status != api.Created {
+	if len(result.Results) != 1 || result.Results[0].Status != api.UserSubmittedIssueResultSchemaStatusCreated {
 		t.Errorf("result = %+v", result.Results)
 	}
 	if got["comment"] != "wrong FX rate" {
@@ -62,6 +62,43 @@ func TestSubmitUserIssuesPostsTheBody(t *testing.T) {
 	if raw, ok := got["suggested_values"]; !ok || raw != nil {
 		t.Errorf("suggested_values = %v (present=%v), want an explicit null", got["suggested_values"], ok)
 	}
+	if got["severity"] != "blocker" {
+		t.Errorf("wire severity = %v, want blocker when the body names none", got["severity"])
+	}
+}
+
+// An explicit severity reaches the wire unchanged.
+func TestSubmitUserIssuesSendsTheGivenSeverity(t *testing.T) {
+	mock := testutil.NewMockAPIServer()
+	defer mock.Close()
+	var got map[string]interface{}
+	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/42/alerts/submit",
+		func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&got)
+			testutil.RespondJSON(w, http.StatusOK, api.UserSubmittedIssueCreateResponseSchema{IssueItemIds: []int{8817}})
+		})
+	warning := api.IssueSeverityWarning
+	_, err := NewClient(mock.Server.URL, testOrgID, 0).SubmitUserIssues("tok", 42, api.UserSubmittedIssueCreateSchema{
+		Comment:  "x",
+		Rows:     []api.UserSubmittedIssueRowSchema{{RowID: 1, FieldNames: []string{"a"}}},
+		Severity: &warning,
+	})
+	if err != nil {
+		t.Fatalf("SubmitUserIssues: %v", err)
+	}
+	if got["severity"] != "warning" {
+		t.Errorf("wire severity = %v, want warning", got["severity"])
+	}
+}
+
+// retractTarget is a user-submitted issue of severity on table 42.
+func retractTarget(severity api.IssueSeverity) *AlertFull {
+	a := sampleAlertFull()
+	a.ID = 8817
+	a.DatasetID = 42
+	a.IssueType = api.AlertTypeUserSubmitted
+	a.Severity = severity
+	return &a
 }
 
 func TestRetractUserIssuesDeletesWithABody(t *testing.T) {
@@ -75,14 +112,14 @@ func TestRetractUserIssuesDeletesWithABody(t *testing.T) {
 			testutil.RespondJSON(w, http.StatusOK, api.UserSubmittedIssueRetractResponseSchema{
 				IssueResolved: true,
 				Results: []api.UserSubmittedIssueRetractResultSchema{
-					{RowID: 1042, Status: api.Retracted},
+					{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted},
 				},
 			})
 		})
 
 	client := NewClient(mock.Server.URL, testOrgID, 0)
-	result, err := client.RetractUserIssues("tok", 42, api.UserSubmittedIssueRetractSchema{
-		IssueItemID: 8817, RowIds: []int{1042},
+	result, err := client.RetractUserIssues("tok", retractTarget(api.IssueSeverityBlocker), api.UserSubmittedIssueRetractSchema{
+		RowIds: []int{1042},
 	})
 	if err != nil {
 		t.Fatalf("RetractUserIssues: %v", err)
@@ -92,6 +129,31 @@ func TestRetractUserIssuesDeletesWithABody(t *testing.T) {
 	}
 	if got["issue_item_id"] != float64(8817) {
 		t.Errorf("wire issue_item_id = %v", got["issue_item_id"])
+	}
+	if got["severity"] != "blocker" {
+		t.Errorf("wire severity = %v, want blocker", got["severity"])
+	}
+}
+
+// Retract is keyed by severity as well as id, so it must send the retracted
+// issue's own severity, whatever the body says.
+func TestRetractUserIssuesSendsTheIssuesSeverity(t *testing.T) {
+	mock := testutil.NewMockAPIServer()
+	defer mock.Close()
+	var got map[string]interface{}
+	mock.RegisterHandler("DELETE", "/api/orgs/"+testOrgID+"/datasets/42/alerts/submitted",
+		func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&got)
+			testutil.RespondJSON(w, http.StatusOK, api.UserSubmittedIssueRetractResponseSchema{})
+		})
+	blocker := api.IssueSeverityBlocker
+	_, err := NewClient(mock.Server.URL, testOrgID, 0).RetractUserIssues("tok", retractTarget(api.IssueSeverityWarning),
+		api.UserSubmittedIssueRetractSchema{IssueItemID: 1, RowIds: []int{1042}, Severity: &blocker})
+	if err != nil {
+		t.Fatalf("RetractUserIssues: %v", err)
+	}
+	if got["severity"] != "warning" || got["issue_item_id"] != float64(8817) {
+		t.Errorf("wire severity, issue_item_id = %v, %v; want warning, 8817", got["severity"], got["issue_item_id"])
 	}
 }
 
@@ -144,8 +206,8 @@ func TestRetractUserIssuesRescuesTheObjectShaped422(t *testing.T) {
 		})
 
 	client := NewClient(mock.Server.URL, testOrgID, 0)
-	_, err := client.RetractUserIssues("tok", 42, api.UserSubmittedIssueRetractSchema{
-		IssueItemID: 8817, RowIds: []int{1042},
+	_, err := client.RetractUserIssues("tok", retractTarget(api.IssueSeverityBlocker), api.UserSubmittedIssueRetractSchema{
+		RowIds: []int{1042},
 	})
 	if err == nil {
 		t.Fatal("expected an error")

@@ -31,6 +31,8 @@ var (
 	ErrValidationNotQueued    = errors.New("no validation dry run is queued for the table rule")
 	ErrValidationHeldLocked   = errors.New("table rule's validation is held by a locked period")
 	ErrValidationUnexpected   = errors.New("table rule left pending_validation")
+	ErrValidationStale        = errors.New("table rule's validation dry run validated settings the rule no longer has")
+	ErrValidationNotStarted   = errors.New("no validation dry run started for the table rule's validation request")
 )
 
 // waitNow and waitSleep are WaitForValidation's clock.
@@ -48,29 +50,36 @@ func SetWaitClock(now func() time.Time, sleep func(time.Duration)) {
 // ResetWaitClock restores the real clock.
 func ResetWaitClock() { waitNow, waitSleep = time.Now, time.Sleep }
 
-// ValidationOutcome is where one poll leaves a created rule's validation.
+// ValidationOutcome is where one poll leaves a rule's validation.
 type ValidationOutcome int
 
 const (
 	// ValidationRunning has not settled.
 	ValidationRunning ValidationOutcome = iota
-	// ValidationPassed is a rule in enabled.
+	// ValidationPassed is a rule in enabled, or, under
+	// ClassifyRequestedValidation, an enabled or disabled rule whose
+	// validation_state is passed.
 	ValidationPassed
 	// ValidationPassedPendingMigration has passing validation evidence and a draft migration.
 	ValidationPassedPendingMigration
 	// ValidationFailed is a rule in validation_failed.
 	ValidationFailed
-	// ValidationStopped is a rule in pending_validation whose validation dry
-	// run was killed or stopped.
+	// ValidationStopped is a rule whose validation dry run was killed or
+	// stopped, or, under ClassifyRequestedValidation, ended file_missing.
 	ValidationStopped
 	// ValidationInconclusive is an error or blocked run with a nonempty summary.
 	ValidationInconclusive
-	// ValidationNotQueued is a rule in pending_validation with
-	// validation_state none.
+	// ValidationNotQueued is a rule whose validation_state is none.
 	ValidationNotQueued
 	// ValidationHeldLocked is a rule in pending_validation with
 	// validation_state passed on a table whose series period is locked.
 	ValidationHeldLocked
+	// ValidationStale is an enabled or disabled rule whose validation_state
+	// is stale.
+	ValidationStale
+	// ValidationNotStarted is a rule whose validation request ended without
+	// a dry run: see ValidationRequest.
+	ValidationNotStarted
 	// ValidationUnexpected is a rule in any other state.
 	ValidationUnexpected
 )
@@ -99,9 +108,12 @@ func validationStateOf(r *DatasetRuleDetail) api.ValidationEvidenceKind {
 
 // needsValidationJob reports whether r needs its failed validation dry run read.
 func needsValidationJob(r *DatasetRuleDetail) bool {
-	return r.State == api.DatasetRuleStatePendingValidation &&
-		validationStateOf(r) == api.ValidationEvidenceKindFailed &&
-		r.ValidationDryRunJobID != nil
+	switch r.State {
+	case api.DatasetRuleStatePendingValidation, api.DatasetRuleStateEnabled, api.DatasetRuleStateDisabled:
+	default:
+		return false
+	}
+	return validationStateOf(r) == api.ValidationEvidenceKindFailed && r.ValidationDryRunJobID != nil
 }
 
 // needsLockedPeriod reports whether r needs its table's period read.
@@ -147,6 +159,79 @@ func ClassifyValidation(s *ValidationSnapshot) ValidationOutcome {
 	return ValidationRunning
 }
 
+// ValidationRequest is what ClassifyRequestedValidation knows about a
+// validation request: the rule as read before it, and the rule the request
+// answered with.
+type ValidationRequest struct {
+	// PriorRunID is the rule's validation_dry_run_job_id before the request.
+	PriorRunID *int
+	// Queued reports whether the request answered validation_state queued.
+	Queued bool
+}
+
+// ClassifyRequestedValidation returns where s leaves a validation requested
+// as req describes. A rule in enabled, disabled or pending_validation whose
+// validation is neither queued nor in_flight, and whose
+// validation_dry_run_job_id equals req.PriorRunID (both nil included), is
+// ValidationNotStarted when req.Queued. Otherwise an enabled or disabled rule
+// is classified by its validation_state and, for failed, its dry run's state;
+// a rule in any other state is ClassifyValidation's.
+func ClassifyRequestedValidation(s *ValidationSnapshot, req ValidationRequest) ValidationOutcome {
+	r := s.Rule
+	validation := validationStateOf(r)
+	underway := validation == api.ValidationEvidenceKindQueued || validation == api.ValidationEvidenceKindInFlight
+	switch r.State {
+	case api.DatasetRuleStateEnabled, api.DatasetRuleStateDisabled, api.DatasetRuleStatePendingValidation:
+		if req.Queued && !underway && sameRun(r.ValidationDryRunJobID, req.PriorRunID) {
+			return ValidationNotStarted
+		}
+	}
+	if r.State != api.DatasetRuleStateEnabled && r.State != api.DatasetRuleStateDisabled {
+		return ClassifyValidation(s)
+	}
+	switch validation {
+	case api.ValidationEvidenceKindQueued, api.ValidationEvidenceKindInFlight:
+		return ValidationRunning
+	case api.ValidationEvidenceKindPassed:
+		return ValidationPassed
+	case api.ValidationEvidenceKindStale:
+		return ValidationStale
+	case api.ValidationEvidenceKindNone:
+		return ValidationNotQueued
+	case api.ValidationEvidenceKindFailed:
+		return classifyFailedRun(s.Job)
+	}
+	return ValidationUnexpected
+}
+
+// classifyFailedRun is where failed evidence of an enabled or disabled rule
+// leaves its validation, given its dry run (nil when not read).
+func classifyFailedRun(job *api.DryRunJobFullSchema) ValidationOutcome {
+	if job == nil {
+		return ValidationFailed
+	}
+	switch job.State {
+	case api.IngestionJobStateKilled, api.IngestionJobStateStopped, api.IngestionJobStateFileMissing:
+		return ValidationStopped
+	case api.IngestionJobStateError, api.IngestionJobStateBlocked:
+		if job.Summary != nil && *job.Summary != "" {
+			return ValidationInconclusive
+		}
+		return ValidationRunning
+	case api.IngestionJobStateVersionIDMismatch:
+		return ValidationRunning
+	}
+	return ValidationFailed
+}
+
+// sameRun reports whether a and b name the same dry run, or both none.
+func sameRun(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
 // ValidationWaitOptions configures WaitForValidation.
 type ValidationWaitOptions struct {
 	// Timeout bounds the whole wait.
@@ -160,10 +245,13 @@ type ValidationWaitOptions struct {
 	// poll calls it only when needsLockedPeriod says the rule cannot be
 	// classified without it.
 	LockedPeriod func(ctx context.Context, datasetID int) (*datasets.LockedPeriod, error)
+	// Classify, when set, replaces ClassifyValidation.
+	Classify func(*ValidationSnapshot) ValidationOutcome
 }
 
-// WaitForValidation polls the rule created describes until ClassifyValidation
-// settles, and returns that poll and its outcome. getRule reads the rule;
+// WaitForValidation polls the rule created describes until opts.Classify
+// (ClassifyValidation by default) settles, and returns that poll and its
+// outcome. getRule reads the rule;
 // getJob reads a dry run by id, and is called only when needsValidationJob
 // says the rule cannot be classified without it.
 //
@@ -171,6 +259,10 @@ type ValidationWaitOptions struct {
 // wrapped. A cancelled ctx ends it with pollwait.ErrStopped. A wait that
 // reaches opts.Timeout returns an error wrapping ErrValidationWaitTimeout.
 func WaitForValidation(ctx context.Context, created *DatasetRuleDetail, getRule func(context.Context) (*DatasetRuleDetail, error), getJob func(context.Context, int) (*api.DryRunJobFullSchema, error), opts ValidationWaitOptions) (*ValidationSnapshot, ValidationOutcome, error) {
+	classify := opts.Classify
+	if classify == nil {
+		classify = ClassifyValidation
+	}
 	poll := func(ctx context.Context) (*ValidationSnapshot, error) {
 		rule, err := getRule(ctx)
 		if err != nil {
@@ -193,7 +285,7 @@ func WaitForValidation(ctx context.Context, created *DatasetRuleDetail, getRule 
 		Timeout:  opts.Timeout,
 		Now:      waitNow,
 		Sleep:    waitSleep,
-		Settled:  func(s *ValidationSnapshot) bool { return ClassifyValidation(s) != ValidationRunning },
+		Settled:  func(s *ValidationSnapshot) bool { return classify(s) != ValidationRunning },
 		Changed:  validationProgressChanged,
 		Progress: opts.Progress,
 	})
@@ -206,7 +298,7 @@ func WaitForValidation(ctx context.Context, created *DatasetRuleDetail, getRule 
 	case expired != nil:
 		return nil, ValidationRunning, validationTimeoutError(created, opts.Timeout, expired)
 	}
-	return s, ClassifyValidation(s), nil
+	return s, classify(s), nil
 }
 
 // validationProgressKey is what a progress line reports.
@@ -307,8 +399,8 @@ func validationTimeoutError(created *DatasetRuleDetail, timeout time.Duration, e
 	return qerrors.NewTimedOut(err)
 }
 
-// stillRunningNote says why a pending_validation rule whose last dry run did
-// not pass can still settle; "" when there is nothing to add.
+// stillRunningNote says why a rule whose last dry run did not pass can still
+// settle; "" when there is nothing to add.
 func stillRunningNote(s *ValidationSnapshot) string {
 	if s.Job == nil {
 		return ""
@@ -329,6 +421,9 @@ const healerNote = "the backend's stuck-job healer may restart the run"
 // rerunNote says whether the backend's automatic re-run can pick up the
 // validation of r once its run has ended.
 func rerunNote(r *DatasetRuleDetail) string {
+	if r.State != api.DatasetRuleStatePendingValidation {
+		return "the backend re-runs a validation automatically only for a pending_validation rule"
+	}
 	if r.PendingMigrationModelID != nil {
 		return "its draft migration prevents automatic re-queueing"
 	}
@@ -354,6 +449,10 @@ func WriteValidationOutcome(w io.Writer, s *ValidationSnapshot, outcome Validati
 		fmt.Fprintf(w, "Validation not queued: %s is %s\n", label, validationStateText(s))
 	case ValidationHeldLocked:
 		fmt.Fprintf(w, "Validation held: %s is %s; %s is locked\n", label, validationStateText(s), s.LockedPeriod)
+	case ValidationStale:
+		fmt.Fprintf(w, "Validation stale: %s is %s\n", label, validationStateText(s))
+	case ValidationNotStarted:
+		fmt.Fprintf(w, "Validation not started: %s is %s\n", label, validationStateText(s))
 	default:
 		fmt.Fprintf(w, "Validation ended: %s is %s\n", label, validationStateText(s))
 	}
@@ -379,33 +478,9 @@ func ValidationVerdict(s *ValidationSnapshot, outcome ValidationOutcome, reason 
 		return nil
 	}
 	r := s.Rule
-	label := ruleLabel(r)
-	var sentinel error
-	var head string
-	switch outcome {
-	case ValidationFailed:
-		sentinel, head = ErrValidationFailed, fmt.Sprintf("%s is %s", label, validationStateText(s))
-	case ValidationStopped:
-		sentinel, head = ErrValidationStopped, fmt.Sprintf("%s is %s; only the wait ended: %s",
-			label, validationStateText(s), rerunNote(r))
-	case ValidationInconclusive:
-		restart := rerunNote(r)
-		if s.Job != nil && s.Job.State == api.IngestionJobStateBlocked {
-			restart = "the stuck-job healer and the automatic re-run both skip a blocked run that wrote its summary"
-		}
-		sentinel, head = ErrValidationInconclusive, fmt.Sprintf(
-			"%s is %s; the run wrote its summary, so validation is inconclusive; %s",
-			label, validationStateText(s), restart)
-	case ValidationNotQueued:
-		sentinel, head = ErrValidationNotQueued, fmt.Sprintf("%s is %s", label, validationStateText(s))
-	case ValidationHeldLocked:
-		sentinel, head = ErrValidationHeldLocked, fmt.Sprintf(
-			"%s is %s; its validation dry run passed, but %s is locked, so the rule stays pending_validation while the period is locked",
-			label, validationStateText(s), s.LockedPeriod)
-	case ValidationUnexpected:
-		sentinel, head = ErrValidationUnexpected, fmt.Sprintf("%s is %s", label, validationStateText(s))
-	default:
-		return fmt.Errorf("table rule %s has not settled: %s", label, validationStateText(s))
+	head, sentinel := verdictHead(s, outcome)
+	if sentinel == nil {
+		return fmt.Errorf("table rule %s has not settled: %s", ruleLabel(r), validationStateText(s))
 	}
 
 	var b strings.Builder
@@ -418,12 +493,53 @@ func ValidationVerdict(s *ValidationSnapshot, outcome ValidationOutcome, reason 
 	switch {
 	case outcome == ValidationHeldLocked:
 		next = s.LockedPeriod.UnlockCommand() + " (requires deliverable:admin)"
+	case outcome == ValidationStale, outcome == ValidationNotStarted:
+		next = fmt.Sprintf("qctl table-rule validate %s --table-id %d", r.ID, r.DatasetID)
 	case reason.Job != nil:
 		next = fmt.Sprintf("qctl describe dry-run-job %d", reason.Job.ID)
 	case r.ValidationDryRunJobID != nil:
 		next = fmt.Sprintf("qctl describe dry-run-job %d", *r.ValidationDryRunJobID)
 	}
 	return fmt.Errorf("%w: %s%s\n\nNext: %s", sentinel, head, b.String(), next)
+}
+
+// verdictHead is the first sentence and sentinel of ValidationVerdict's error
+// for an outcome that did not pass; a nil sentinel for ValidationRunning.
+func verdictHead(s *ValidationSnapshot, outcome ValidationOutcome) (head string, sentinel error) {
+	r := s.Rule
+	label := ruleLabel(r)
+	switch outcome {
+	case ValidationFailed:
+		return fmt.Sprintf("%s is %s", label, validationStateText(s)), ErrValidationFailed
+	case ValidationStopped:
+		return fmt.Sprintf("%s is %s; only the wait ended: %s",
+			label, validationStateText(s), rerunNote(r)), ErrValidationStopped
+	case ValidationInconclusive:
+		restart := rerunNote(r)
+		if s.Job != nil && s.Job.State == api.IngestionJobStateBlocked {
+			restart = "the stuck-job healer and the automatic re-run both skip a blocked run that wrote its summary"
+		}
+		return fmt.Sprintf(
+			"%s is %s; the run wrote its summary, so validation is inconclusive; %s",
+			label, validationStateText(s), restart), ErrValidationInconclusive
+	case ValidationNotQueued:
+		return fmt.Sprintf("%s is %s", label, validationStateText(s)), ErrValidationNotQueued
+	case ValidationHeldLocked:
+		return fmt.Sprintf(
+			"%s is %s; its validation dry run passed, but %s is locked, so the rule stays pending_validation while the period is locked",
+			label, validationStateText(s), s.LockedPeriod), ErrValidationHeldLocked
+	case ValidationStale:
+		return fmt.Sprintf(
+			"%s is %s; the run passed for a revision, column mapping or produced fields the rule no longer has",
+			label, validationStateText(s)), ErrValidationStale
+	case ValidationNotStarted:
+		return fmt.Sprintf(
+			"%s is %s; the backend ended the request without a run, so this is the validation from before it",
+			label, validationStateText(s)), ErrValidationNotStarted
+	case ValidationUnexpected:
+		return fmt.Sprintf("%s is %s", label, validationStateText(s)), ErrValidationUnexpected
+	}
+	return "", nil
 }
 
 // maxReasonExceptions caps the exception messages a verdict lists.
@@ -452,7 +568,7 @@ func writeJobReason(b *strings.Builder, job *api.DryRunJobFullSchema) {
 
 // topExceptions is the dry run's metrics.exceptions.top_messages, nil when
 // the metrics carry none.
-func topExceptions(job *api.DryRunJobFullSchema) []api.ExceptionDetail {
+func topExceptions(job *api.DryRunJobFullSchema) []api.UnderscoreExceptionDetail {
 	if job.Metrics == nil {
 		return nil
 	}
@@ -461,7 +577,7 @@ func topExceptions(job *api.DryRunJobFullSchema) []api.ExceptionDetail {
 		return nil
 	}
 	var metrics struct {
-		Exceptions *api.Exceptions `json:"exceptions"`
+		Exceptions *api.UnderscoreExceptions `json:"exceptions"`
 	}
 	if json.Unmarshal(raw, &metrics) != nil || metrics.Exceptions == nil {
 		return nil

@@ -18,6 +18,10 @@ func NewCommand() *cobra.Command {
 		Long: `Act on an alert — resolve it by choosing one of the actions it offers,
 or raise and withdraw one of your own.
 
+An alert's severity is blocker or warning, and resolve and propose take
+either; the alert's own severity picks the field contract its action is
+checked against.
+
 An alert lists what can be done to it in spec.actions. That list is
 authoritative: the backend filters it by your role and by per-alert runtime
 checks, so it can differ between two alerts of the same issue type and

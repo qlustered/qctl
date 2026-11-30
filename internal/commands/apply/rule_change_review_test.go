@@ -77,9 +77,9 @@ func TestApplyTableRulePatchChangeReviewRefusals(t *testing.T) {
 		{
 			name:    "a refusal about another operation",
 			code:    "CHANGE_REVIEW_POLICY_DENIED",
-			ctx:     `{"operation":"settings_patch","verb":"resolve","denied_keys":[["anomaly_threshold"]]}`,
+			ctx:     `{"operation":"settings_patch","verb":"resolve","denied_keys":[["max_retry_count"]]}`,
 			spec:    roundTrip,
-			want:    "\nHint: The policy does not let your role resolve settings_patch key anomaly_threshold. ",
+			want:    "\nHint: The policy does not let your role resolve settings_patch key max_retry_count. ",
 			notWant: []string{"Instead:", "Next:"},
 		},
 		{

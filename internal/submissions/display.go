@@ -1,10 +1,13 @@
 package submissions
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/qlustered/qctl/internal/api"
@@ -13,10 +16,10 @@ import (
 )
 
 // SeriesBoardColumns are the default columns of a series board.
-const SeriesBoardColumns = "cloud_source_id,cloud_source,status,broker_due,days_late,files,file,bad_rows,alert_id,last_reminded"
+const SeriesBoardColumns = "cloud_source_id,cloud_source,status,broker_due,days_late,files,file,bad_rows,alert_id,waiting_on,last_reminded"
 
 // IntakeBoardColumns are the default columns of an intake board.
-const IntakeBoardColumns = "period_key,status,broker_due,days_late,files,file,bad_rows,alert_id,last_reminded,is_locked"
+const IntakeBoardColumns = "period_key,status,broker_due,days_late,files,file,bad_rows,alert_id,waiting_on,last_reminded,is_locked"
 
 // CountsColumns are the default columns of the per-series counts.
 const CountsColumns = "series,period_key,broker_due,late,on_hold,received_not_loaded,received,expected,clean,nil,waived,total"
@@ -40,16 +43,31 @@ type RowDisplay struct {
 	AlertID       string `json:"alert_id"`
 	FixOwner      string `json:"fix_owner"`
 	HoldReasons   string `json:"hold_reasons"`
+	WaitingOn     string `json:"waiting_on"`
+	SenderAsked   string `json:"sender_asked"`
+	Channel       string `json:"channel"`
+	Sender        string `json:"sender"`
 	LastReminded  string `json:"last_reminded"`
 	DeclaredAt    string `json:"declared_at"`
 	Reason        string `json:"reason"`
 	TableID       string `json:"table_id"`
 	IsLocked      bool   `json:"is_locked"`
+
+	IssuesReportSent    string `json:"issues_report_sent"`
+	IssuesReportWaiting string `json:"issues_report_waiting"`
+	ReportFileID        string `json:"report_file_id"`
+	ReportRecipient     string `json:"report_recipient"`
+	ReportRefusal       string `json:"report_refusal"`
+	RecipientRefusal    string `json:"recipient_refusal"`
+	BrokerFixableRows   string `json:"broker_fixable_rows"`
 }
 
 // Rows returns one table row per board row, in the given order. FILE is the
 // row's unloaded file while the status is on_hold or received_not_loaded,
-// else the newest counted file.
+// else the newest counted file; CHANNEL and SENDER are that file's.
+// ALERT-ID, FIX-OWNER, HOLD-REASONS, WAITING-ON and SENDER-ASKED are the
+// unloaded file's. The REPORT-* columns and BROKER-FIXABLE-ROWS are the
+// row's issues report target.
 func Rows(items []Row) []RowDisplay {
 	rows := make([]RowDisplay, 0, len(items))
 	for _, item := range items {
@@ -69,17 +87,49 @@ func Rows(items []Row) []RowDisplay {
 			AlertID:       none,
 			FixOwner:      none,
 			HoldReasons:   none,
+			WaitingOn:     none,
+			SenderAsked:   none,
+			Channel:       none,
+			Sender:        none,
 			LastReminded:  orNone(timeutil.FormatRelativePtr(item.LastRemindedAt)),
 			DeclaredAt:    none,
 			Reason:        none,
 			TableID:       intText(item.DatasetID),
 			IsLocked:      item.IsLocked,
+
+			IssuesReportSent:    orNone(timeutil.FormatRelativePtr(item.IssuesReportSentAt)),
+			IssuesReportWaiting: none,
+			ReportFileID:        none,
+			ReportRecipient:     none,
+			ReportRefusal:       none,
+			RecipientRefusal:    none,
+			BrokerFixableRows:   none,
 		}
-		if name, id, ok := rowFile(item); ok {
-			row.File, row.FileID = name, strconv.Itoa(id)
+		if f, ok := rowFile(item); ok {
+			row.File, row.FileID = f.name, strconv.Itoa(f.id)
+			if f.channel != nil {
+				row.Channel = string(*f.channel)
+			}
+			row.Sender = userText(f.sender)
+		}
+		if r := item.IssuesReportWaitingReason; r != nil {
+			row.IssuesReportWaiting = string(*r)
+		}
+		if t := item.IssuesReportTarget; t != nil {
+			row.ReportFileID = strconv.Itoa(t.StoredItemID)
+			row.ReportRecipient = userText(t.Recipient)
+			if t.ReportRefusal != nil {
+				row.ReportRefusal = string(*t.ReportRefusal)
+			}
+			row.RecipientRefusal = orNone(recipientRefusal(t))
+			row.BrokerFixableRows = strconv.Itoa(t.BrokerFixableRowCount)
 		}
 		if f := unloadedFile(item); f != nil {
 			row.AlertID = intText(f.AlertItemID)
+			row.WaitingOn = string(f.WaitingOn)
+			if f.SenderAsk != nil {
+				row.SenderAsked = timeutil.FormatRelative(f.SenderAsk.AskedAt)
+			}
 			if f.FixOwner != nil {
 				row.FixOwner = string(*f.FixOwner)
 			}
@@ -98,16 +148,46 @@ func Rows(items []Row) []RowDisplay {
 	return rows
 }
 
-func rowFile(item Row) (string, int, bool) {
+// boardFile is the parts of a board file the FILE, FILE-ID, CHANNEL and
+// SENDER columns show.
+type boardFile struct {
+	name    string
+	id      int
+	channel *api.SubmissionChannel
+	sender  *api.UserInfoTinySchema
+}
+
+func rowFile(item Row) (boardFile, bool) {
 	unloaded := item.BoardStatus == api.SubmissionBoardStatusOnHold ||
 		item.BoardStatus == api.SubmissionBoardStatusReceivedNotLoaded
 	if f := unloadedFile(item); unloaded && f != nil {
-		return f.FileName, f.StoredItemID, true
+		return boardFile{f.FileName, f.StoredItemID, f.Channel, f.Sender}, true
 	}
-	if item.LatestFile != nil {
-		return item.LatestFile.FileName, item.LatestFile.StoredItemID, true
+	if f := item.LatestFile; f != nil {
+		return boardFile{f.FileName, f.StoredItemID, f.Channel, f.Sender}, true
 	}
-	return "", 0, false
+	return boardFile{}, false
+}
+
+// userText is u's email, or - for nil.
+func userText(u *api.UserInfoTinySchema) string {
+	if u == nil || u.Email == "" {
+		return none
+	}
+	return u.Email
+}
+
+// recipientRefusal is t's recipient refusal reason, or "" when it is null.
+func recipientRefusal(t *api.SubmissionIssuesReportTargetSchema) string {
+	raw, err := t.RecipientRefusal.MarshalJSON()
+	if err != nil || len(raw) == 0 {
+		return ""
+	}
+	var reason *string
+	if json.Unmarshal(raw, &reason) != nil || reason == nil {
+		return ""
+	}
+	return *reason
 }
 
 // unloadedFile is item's file waiting for its period, else its file that has
@@ -258,4 +338,114 @@ func StatusLine(s *PeriodStatus) string {
 		text += ", locked"
 	}
 	return text
+}
+
+// NeedsYouFile is one series file that has not loaded, from the board's open
+// files or its files waiting for their period.
+type NeedsYouFile struct {
+	StoredItemID int
+	FileName     string
+	BrokerName   string
+	// PeriodKey is the period the file counts toward; "" for a file waiting
+	// for its period.
+	PeriodKey string
+	CreatedAt time.Time
+	WaitingOn api.WaitingOn
+}
+
+// NeedsYou splits b's open files and files waiting for their period into the
+// ones waiting on the caller and the rest, each oldest first.
+func NeedsYou(b *Board) (mine, others []NeedsYouFile) {
+	files := make([]NeedsYouFile, 0, len(b.OpenFiles)+len(b.FilesWaitingForPeriod))
+	for _, f := range b.OpenFiles {
+		files = append(files, NeedsYouFile{f.StoredItemID, f.FileName, f.BrokerName, f.PeriodKey, f.CreatedAt, f.WaitingOn})
+	}
+	for _, f := range b.FilesWaitingForPeriod {
+		files = append(files, NeedsYouFile{f.StoredItemID, f.FileName, f.BrokerName, "", f.CreatedAt, f.WaitingOn})
+	}
+	sort.SliceStable(files, func(i, j int) bool { return files[i].CreatedAt.Before(files[j].CreatedAt) })
+	for _, f := range files {
+		if f.WaitingOn == api.You {
+			mine = append(mine, f)
+		} else {
+			others = append(others, f)
+		}
+	}
+	return mine, others
+}
+
+// NeedsYouLine is how many files wait on the caller, naming the oldest, and
+// how many wait on someone else; "" when there are none.
+func NeedsYouLine(mine, others []NeedsYouFile) string {
+	var parts []string
+	if len(mine) > 0 {
+		f := mine[0]
+		where := "waiting for its period"
+		if f.PeriodKey != "" {
+			where = f.PeriodKey
+		}
+		parts = append(parts, fmt.Sprintf("%s you, oldest file/%d %q (%s, %s)",
+			counted(len(mine), "file needs", "files need"), f.StoredItemID, terminal.Sanitize(f.FileName),
+			terminal.Sanitize(f.BrokerName), terminal.Sanitize(where)))
+	}
+	if len(others) > 0 {
+		parts = append(parts, counted(len(others), "file waits", "files wait")+" on a broker or Qluster")
+	}
+	return strings.Join(parts, "; ")
+}
+
+// ProposalsLine says how many change proposals on b's series await the
+// caller's review; "" when none do.
+func ProposalsLine(b *Board) string {
+	if b.ChangeProposalsAwaitingReview <= 0 {
+		return ""
+	}
+	return counted(b.ChangeProposalsAwaitingReview, "change proposal awaits", "change proposals await") + " your review on this series"
+}
+
+// DeliverableLines is one line per deliverable of b, in the board's order:
+// its name, receiver, state, due and at-risk dates and the run signed off.
+func DeliverableLines(b *Board) []string {
+	lines := make([]string, 0, len(b.Deliverables))
+	for _, d := range b.Deliverables {
+		text := fmt.Sprintf("Deliverable %q", terminal.Sanitize(d.Name))
+		if d.ReceiverLabel != "" {
+			text += " to " + terminal.Sanitize(d.ReceiverLabel)
+		}
+		text += fmt.Sprintf(": %s, due %s, at risk from %s", d.State, dateText(d.Due), dateText(d.AtRisk))
+		if d.SignedOffRunID != nil {
+			text += fmt.Sprintf(", run %d signed off", *d.SignedOffRunID)
+			if d.SignedOffAt != nil {
+				text += " " + timeutil.FormatRelative(*d.SignedOffAt)
+			}
+		}
+		lines = append(lines, text)
+	}
+	return lines
+}
+
+// ReportToSend is the issues report target of the first row whose target has
+// rows the broker can fix, no refusal, no report sent and no send waiting for
+// the series rule approval; nil when no row has one.
+func ReportToSend(items []Row) *api.SubmissionIssuesReportTargetSchema {
+	for _, item := range items {
+		t := item.IssuesReportTarget
+		if t == nil || t.BrokerFixableRowCount <= 0 || t.ReportRefusal != nil || recipientRefusal(t) != "" ||
+			item.IssuesReportSentAt != nil {
+			continue
+		}
+		if r := item.IssuesReportWaitingReason; r != nil && *r == api.IssuesReportSendReasonApprovalRequired {
+			continue
+		}
+		return t
+	}
+	return nil
+}
+
+// counted is n followed by one when n is 1, else by many.
+func counted(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

@@ -13,7 +13,7 @@ import (
 )
 
 // Columns are the default table columns.
-const Columns = "name,slug,receiver,enabled,latest_run,latest_run_params,updated_at"
+const Columns = "name,slug,receiver,due_days,enabled,latest_run,latest_run_params,updated_at"
 
 const noneText = "none"
 const nullText = "null"
@@ -30,6 +30,7 @@ type Display struct {
 	Receiver          string `json:"receiver"`
 	FilenamePattern   string `json:"filename_pattern"`
 	PeriodParam       string `json:"period_param"`
+	DueDays           string `json:"due_days"`
 	Enabled           string `json:"enabled"`
 	EnabledRevisionID string `json:"enabled_revision_id"`
 	LatestRun         string `json:"latest_run"`
@@ -46,7 +47,7 @@ func Rows(items []ListItem) []Display {
 	for i, item := range items {
 		rows[i] = row(Deliverable{
 			ID: item.ID, Name: item.Name, Slug: item.Slug, ReceiverLabel: item.ReceiverLabel,
-			FilenamePattern: item.FilenamePattern, PeriodParam: item.PeriodParam,
+			FilenamePattern: item.FilenamePattern, PeriodParam: item.PeriodParam, DueDays: item.DueDays,
 			EnabledRevisionID: item.EnabledRevisionID, ArchivedAt: item.ArchivedAt,
 			CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt,
 		})
@@ -74,7 +75,8 @@ func DetailRow(item *Deliverable, run *Run) Display {
 func row(item Deliverable) Display {
 	out := Display{
 		ID: item.ID.String(), Name: item.Name, Slug: item.Slug, Receiver: dash(item.ReceiverLabel),
-		FilenamePattern: item.FilenamePattern, PeriodParam: "-", Enabled: "no", EnabledRevisionID: "-",
+		FilenamePattern: item.FilenamePattern, PeriodParam: "-", DueDays: dueDaysText(item.DueDays),
+		Enabled: "no", EnabledRevisionID: "-",
 		LatestRun: "-", LatestRunID: "-", LatestRunParams: "-", ArchivedAt: relative(item.ArchivedAt),
 		CreatedAt: relative(item.CreatedAt), UpdatedAt: relative(item.UpdatedAt),
 	}
@@ -133,6 +135,13 @@ func dash(s string) string {
 	return s
 }
 
+func dueDaysText(days *int) string {
+	if days == nil {
+		return "-"
+	}
+	return strconv.Itoa(*days)
+}
+
 // FormatDetail renders a deliverable, its releases and its latest run for a
 // person.
 func FormatDetail(d *Detail) string {
@@ -151,6 +160,7 @@ func FormatDetail(d *Detail) string {
 		periodParam = terminal.Sanitize(*item.PeriodParam)
 	}
 	line("Period param", periodParam)
+	line("Due days", dueDaysText(item.DueDays))
 	inTrash := "no"
 	if item.ArchivedAt != nil {
 		inTrash = "yes, since " + item.ArchivedAt.Format(time.RFC3339)
@@ -167,6 +177,12 @@ func FormatDetail(d *Detail) string {
 	line("Latest run", latestRun(d.LatestRun))
 	line("Created", timestamp(item.CreatedAt))
 	line("Updated", timestamp(item.UpdatedAt))
+	if item.DueWarnings != nil && len(*item.DueWarnings) > 0 {
+		b.WriteString("\nDue warnings:\n")
+		for _, warning := range *item.DueWarnings {
+			fmt.Fprintf(&b, "  - %s\n", terminal.Sanitize(warning))
+		}
+	}
 	return b.String()
 }
 

@@ -40,7 +40,6 @@ type notificationRow struct {
 	FieldName            *string                      `json:"field_name"`
 	ChangeProposalID     *uuid.UUID                   `json:"change_proposal_id"`
 	AlertItemID          *int                         `json:"alert_item_id"`
-	WarningItemID        *int                         `json:"warning_item_id"`
 	StoredItemID         *int                         `json:"stored_item_id"`
 	Trigger              *api.SeriesEscalationTrigger `json:"trigger"`
 	PeriodKey            *string                      `json:"period_key"`
@@ -79,8 +78,8 @@ notifications that are unread AND undismissed. It takes no filters.
 
 Available columns: id, type, msg, actor, table, read, dismissed, count, age,
 job_id, job_type, quarantined_rows_count, row_id, field_name,
-change_proposal_id, alert_item_id, warning_item_id, stored_item_id, trigger,
-period_key, cloud_source_id, series_id, thread_id, comment_id, support_step,
+change_proposal_id, alert_item_id, stored_item_id, trigger, period_key,
+cloud_source_id, series_id, thread_id, comment_id, support_step,
 broker_report_refusal. trigger, period_key, cloud_source_id and series_id come
 from a series_escalation; broker_report_refusal says why a file_download_failed
 row's issues report was refused, and is blank when it failed instead.
@@ -220,7 +219,6 @@ func runNotifications(cmd *cobra.Command, ctx *cmdutil.CommandContext, opts noti
 			FieldName:            n.FieldName,
 			ChangeProposalID:     n.ChangeProposalID,
 			AlertItemID:          n.AlertItemID,
-			WarningItemID:        n.WarningItemID,
 			StoredItemID:         n.StoredItemID,
 			ThreadID:             n.ThreadID,
 			CommentID:            n.CommentID,
@@ -279,26 +277,26 @@ func notificationHints(n notifications.Notification) []string {
 		hints = append(hints, "Inspect change proposal: qctl describe change-proposal "+n.ChangeProposalID.String())
 	}
 	switch n.NotificationType {
-	case api.SeriesEscalation:
+	case api.NotificationTypeSeriesEscalation:
 		if hint := seriesEscalationHint(n.SeriesEscalation); hint != "" {
 			hints = append(hints, hint)
 		}
 		if n.DatasetID != nil {
 			hints = append(hints, fmt.Sprintf("Inspect table: qctl describe table %d", *n.DatasetID))
 		}
-	case api.ProblemOnOurSide:
+	case api.NotificationTypeProblemOnOurSide:
 		if n.JobID != nil && (n.JobType == nil || *n.JobType == api.IngestionJob) {
 			hints = append(hints, fmt.Sprintf("Inspect ingestion job: qctl describe ingestion-job %d", *n.JobID))
 		}
-	case api.DuplicateGroupRowsChanged, api.DuplicateGroupResponse:
+	case api.NotificationTypeDuplicateGroupRowsChanged, api.NotificationTypeDuplicateGroupResponse:
 		hints = append(hints, tableScopedHint("duplicate group", "duplicate-group", n.DuplicateGroupID, n.DatasetID)...)
-	case api.DuplicateGroupDecisionChanged:
+	case api.NotificationTypeDuplicateGroupDecisionChanged:
 		if n.DatasetID != nil {
 			hints = append(hints, fmt.Sprintf("Inspect duplicate groups: qctl get duplicate-groups --sender --table-id %d", *n.DatasetID))
 		}
-	case api.CommentReply, api.DuplicateThreadShared:
+	case api.NotificationTypeCommentReply, api.NotificationTypeDuplicateThreadShared:
 		hints = append(hints, tableScopedHint("comment thread", "comment-thread", n.ThreadID, n.DatasetID)...)
-	case api.SupportRequest, api.FileNeedsDecision:
+	case api.NotificationTypeSupportRequest, api.NotificationTypeFileNeedsDecision:
 		hints = append(hints, alertAndFileHints(n)...)
 	}
 	return hints

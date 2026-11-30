@@ -16,13 +16,12 @@ import (
 	"github.com/qlustered/qctl/internal/config"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/testutil"
-	"github.com/qlustered/qctl/internal/warnings"
 	"github.com/spf13/cobra"
 )
 
 func TestProposalExecutionExplainsStagingKind(t *testing.T) {
 	for _, operation := range []api.ChangeReviewOperation{
-		api.ChangeReviewOperationAlertResolve, api.ChangeReviewOperationWarningResolve, api.ChangeReviewOperationDatasetRulePatch,
+		api.ChangeReviewOperationAlertResolve, api.ChangeReviewOperationDatasetRulePatch,
 	} {
 		for _, kind := range []string{"draft_migration", "revalidation_candidate", "", "future_kind"} {
 			t.Run(string(operation)+"/"+kind, func(t *testing.T) {
@@ -60,7 +59,7 @@ var (
 	cpCarolID  = uuid.MustParse("0190dddd-0000-4000-8000-000000000003")
 	cpPath     = "/api/orgs/" + cpOrgID + "/change-proposals/" + cpID.String()
 	cpAlert    = "/api/orgs/" + cpOrgID + "/alerts/77"
-	cpWarning  = "/api/orgs/" + cpOrgID + "/warnings/55"
+	cpWarning  = "/api/orgs/" + cpOrgID + "/alerts/55"
 	cpUsers    = "/api/orgs/" + cpOrgID + "/users"
 	cpCreated  = time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC)
 	cpUpdated  = time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
@@ -71,15 +70,14 @@ func cpIntPtr(i int) *int { return &i }
 
 func cpPendingAlertProposal() api.ChangeProposalSchema {
 	return api.ChangeProposalSchema{
-		ID:                      cpID,
-		OrganizationID:          uuid.MustParse(cpOrgID),
-		State:                   api.ChangeProposalStatePendingReview,
-		Operation:               api.ChangeReviewOperationAlertResolve,
-		AlertItemID:             cpIntPtr(77),
-		DatasetID:               cpIntPtr(7),
-		DataSourceModelID:       cpIntPtr(12),
-		AddressedAlertItemIds:   []int{78, 79},
-		AddressedWarningItemIds: []int{},
+		ID:                    cpID,
+		OrganizationID:        uuid.MustParse(cpOrgID),
+		State:                 api.ChangeProposalStatePendingReview,
+		Operation:             api.ChangeReviewOperationAlertResolve,
+		AlertItemID:           cpIntPtr(77),
+		DatasetID:             cpIntPtr(7),
+		DataSourceModelID:     cpIntPtr(12),
+		AddressedAlertItemIds: []int{78, 79},
 		Payload: map[string]interface{}{
 			"action": "map_value", "new_value": "Acme Corp", "map_value_once": false,
 			"ids": nil, "another_field_new_value": nil,
@@ -98,6 +96,7 @@ func cpPendingAlertProposal() api.ChangeProposalSchema {
 	}
 }
 
+// cpFailedWarningProposal is a failed resolution of warning-severity alert 55.
 func cpFailedWarningProposal() api.ChangeProposalSchema {
 	reason := "values look right"
 	note := "Broker confirmed the code"
@@ -105,33 +104,32 @@ func cpFailedWarningProposal() api.ChangeProposalSchema {
 	result := map[string]interface{}{
 		"error":        map[string]interface{}{"status_code": 409, "error_code": "PERIOD_LOCKED", "message": "The period is locked."},
 		"partial":      true,
-		"target_state": map[string]interface{}{"resolved": false, "issue_type": "anomaly"},
+		"target_state": map[string]interface{}{"resolved": false, "issue_type": "rule_validation"},
 	}
 	return api.ChangeProposalSchema{
-		ID:                      cpID,
-		OrganizationID:          uuid.MustParse(cpOrgID),
-		State:                   api.ChangeProposalStateExecutionFailed,
-		Operation:               api.ChangeReviewOperationWarningResolve,
-		WarningItemID:           cpIntPtr(55),
-		DatasetID:               cpIntPtr(7),
-		AddressedAlertItemIds:   []int{},
-		AddressedWarningItemIds: []int{56},
-		Payload:                 map[string]interface{}{"action": "overwrite_value", "new_value": "42", "ids": []interface{}{1, 2}},
-		PolicyKeys:              [][]string{{"overwrite_value"}},
-		AuthorIds:               []uuid.UUID{cpAliceID},
-		CreatedByID:             cpAliceID,
-		CreatedAt:               cpCreated,
-		UpdatedAt:               cpUpdated,
-		VersionID:               9,
-		DecisionReason:          &reason,
-		Note:                    &note,
-		ApprovedByID:            &cpCarolID,
-		ApproverRole:            &role,
-		ApprovedAt:              &cpApproved,
-		ExecutionStartedAt:      &cpApproved,
-		ExecutedAt:              nil,
-		ExecutionResult:         &result,
-		AllowedActions:          []api.ChangeProposalAction{},
+		ID:                    cpID,
+		OrganizationID:        uuid.MustParse(cpOrgID),
+		State:                 api.ChangeProposalStateExecutionFailed,
+		Operation:             api.ChangeReviewOperationAlertResolve,
+		AlertItemID:           cpIntPtr(55),
+		DatasetID:             cpIntPtr(7),
+		AddressedAlertItemIds: []int{56},
+		Payload:               map[string]interface{}{"action": "overwrite_value", "new_value": "42", "ids": []interface{}{1, 2}},
+		PolicyKeys:            [][]string{{"overwrite_value"}},
+		AuthorIds:             []uuid.UUID{cpAliceID},
+		CreatedByID:           cpAliceID,
+		CreatedAt:             cpCreated,
+		UpdatedAt:             cpUpdated,
+		VersionID:             9,
+		DecisionReason:        &reason,
+		Note:                  &note,
+		ApprovedByID:          &cpCarolID,
+		ApproverRole:          &role,
+		ApprovedAt:            &cpApproved,
+		ExecutionStartedAt:    &cpApproved,
+		ExecutedAt:            nil,
+		ExecutionResult:       &result,
+		AllowedActions:        []api.ChangeProposalAction{},
 	}
 }
 
@@ -159,7 +157,7 @@ func newCPFixture(p api.ChangeProposalSchema) *cpFixture {
 	return &cpFixture{
 		proposal: p, proposalCode: http.StatusOK, targetCode: http.StatusOK, usersCode: http.StatusOK,
 		targetBody: map[string]interface{}{
-			"id": 77, "resolved": false, "issue_type": "bad_value", "dataset_name": "orders",
+			"id": 77, "resolved": false, "issue_type": "bad_value", "severity": "blocker", "dataset_name": "orders",
 			"change_proposal": map[string]interface{}{"id": cpID.String(), "state": "pending_review"},
 		},
 	}
@@ -262,12 +260,11 @@ func TestDescribeChangeProposalPendingReviewPayload(t *testing.T) {
 		"# change-proposal/"+id+"\n",
 		"State: pending_review (live)\n",
 		"Operation: alert_resolve\n",
-		"Target: alert/77 — now: open (issue type bad_value)\n",
+		"Target: alert/77 (blocker) — now: open (issue type bad_value)\n",
 		"Held by: this proposal\n",
 		"Table: orders (table-id 7)\n",
 		"Cloud source: 12\n",
 		"Addressed alerts: alert/78, alert/79\n",
-		"Addressed warnings: (none)\n",
 		"Proposer note: (none)\n",
 		"Version: 3\n",
 		"Created: 2026-10-20T09:00:00Z (",
@@ -383,9 +380,9 @@ func TestDescribeChangeProposalPayloadIsAnAlertResolutionManifest(t *testing.T) 
 	}
 }
 
-// The warning half: the block parses back through `qctl warning resolve -f`'s
-// parser into the stored request body.
-func TestDescribeChangeProposalPayloadIsAWarningResolutionManifest(t *testing.T) {
+// A warning-severity alert's payload parses back through `qctl alert resolve
+// -f`'s parser into the stored request body.
+func TestDescribeChangeProposalWarningPayloadIsAnAlertResolutionManifest(t *testing.T) {
 	p := cpFailedWarningProposal()
 	p.Payload = map[string]interface{}{
 		"action": "map_value", "new_value": "42", "another_field_new_value": "43", "map_value_once": true,
@@ -393,21 +390,21 @@ func TestDescribeChangeProposalPayloadIsAWarningResolutionManifest(t *testing.T)
 		"field_name_to_value": map[string]interface{}{"a": "b"},
 	}
 	f := newCPFixture(p)
-	f.targetBody = map[string]interface{}{"id": 55, "resolved": false, "issue_type": "anomaly"}
+	f.targetBody = map[string]interface{}{"id": 55, "resolved": false, "issue_type": "rule_validation", "severity": "warning"}
 	f.serve(t)
 	out, _, err := execDescribeChangeProposal(cpID.String())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	doc, err := warnings.ParseResolution(cpPayloadBlock(t, out))
+	doc, err := alerts.ParseResolution(cpPayloadBlock(t, out))
 	if err != nil {
-		t.Fatalf("PAYLOAD block does not parse as a WarningResolution: %v\n%s", err, out)
+		t.Fatalf("PAYLOAD block does not parse as an AlertResolution: %v\n%s", err, out)
 	}
-	if doc.APIVersion != "qluster.ai/v1" || doc.Kind != warnings.WarningResolutionKind {
-		t.Errorf("envelope = %s %s, want qluster.ai/v1 %s", doc.APIVersion, doc.Kind, warnings.WarningResolutionKind)
+	if doc.APIVersion != "qluster.ai/v1" || doc.Kind != alerts.AlertResolutionKind {
+		t.Errorf("envelope = %s %s, want qluster.ai/v1 %s", doc.APIVersion, doc.Kind, alerts.AlertResolutionKind)
 	}
-	if id, err := doc.WarningID(); err != nil || id != 55 {
-		t.Errorf("WarningID() = %d, %v; want 55", id, err)
+	if id, err := doc.AlertID(); err != nil || id != 55 {
+		t.Errorf("AlertID() = %d, %v; want 55", id, err)
 	}
 	got, want := cpWireJSON(t, doc.Spec.ToRequest()), cpWireJSON(t, p.Payload)
 	if !reflect.DeepEqual(got, want) {
@@ -432,7 +429,9 @@ func TestDescribeChangeProposalUnmappablePayloadFallsBackToRawYAML(t *testing.T)
 
 func TestDescribeChangeProposalExecutionFailedPartial(t *testing.T) {
 	f := newCPFixture(cpFailedWarningProposal())
-	f.targetBody = map[string]interface{}{"id": 55, "resolved": false, "issue_type": "anomaly", "dataset_name": "orders"}
+	f.targetBody = map[string]interface{}{
+		"id": 55, "resolved": false, "issue_type": "rule_validation", "severity": "warning", "dataset_name": "orders",
+	}
 	mock := f.serve(t)
 	out, stderr, err := execDescribeChangeProposal(cpID.String())
 	if err != nil {
@@ -444,13 +443,12 @@ func TestDescribeChangeProposalExecutionFailedPartial(t *testing.T) {
 	assertRequests(t, mock, cpPath, cpWarning, cpUsers)
 	assertOutputInOrder(t, out,
 		"State: execution_failed (terminal)\n",
-		"Operation: warning_resolve\n",
-		"Target: warning/55 — now: open (issue type anomaly)\n",
-		"Addressed alerts: (none)\n",
-		"Addressed warnings: warning/56\n",
+		"Operation: alert_resolve\n",
+		"Target: alert/55 (warning) — now: open (issue type rule_validation)\n",
+		"Addressed alerts: alert/56\n",
 		"Proposer note: \"Broker confirmed the code\"\n",
-		"The WarningResolution manifest it would resolve with (the form 'qctl warning resolve -f' reads):\n",
-		"kind: WarningResolution\n",
+		"The AlertResolution manifest it would resolve with (the form 'qctl alert resolve -f' reads):\n",
+		"kind: AlertResolution\n",
 		"id: \"55\"\n",
 		"action: overwrite_value\n",
 		"## DECISION\n",
@@ -461,7 +459,7 @@ func TestDescribeChangeProposalExecutionFailedPartial(t *testing.T) {
 		"Executed: (not executed)\n",
 		"Result: FAILED — 409 PERIOD_LOCKED: The period is locked.\n",
 		"Partial: true — part of the change was committed before the failure; see what moved: qctl get history --table-id 7\n",
-		"Target at settlement: issue_type: anomaly, resolved: false\n",
+		"Target at settlement: issue_type: rule_validation, resolved: false\n",
 		"## NEXT ACTIONS\n",
 		"(none — you may take no step on this proposal in its current state)\n",
 	)
@@ -477,14 +475,16 @@ func TestDescribeChangeProposalExecutedResponse(t *testing.T) {
 	result := map[string]interface{}{"response": map[string]interface{}{"resolved_count": 3}, "partial": false}
 	p.ExecutionResult = &result
 	f := newCPFixture(p)
-	f.targetBody = map[string]interface{}{"id": 55, "resolved": true, "resolved_at": cpApproved, "issue_type": "anomaly"}
+	f.targetBody = map[string]interface{}{
+		"id": 55, "resolved": true, "resolved_at": cpApproved, "issue_type": "rule_validation", "severity": "warning",
+	}
 	f.serve(t)
 	out, _, err := execDescribeChangeProposal(cpID.String())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	assertOutputInOrder(t, out,
-		"Target: warning/55 — now: resolved 2026-10-22T09:00:00Z (",
+		"Target: alert/55 (warning) — now: resolved 2026-10-22T09:00:00Z (",
 		"Result: succeeded — response:\n```yaml\nresolved_count: 3\n```\n",
 		"Partial: false\n",
 	)
@@ -563,10 +563,10 @@ func TestDescribeChangeProposalDeletedTargetIsGone(t *testing.T) {
 			p.AlertItemID = nil
 			return p
 		}},
-		{"warning", "warning", func() api.ChangeProposalSchema {
+		{"warning-severity alert", "alert", func() api.ChangeProposalSchema {
 			p := cpFailedWarningProposal()
 			p.State = api.ChangeProposalStateDraft
-			p.WarningItemID = nil
+			p.AlertItemID = nil
 			p.ExecutionResult = nil
 			p.AllowedActions = []api.ChangeProposalAction{api.ChangeProposalActionEdit}
 			return p
@@ -786,6 +786,41 @@ func TestDescribeChangeProposalReviewSection(t *testing.T) {
 	)
 }
 
+func TestDescribeChangeProposalNamesThePlaceholderRowsItKeeps(t *testing.T) {
+	f := newCPFixture(cpPendingAlertProposal())
+	f.detail = cpReview()
+	context := f.detail["review"].(map[string]interface{})["impact"].(map[string]interface{})["context"].(map[string]interface{})
+	context["placeholder_rows"] = []interface{}{
+		map[string]interface{}{"row_id": 12, "source_period": "Oct 2026"},
+		map[string]interface{}{"row_id": 13, "source_period": nil},
+	}
+	f.serve(t)
+	out, _, err := execDescribeChangeProposal(cpID.String())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	assertOutputInOrder(t, out,
+		"Same-issue sweep (also resolved): alert/80, alert/81\n",
+		"Placeholder rows (records missing from the file): 12 (Oct 2026), 13\n",
+	)
+	if strings.Contains(out, "Other impact fields:") {
+		t.Errorf("placeholder_rows also reached the Other impact fields block:\n%s", out)
+	}
+}
+
+func TestDescribeChangeProposalWithoutPlaceholderRowsPrintsNoLine(t *testing.T) {
+	f := newCPFixture(cpPendingAlertProposal())
+	f.detail = cpReview()
+	f.serve(t)
+	out, _, err := execDescribeChangeProposal(cpID.String())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if strings.Contains(out, "Placeholder rows") {
+		t.Errorf("a proposal naming no placeholder row printed a Placeholder rows line:\n%s", out)
+	}
+}
+
 func TestDescribeChangeProposalSaysAMaskedViewerIsWithheldTheDigestAndDiff(t *testing.T) {
 	f := newCPFixture(cpPendingAlertProposal())
 	f.detail = cpReview()
@@ -831,8 +866,8 @@ func TestDescribeChangeProposalJSONCarriesTheReview(t *testing.T) {
 }
 
 // cpDependencyReview is cpReview with a pending dependency's blocker,
-// resource keys, and overlaps: cpOtherID (the dependency) and a warning
-// proposal.
+// resource keys, and overlaps: cpOtherID (the dependency) and a proposal on
+// a warning-severity alert.
 func cpDependencyReview() map[string]interface{} {
 	detail := cpReview()
 	review, _ := detail["review"].(map[string]interface{})
@@ -846,12 +881,12 @@ func cpDependencyReview() map[string]interface{} {
 	detail["overlaps"] = []interface{}{
 		map[string]interface{}{
 			"id": cpOtherID.String(), "state": "pending_review", "operation": "alert_resolve",
-			"alert_item_id": 70, "warning_item_id": nil, "dataset_rule_id": nil,
+			"alert_item_id": 70, "dataset_rule_id": nil,
 			"resource_keys": []interface{}{"dataset:7/rows"},
 		},
 		map[string]interface{}{
-			"id": "0190cccc-0000-4000-8000-000000000003", "state": "draft", "operation": "warning_resolve",
-			"alert_item_id": nil, "warning_item_id": 56, "dataset_rule_id": nil,
+			"id": "0190cccc-0000-4000-8000-000000000003", "state": "draft", "operation": "alert_resolve",
+			"alert_item_id": 56, "dataset_rule_id": nil,
 			"resource_keys": []interface{}{"dataset:7/rows", "file:5"},
 		},
 	}
@@ -878,7 +913,7 @@ func TestDescribeChangeProposalPendingDependencyAndOverlaps(t *testing.T) {
 		"Resource keys: dataset:7/rows, file:5\n",
 		"## OVERLAPS\n",
 		"- change-proposal/"+cpOtherID.String()+" (pending_review, alert_resolve on alert/70): dataset:7/rows — this proposal depends on it\n",
-		"- change-proposal/0190cccc-0000-4000-8000-000000000003 (draft, warning_resolve on warning/56): dataset:7/rows, file:5\n",
+		"- change-proposal/0190cccc-0000-4000-8000-000000000003 (draft, alert_resolve on alert/56): dataset:7/rows, file:5\n",
 		"To approve this one only after another: qctl change-proposal edit "+cpID.String()+" --depends-on <proposal-id>\n",
 		"## DECISION\n",
 	)

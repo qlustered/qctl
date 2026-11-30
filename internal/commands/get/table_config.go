@@ -19,7 +19,7 @@ func NewTableConfigCommand() *cobra.Command {
 		Short: "Show a table's settings model and ingestion configuration",
 		Long: `Show the configuration half of a table: the settings model (datetime formats,
 null values, boolean spellings, value mappings, per-column overrides), backup
-settings, migration policy, anomaly thresholds and retry limits.
+settings, migration policy and retry limits.
 
 The table may be given as a positional argument (ID or name), or via
 --table <name> / --table-id <id>.
@@ -30,13 +30,9 @@ re-apply, use 'qctl get table <table> -o yaml'.
 
 -o json|yaml emit the same object as structured data.
 
-Values marked as not anomalies are a read-only ledger and may be large. Pass
---show-not-anomalies to include them in any output format.
-
 Examples:
   qctl get table-config orders
   qctl get table-config --table orders
-  qctl get table-config orders --show-not-anomalies
   qctl get table-config 42 -o yaml`,
 		Annotations: cmdutil.WithArgKinds(cmdutil.WithFormats(catalog.For("table-config"), "table", "json", "yaml"), "table"),
 		Args:        cobra.MaximumNArgs(1),
@@ -63,8 +59,7 @@ Examples:
 				return fmt.Errorf("failed to get table: %w", err)
 			}
 
-			showNotAnomalies, _ := cmd.Flags().GetBool("show-not-anomalies")
-			config, err := datasets.TableConfigFromAPIResponse(result, showNotAnomalies)
+			config, err := datasets.TableConfigFromAPIResponse(result)
 			if err != nil {
 				return err
 			}
@@ -80,7 +75,5 @@ Examples:
 	}
 
 	cmdutil.AddTableFlags(cmd, "Table (dataset)")
-	cmd.Flags().Bool("show-not-anomalies", false,
-		"Include values marked as not anomalies per column (may be large)")
 	return cmd
 }

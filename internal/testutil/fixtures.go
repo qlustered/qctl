@@ -7,6 +7,20 @@ import (
 	"github.com/qlustered/qctl/internal/api"
 )
 
+// Ptr returns a pointer to a copy of v.
+func Ptr[T any](v T) *T {
+	return &v
+}
+
+// Ptrs returns a pointer to a copy of each of values.
+func Ptrs[T any](values ...T) []*T {
+	out := make([]*T, len(values))
+	for i := range values {
+		out[i] = &values[i]
+	}
+	return out
+}
+
 // Helper functions for pointer types
 func IntPtr(i int) *int {
 	return &i

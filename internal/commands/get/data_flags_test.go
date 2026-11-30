@@ -336,7 +336,8 @@ func TestEveryBadDataOnlyFlagHasActionableHelp(t *testing.T) {
 		"quarantine-hold", "passes-validation", "awaiting-processing", "dataset-rule-ids",
 		"include-dataset-rule-ids", "review-status", "review-group-id", "review-change-history-id",
 		"held-for-approval", "approval-hold-reason", "waiting-for-approval", "request-state",
-		"problem-kind", "problem-issue-type", "problem-dataset-rule-id", "problem-field-names",
+		"severity", "problem-issue-type", "problem-dataset-rule-id", "problem-field-names",
+		"placeholders-only",
 	} {
 		flag := cmd.Flags().Lookup(name)
 		if flag == nil {
@@ -385,6 +386,7 @@ func TestGetDataRefusesBadDataOnlyFlags(t *testing.T) {
 		{"waiting for approval", []string{"1", "--waiting-for-approval"}},
 		{"waiting for approval false", []string{"1", "--waiting-for-approval=false"}},
 		{"request state", []string{"1", "--request-state", "to_review"}},
+		{"placeholders only", []string{"1", "--placeholders-only"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mock := dataTestMock(t)

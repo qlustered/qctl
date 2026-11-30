@@ -16,17 +16,8 @@ var yamlLineSeparators = strings.NewReplacer(
 // YAMLComment turns a plain text block into YAML comments, so a footer written
 // for a human can be appended to a document a parser still has to read.
 //
-// It exists because the NEXT ACTIONS footers `describe alert` and `describe
-// warning` print are wanted on views that are NOT YAML documents -- the table
-// view, where a leading `# ` is noise rather than syntax. Building the block
-// plain and commenting it here is what lets one builder serve both, instead of
-// two renderings of the same facts drifting apart. The domain callers are
-// alerts.RenderNextActions and warnings.RenderNextActions, each the wrapper
-// over its own plain builder.
-//
-// An EMPTY block stays empty. Both footers return "" to mean "there is nothing
-// worth printing", and a lone "#" would turn that contract into a stray comment
-// on every alert that offers no action.
+// An EMPTY block stays empty, so a footer that returns "" for "nothing worth
+// printing" adds no stray "#".
 //
 // EMPTY LINES ARE LEFT EMPTY, not turned into a bare "#". Two of them are
 // structural rather than content: every footer opens with "\n" to separate

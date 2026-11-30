@@ -187,7 +187,6 @@ var tableScopedCommands = map[string]tableSelectorMode{
 	"qctl pii-grant revoke":                  selectorFlagsOnly, // <grant id>
 	"qctl reveal cell":                       selectorPositional,
 	"qctl reveal alert":                      selectorFlagsOnly, // <alert id>; optional, read from the alert
-	"qctl reveal warning":                    selectorFlagsOnly, // <warning id>; optional, read from the warning
 	"qctl get table-rules":                   selectorPositional,
 	"qctl get rule-suggestions":              selectorPositional,
 	"qctl get standard-field-suggestions":    selectorPositional,
@@ -205,6 +204,7 @@ var tableScopedCommands = map[string]tableSelectorMode{
 	"qctl get value-recommendations": selectorPositional,
 	"qctl get rule-ignores":          selectorPositional,
 	"qctl get deleted-rows":          selectorPositional,
+	"qctl get rule-runs":             selectorPositional,
 	"qctl get data":                  selectorPositional,
 	"qctl describe table":            selectorPositional,
 
@@ -265,6 +265,7 @@ var tableScopedCommands = map[string]tableSelectorMode{
 	"qctl describe table-rule":             selectorFlagsOnly, // <rule name or r-* alias>
 	"qctl table-rule recheck-clean-rows":   selectorFlagsOnly,
 	"qctl table-rule move":                 selectorFlagsOnly, // <rule name or r-* alias>
+	"qctl table-rule validate":             selectorFlagsOnly, // <rule name or r-* alias>
 	"qctl table-rule test-filter":          selectorFlagsOnly, // <rule name or r-* alias>, or -f manifest
 	"qctl table-rule propose":              selectorFlagsOnly, // <rule name or r-* alias>
 	"qctl deliverable test-filter":         selectorFlagsOnly, // <deliverable ref>, or -f manifest with an optional table override
@@ -278,7 +279,6 @@ var tableScopedCommands = map[string]tableSelectorMode{
 	"qctl upload file":                     selectorFlagsOnly, // <path>
 	"qctl create dry-run-job":              selectorFlagsOnly, // -f manifest
 	"qctl alert submit":                    selectorFlagsOnly, // no positional at all
-	"qctl warning submit":                  selectorFlagsOnly, // no positional at all
 	"qctl get data-reviews":                selectorFlagsOnly, // no positional; the contract requires an explicit selector flag
 	"qctl get data-review-groups":          selectorFlagsOnly, // no positional; the contract requires an explicit selector flag
 	"qctl get data-review-changes":         selectorFlagsOnly, // no positional; the contract requires an explicit selector flag
@@ -288,7 +288,6 @@ var tableScopedCommands = map[string]tableSelectorMode{
 	// The table is an optional filter, not the object. A positional here would
 	// read as the resource's own id on half of them.
 	"qctl get alerts":                  selectorFlagsOnly,
-	"qctl get warnings":                selectorFlagsOnly,
 	"qctl get files":                   selectorFlagsOnly,
 	"qctl get history":                 selectorFlagsOnly,
 	"qctl get deliverables":            selectorFlagsOnly,
@@ -589,7 +588,7 @@ func prepareTableSelectorProbe(t *testing.T, n catalog.Node, probeFile, manifest
 		"qctl describe comment-thread", "qctl get comment-threads":
 		args = []string{tableProbeUUID}
 	case "qctl describe row", "qctl describe rule-merge", "qctl pii-grant revoke",
-		"qctl reveal alert", "qctl reveal warning", "qctl pii-access-request withdraw",
+		"qctl reveal alert", "qctl pii-access-request withdraw",
 		"qctl pii-access-request approve":
 		args = []string{"1"}
 	case "qctl pii-access-request deny":
@@ -626,7 +625,7 @@ func prepareTableSelectorProbe(t *testing.T, n catalog.Node, probeFile, manifest
 		setTableProbeFlag(t, n.Cmd, "to-id", tableProbeUUID)
 		setTableProbeFlag(t, n.Cmd, "reason", "probe")
 	case "qctl get table-rule", "qctl describe table-rule", "qctl table-rule recheck-clean-rows",
-		"qctl table-rule test-filter", "qctl describe rule":
+		"qctl table-rule test-filter", "qctl table-rule validate", "qctl describe rule":
 		args = []string{"rule-name"}
 	case "qctl table-rule move":
 		args = []string{"rule-name"}
@@ -664,7 +663,7 @@ func prepareTableSelectorProbe(t *testing.T, n catalog.Node, probeFile, manifest
 		args = []string{"1"}
 		setTableProbeFlag(t, n.Cmd, "sheet", "Data")
 		setTableProbeFlag(t, n.Cmd, "reason", "probe")
-	case "qctl alert submit", "qctl warning submit":
+	case "qctl alert submit":
 		setTableProbeFlag(t, n.Cmd, "row", "1")
 		setTableProbeFlag(t, n.Cmd, "field", "amount")
 		setTableProbeFlag(t, n.Cmd, "comment", "probe")

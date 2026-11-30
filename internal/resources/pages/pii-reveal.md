@@ -4,14 +4,13 @@ aliases:
 kind:
 schema: openapi:PiiRevealSchema
 guide:
-signature: e56a55f
+signature: 29f1a4a
 ---
 
 ## USAGE
 
     qctl reveal alert <alert-id>
     qctl reveal cell [table] --field <field> --row-id <row-id>
-    qctl reveal warning <warning-id>
 
 ## EXAMPLES
 
@@ -24,8 +23,8 @@ signature: e56a55f
     # an alert's message with its personal data unmasked; the table is read from the alert
     qctl reveal alert 123
 
-    # a warning's message, naming its table
-    qctl reveal warning warning/88 --table orders
+    # a warning's message, naming its table (warnings are alerts too)
+    qctl reveal alert alert/88 --table orders
 
 ## GOTCHAS
 
@@ -37,7 +36,7 @@ signature: e56a55f
 - `reveal cell` refuses a column that is not one of the table's personal-data columns, a reserved column such as id included, with a 400 (exit 2), and a row that does not exist or was deleted with a 404 (exit 3). [backend]
 - `reveal cell` reads the table's clean rows, or its quarantined rows under `--is-bad-data`; an id the chosen side does not hold is a 404 (exit 3), so a quarantined row needs the flag. [backend]
 - A cell's value comes back as text whatever the column's type, and null as null: the default view prints nothing on stdout for null and says so on stderr, and `-o json|yaml` keep the distinction from an empty string. [backend]
-- `reveal alert` and `reveal warning` without `--table`/`--table-id` read the issue first, the request `qctl describe alert` or `qctl describe warning` makes, to learn its table. An issue on another table than the one named is a 404 (exit 3). [backend]
+- `reveal alert` reveals an alert of either severity. Without `--table`/`--table-id` it reads the alert first, the request `qctl describe alert` makes, to learn its table. An alert on another table than the one named is a 404 (exit 3). [backend]
 - The default view prints only the value on stdout, so `$(qctl reveal cell ...)` captures it; the "recorded as event N" line goes to stderr. qctl never stores a revealed value, but `-v 7` logs the response body, value included, on stderr.
 - There is no batch form: each command reveals exactly one target, and each successful one counts toward the limit.
 
@@ -46,4 +45,3 @@ signature: e56a55f
 - `qctl explain pii-grant`
 - `qctl explain data`
 - `qctl explain alert`
-- `qctl explain warning`

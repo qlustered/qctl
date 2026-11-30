@@ -51,8 +51,8 @@ func TestParseCopyOptions(t *testing.T) {
 		{name: "wire spelling", values: []string{"value_maps"}, want: []api.DatasetCopyOption{api.DatasetCopyOptionValueMaps}},
 		{
 			name:   "hyphen spelling",
-			values: []string{"value-maps,learned-values,anomaly-model"},
-			want:   []api.DatasetCopyOption{api.DatasetCopyOptionValueMaps, api.DatasetCopyOptionLearnedValues, api.DatasetCopyOptionAnomalyModel},
+			values: []string{"value-maps,learned-values"},
+			want:   []api.DatasetCopyOption{api.DatasetCopyOptionValueMaps, api.DatasetCopyOptionLearnedValues},
 		},
 		{
 			name:   "repeated flag and comma lists are deduplicated in first-seen order",
@@ -62,9 +62,9 @@ func TestParseCopyOptions(t *testing.T) {
 		{name: "spaces around an element", values: []string{" rules , access"}, want: []api.DatasetCopyOption{api.DatasetCopyOptionRules, api.DatasetCopyOptionAccess}},
 		{
 			name:   "every generated option",
-			values: []string{"settings,value_maps,rules,learned_values,anomaly_model,access"},
+			values: []string{"settings,value_maps,rules,learned_values,access"},
 			want: []api.DatasetCopyOption{
-				api.DatasetCopyOptionSettings, api.DatasetCopyOptionValueMaps, api.DatasetCopyOptionRules, api.DatasetCopyOptionLearnedValues, api.DatasetCopyOptionAnomalyModel, api.DatasetCopyOptionAccess,
+				api.DatasetCopyOptionSettings, api.DatasetCopyOptionValueMaps, api.DatasetCopyOptionRules, api.DatasetCopyOptionLearnedValues, api.DatasetCopyOptionAccess,
 			},
 		},
 	}
@@ -108,7 +108,7 @@ func TestParseCopyOptionsRefusals(t *testing.T) {
 
 func TestParseCopyOptionsListsTheValidOptions(t *testing.T) {
 	_, err := parseCopyOptions(includeFlag, []string{"bogus"})
-	assertBadUsage(t, err, "settings, value_maps, rules, learned_values, anomaly_model, access")
+	assertBadUsage(t, err, "settings, value_maps, rules, learned_values, access")
 }
 
 // backendOffered is what GET .../copy offers today: every option is a
@@ -119,7 +119,6 @@ func backendOffered() []api.DatasetCopyOptionInfo {
 		{Option: api.DatasetCopyOptionValueMaps, Default: true, Count: 2},
 		{Option: api.DatasetCopyOptionRules, Default: true, Count: 5},
 		{Option: api.DatasetCopyOptionLearnedValues, Default: true},
-		{Option: api.DatasetCopyOptionAnomalyModel, Default: true, Count: 1},
 		{Option: api.DatasetCopyOptionAccess, Default: true, Count: 3},
 	}
 }
@@ -146,7 +145,7 @@ func TestResolveInclude(t *testing.T) {
 		{
 			name:    "neither flag carries every default and always option",
 			offered: backendOffered(),
-			want:    []api.DatasetCopyOption{api.DatasetCopyOptionSettings, api.DatasetCopyOptionValueMaps, api.DatasetCopyOptionRules, api.DatasetCopyOptionLearnedValues, api.DatasetCopyOptionAnomalyModel, api.DatasetCopyOptionAccess},
+			want:    []api.DatasetCopyOption{api.DatasetCopyOptionSettings, api.DatasetCopyOptionValueMaps, api.DatasetCopyOptionRules, api.DatasetCopyOptionLearnedValues, api.DatasetCopyOptionAccess},
 		},
 		{
 			name:    "include adds the always option",
@@ -170,7 +169,7 @@ func TestResolveInclude(t *testing.T) {
 			name:    "exclude removes from the defaults",
 			offered: backendOffered(),
 			exclude: []api.DatasetCopyOption{api.DatasetCopyOptionAccess, api.DatasetCopyOptionRules},
-			want:    []api.DatasetCopyOption{api.DatasetCopyOptionSettings, api.DatasetCopyOptionValueMaps, api.DatasetCopyOptionLearnedValues, api.DatasetCopyOptionAnomalyModel},
+			want:    []api.DatasetCopyOption{api.DatasetCopyOptionSettings, api.DatasetCopyOptionValueMaps, api.DatasetCopyOptionLearnedValues},
 		},
 		{
 			name:    "neither flag skips options that are not defaults",
@@ -217,7 +216,7 @@ func TestResolveInclude(t *testing.T) {
 }
 
 func TestResolveIncludeRefusals(t *testing.T) {
-	notAccess := backendOffered()[:5]
+	notAccess := backendOffered()[:4]
 	tests := []struct {
 		name    string
 		offered []api.DatasetCopyOptionInfo
@@ -241,7 +240,7 @@ func TestResolveIncludeRefusals(t *testing.T) {
 			name:    "including an option not offered",
 			offered: notAccess,
 			include: []api.DatasetCopyOption{api.DatasetCopyOptionAccess},
-			wants:   []string{"--include", `"access"`, "settings, value_maps, rules, learned_values, anomaly_model"},
+			wants:   []string{"--include", `"access"`, "settings, value_maps, rules, learned_values"},
 		},
 		{
 			name:    "excluding an option not offered",

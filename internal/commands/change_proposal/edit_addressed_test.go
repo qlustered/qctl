@@ -10,41 +10,28 @@ import (
 
 func TestEditClearsAddressedLists(t *testing.T) {
 	for name, tc := range map[string]struct {
-		flags    []string
-		alerts   interface{}
-		warnings interface{}
-		submit   bool
+		flags  []string
+		alerts interface{}
+		submit bool
 	}{
 		"clear alerts": {
 			flags: []string{"--clear-also-alerts"}, alerts: []interface{}{},
 		},
-		"clear warnings": {
-			flags: []string{"--clear-also-warnings"}, warnings: []interface{}{},
-		},
-		"clear both": {
-			flags:  []string{"--clear-also-alerts", "--clear-also-warnings"},
-			alerts: []interface{}{}, warnings: []interface{}{},
-		},
-		"clear alerts and replace warnings": {
-			flags:  []string{"--clear-also-alerts", "--also-warning", "56,57"},
-			alerts: []interface{}{}, warnings: []interface{}{float64(56), float64(57)},
-		},
-		"clear warnings and replace alerts": {
-			flags:  []string{"--clear-also-warnings", "--also-alert", "10,11"},
-			alerts: []interface{}{float64(10), float64(11)}, warnings: []interface{}{},
+		"replace alerts, a warning among them": {
+			flags:  []string{"--also-alert", "10,56"},
+			alerts: []interface{}{float64(10), float64(56)},
 		},
 		"clear and submit": {
 			flags: []string{"--clear-also-alerts", "--submit"}, alerts: []interface{}{}, submit: true,
 		},
-		"false keeps both": {
-			flags: []string{"--clear-also-alerts=false", "--clear-also-warnings=false", "--submit"}, submit: true,
+		"false keeps the list": {
+			flags: []string{"--clear-also-alerts=false", "--submit"}, submit: true,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			mock := newEnv(t)
 			current := proposal(api.ChangeProposalStateDraft, 2)
-			current.AddressedAlertItemIds = []int{10}
-			current.AddressedWarningItemIds = []int{56}
+			current.AddressedAlertItemIds = []int{10, 56}
 			serveJSON(mock, "GET", proposalURL, http.StatusOK, current)
 			got := captureJSON(mock, "PATCH", proposalURL, http.StatusOK, current)
 
@@ -52,12 +39,15 @@ func TestEditClearsAddressedLists(t *testing.T) {
 				t.Fatalf("edit: %v", err)
 			}
 			for key, want := range map[string]interface{}{
-				"addressed_alert_item_ids": tc.alerts, "addressed_warning_item_ids": tc.warnings,
-				"version_id": float64(2),
+				"addressed_alert_item_ids": tc.alerts,
+				"version_id":               float64(2),
 			} {
 				if value, present := (*got)[key]; !present || !reflect.DeepEqual(value, want) {
 					t.Errorf("%s = %#v (present %v), want %#v", key, value, present, want)
 				}
+			}
+			if _, present := (*got)["addressed_warning_item_ids"]; present {
+				t.Errorf("addressed_warning_item_ids sent: %v", *got)
 			}
 			if payload, sent := (*got)["payload"]; sent {
 				t.Errorf("payload = %v, want none: the server keeps the stored one", payload)

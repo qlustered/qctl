@@ -25,12 +25,12 @@ func TestReportSubmitGroupsRowsByAggregate(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8817, 8901},
 		Results: []Result{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, ID: recordID(), IssueItemID: ptr(8817)},
-			{RowID: 1043, Status: api.Created, FieldNames: []string{"amount"}, ID: recordID(), IssueItemID: ptr(8817)},
-			{RowID: 1044, Status: api.Created, FieldNames: []string{"amount"}, ID: recordID(), IssueItemID: ptr(8901)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, ID: recordID(), IssueItemID: ptr(8817)},
+			{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, ID: recordID(), IssueItemID: ptr(8817)},
+			{RowID: 1044, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, ID: recordID(), IssueItemID: ptr(8901)},
 		},
 	}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil); err != nil {
 		t.Fatalf("ReportSubmit: %v", err)
 	}
 	got := out.String()
@@ -51,11 +51,11 @@ func TestReportSubmitNamesAlreadyExisted(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8817},
 		Results: []Result{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
-			{RowID: 1043, Status: api.AlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
+			{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
 		},
 	}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil); err != nil {
 		t.Fatalf("ReportSubmit: %v", err)
 	}
 	if !strings.Contains(out.String(), "row 1043 already carried this flag") {
@@ -72,11 +72,11 @@ func TestReportSubmitAllAlreadyExisted(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8817},
 		Results: []Result{
-			{RowID: 1043, Status: api.AlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
-			{RowID: 1042, Status: api.AlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
+			{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
 		},
 	}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil); err != nil {
 		t.Fatalf("a re-run that changed nothing is still a success, got: %v", err)
 	}
 	got := out.String()
@@ -97,9 +97,9 @@ func TestReportSubmitAllAlreadyExisted(t *testing.T) {
 func TestReportSubmitKeepsFlaggedRowsWithNoAggregate(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &CreateResult{Results: []Result{
-		{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}},
+		{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}},
 	}}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil); err != nil {
 		t.Fatalf("ReportSubmit: %v", err)
 	}
 	got := out.String()
@@ -115,14 +115,14 @@ func TestReportSubmitPartialFailureIsExitZeroOnStderr(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8817},
 		Results: []Result{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
-			{RowID: 1050, Status: api.RowNotFound, FieldNames: []string{"amount"},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
+			{RowID: 1050, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"},
 				Detail: ptr("Not a live quarantined row of this dataset, or its flagged values changed, or it is being reprocessed.")},
-			{RowID: 1051, Status: api.FieldInvalid, FieldNames: []string{},
+			{RowID: 1051, Status: api.UserSubmittedIssueResultSchemaStatusFieldInvalid, FieldNames: []string{},
 				Detail: ptr("Unknown field name: 'amonut'.")},
 		},
 	}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil); err != nil {
 		t.Fatalf("a partial success must not be an error, got: %v", err)
 	}
 	if !strings.Contains(out.String(), "alert/8817 flagged row 1042") {
@@ -146,10 +146,10 @@ func TestReportSubmitPartialFailureIsExitZeroOnStderr(t *testing.T) {
 func TestReportSubmitAllFailedWithFieldInvalidIsExitTwo(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &CreateResult{Results: []Result{
-		{RowID: 1042, Status: api.FieldInvalid, FieldNames: []string{}, Detail: ptr("Unknown field name: 'amonut'.")},
-		{RowID: 1043, Status: api.RowNotFound, FieldNames: []string{"amount"}},
+		{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusFieldInvalid, FieldNames: []string{}, Detail: ptr("Unknown field name: 'amonut'.")},
+		{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}},
 	}}
-	err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil)
+	err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil)
 	if err == nil {
 		t.Fatal("expected an error when no row was flagged")
 	}
@@ -172,10 +172,10 @@ func TestReportSubmitAllFailedWithFieldInvalidIsExitTwo(t *testing.T) {
 func TestReportSubmitAllRowsNotFoundIsExitThree(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &CreateResult{Results: []Result{
-		{RowID: 1042, Status: api.RowNotFound, FieldNames: []string{"amount"}},
-		{RowID: 1043, Status: api.RowNotFound, FieldNames: []string{"amount"}},
+		{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}},
+		{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}},
 	}}
-	err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil)
+	err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil)
 	if err == nil {
 		t.Fatal("expected an error when no row was flagged")
 	}
@@ -193,11 +193,11 @@ func TestReportRetractReportsIssueResolved(t *testing.T) {
 	result := &RetractResult{
 		IssueResolved: true,
 		Results: []RetractRow{
-			{RowID: 1042, Status: api.Retracted, ID: recordID()},
-			{RowID: 1043, Status: api.Retracted, ID: recordID()},
+			{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted, ID: recordID()},
+			{RowID: 1043, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted, ID: recordID()},
 		},
 	}
-	if err := ReportRetract(&out, &errOut, KindAlert, 8817, result); err != nil {
+	if err := ReportRetract(&out, &errOut, 8817, result); err != nil {
 		t.Fatalf("ReportRetract: %v", err)
 	}
 	got := out.String()
@@ -213,13 +213,13 @@ func TestReportRetractSaysWhenTheIssueStaysOpen(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &RetractResult{
 		IssueResolved: false,
-		Results:       []RetractRow{{RowID: 1042, Status: api.Retracted, ID: recordID()}},
+		Results:       []RetractRow{{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted, ID: recordID()}},
 	}
-	if err := ReportRetract(&out, &errOut, KindWarning, 8817, result); err != nil {
+	if err := ReportRetract(&out, &errOut, 8817, result); err != nil {
 		t.Fatalf("ReportRetract: %v", err)
 	}
 	got := out.String()
-	if !strings.Contains(got, "warning/8817 retracted from row 1042") {
+	if !strings.Contains(got, "alert/8817 retracted from row 1042") {
 		t.Errorf("stdout missing the headline:\n%s", got)
 	}
 	if !strings.Contains(got, "still open") {
@@ -230,10 +230,10 @@ func TestReportRetractSaysWhenTheIssueStaysOpen(t *testing.T) {
 func TestReportRetractPartialFailureIsExitZeroOnStderr(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &RetractResult{Results: []RetractRow{
-		{RowID: 1042, Status: api.Retracted, ID: recordID()},
-		{RowID: 1050, Status: api.NotFound},
+		{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted, ID: recordID()},
+		{RowID: 1050, Status: api.UserSubmittedIssueRetractResultSchemaStatusNotFound},
 	}}
-	if err := ReportRetract(&out, &errOut, KindAlert, 8817, result); err != nil {
+	if err := ReportRetract(&out, &errOut, 8817, result); err != nil {
 		t.Fatalf("a partial success must not be an error, got: %v", err)
 	}
 	if !strings.Contains(errOut.String(), "row 1050: not_found") {
@@ -244,10 +244,10 @@ func TestReportRetractPartialFailureIsExitZeroOnStderr(t *testing.T) {
 func TestReportRetractAllNotFoundIsExitThree(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &RetractResult{Results: []RetractRow{
-		{RowID: 1042, Status: api.NotFound},
-		{RowID: 1043, Status: api.NotFound},
+		{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusNotFound},
+		{RowID: 1043, Status: api.UserSubmittedIssueRetractResultSchemaStatusNotFound},
 	}}
-	err := ReportRetract(&out, &errOut, KindAlert, 8817, result)
+	err := ReportRetract(&out, &errOut, 8817, result)
 	if err == nil {
 		t.Fatal("expected an error when nothing was retracted")
 	}
@@ -267,13 +267,13 @@ func TestEveryStatusIsRendered(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8817},
 		Results: []Result{
-			{RowID: 1, Status: api.Created, FieldNames: []string{"a"}, IssueItemID: ptr(8817)},
-			{RowID: 2, Status: api.AlreadyExisted, FieldNames: []string{"a"}, IssueItemID: ptr(8817)},
-			{RowID: 3, Status: api.RowNotFound, FieldNames: []string{"a"}},
-			{RowID: 4, Status: api.FieldInvalid, FieldNames: []string{}},
+			{RowID: 1, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"a"}, IssueItemID: ptr(8817)},
+			{RowID: 2, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, FieldNames: []string{"a"}, IssueItemID: ptr(8817)},
+			{RowID: 3, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"a"}},
+			{RowID: 4, Status: api.UserSubmittedIssueResultSchemaStatusFieldInvalid, FieldNames: []string{}},
 		},
 	}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil); err != nil {
 		t.Fatalf("ReportSubmit: %v", err)
 	}
 	combined := out.String() + errOut.String()
@@ -301,10 +301,10 @@ func TestReportSubmitAllRowsNotFoundCarriesTheScopeNote(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &CreateResult{
 		Results: []Result{
-			{RowID: 1042, Status: api.RowNotFound, FieldNames: []string{"amount"}},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, FieldNames: []string{"amount"}},
 		},
 	}
-	err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil)
+	err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil)
 	if err == nil {
 		t.Fatal("ReportSubmit: want an error when no row was flagged")
 	}
@@ -328,7 +328,7 @@ func TestReportSubmitSanitizesTheFailureBlock(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8817},
 		Results: []Result{
-			{RowID: 1042, Status: api.Created, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, FieldNames: []string{"amount"}, IssueItemID: ptr(8817)},
 			{
 				RowID:      1050,
 				Status:     api.UserSubmittedIssueResultSchemaStatus("row_not_found\x1b[31m"),
@@ -337,7 +337,7 @@ func TestReportSubmitSanitizesTheFailureBlock(t *testing.T) {
 			},
 		},
 	}
-	if err := ReportSubmit(&out, &errOut, KindAlert, 42, result, nil); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, result, nil); err != nil {
 		t.Fatalf("a partial success must not be an error, got: %v", err)
 	}
 	got := errOut.String()
@@ -356,10 +356,10 @@ func TestReportSubmitSanitizesTheFailureBlock(t *testing.T) {
 func TestReportRetractSanitizesTheFailureBlock(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &RetractResult{Results: []RetractRow{
-		{RowID: 1042, Status: api.Retracted, ID: recordID()},
+		{RowID: 1042, Status: api.UserSubmittedIssueRetractResultSchemaStatusRetracted, ID: recordID()},
 		{RowID: 1050, Status: api.UserSubmittedIssueRetractResultSchemaStatus("not_found\x1b[31mred")},
 	}}
-	if err := ReportRetract(&out, &errOut, KindAlert, 8817, result); err != nil {
+	if err := ReportRetract(&out, &errOut, 8817, result); err != nil {
 		t.Fatalf("a partial success must not be an error, got: %v", err)
 	}
 	got := errOut.String()
@@ -378,15 +378,15 @@ func TestIssueNamesNamesEachFlaggedAggregateOnce(t *testing.T) {
 	result := &CreateResult{
 		IssueItemIds: []int{8901, 8817},
 		Results: []Result{
-			{RowID: 1042, Status: api.Created, IssueItemID: ptr(8901)},
-			{RowID: 1043, Status: api.AlreadyExisted, IssueItemID: ptr(8817)},
-			{RowID: 1044, Status: api.Created, IssueItemID: ptr(8901)},
-			{RowID: 1045, Status: api.Created},
-			{RowID: 1046, Status: api.RowNotFound, IssueItemID: ptr(9000)},
+			{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8901)},
+			{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, IssueItemID: ptr(8817)},
+			{RowID: 1044, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8901)},
+			{RowID: 1045, Status: api.UserSubmittedIssueResultSchemaStatusCreated},
+			{RowID: 1046, Status: api.UserSubmittedIssueResultSchemaStatusRowNotFound, IssueItemID: ptr(9000)},
 		},
 	}
-	got := strings.Join(IssueNames(KindWarning, result), ",")
-	if want := "warning/8817,warning/8901"; got != want {
+	got := strings.Join(IssueNames(result), ",")
+	if want := "alert/8817,alert/8901"; got != want {
 		t.Errorf("IssueNames = %q, want %q", got, want)
 	}
 }
@@ -414,8 +414,8 @@ func TestReportSubmitNamesTheDiscussionAndOriginalFlagger(t *testing.T) {
 		{
 			name: "created rows with a thread",
 			results: []Result{
-				{RowID: 1043, Status: api.Created, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
-				{RowID: 1042, Status: api.Created, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
+				{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
+				{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
 			},
 			want: "alert/8817 flagged rows 1042, 1043\n" +
 				"discussion: comment-thread/" + threadA + " (your --comment is its first comment)\n" +
@@ -424,8 +424,8 @@ func TestReportSubmitNamesTheDiscussionAndOriginalFlagger(t *testing.T) {
 		{
 			name: "two created aggregates share one thread",
 			results: []Result{
-				{RowID: 1042, Status: api.Created, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
-				{RowID: 1044, Status: api.Created, IssueItemID: ptr(8901), ThreadID: threadID(threadA)},
+				{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
+				{RowID: 1044, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8901), ThreadID: threadID(threadA)},
 			},
 			want: "alert/8817 flagged row 1042\n" +
 				"alert/8901 flagged row 1044\n" +
@@ -435,8 +435,8 @@ func TestReportSubmitNamesTheDiscussionAndOriginalFlagger(t *testing.T) {
 		{
 			name: "repeat with flagger and thread",
 			results: []Result{
-				{RowID: 1042, Status: api.Created, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
-				{RowID: 1050, Status: api.AlreadyExisted, IssueItemID: ptr(8817),
+				{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
+				{RowID: 1050, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, IssueItemID: ptr(8817),
 					SubmittedBy: dana, ThreadID: threadID(threadB)},
 			},
 			want: "alert/8817 flagged rows 1042, 1050\n" +
@@ -448,9 +448,9 @@ func TestReportSubmitNamesTheDiscussionAndOriginalFlagger(t *testing.T) {
 		{
 			name: "repeats sorted by row, null thread, null flagger, both null",
 			results: []Result{
-				{RowID: 1052, Status: api.AlreadyExisted, IssueItemID: ptr(8817), ThreadID: threadID(threadB)},
-				{RowID: 1053, Status: api.AlreadyExisted, IssueItemID: ptr(8817)},
-				{RowID: 1051, Status: api.AlreadyExisted, IssueItemID: ptr(8817), SubmittedBy: dana},
+				{RowID: 1052, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, IssueItemID: ptr(8817), ThreadID: threadID(threadB)},
+				{RowID: 1053, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, IssueItemID: ptr(8817)},
+				{RowID: 1051, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, IssueItemID: ptr(8817), SubmittedBy: dana},
 			},
 			want: "alert/8817 flagged rows 1051, 1052, 1053\n" +
 				"rows 1051, 1052, 1053 already carried this flag (same comment, same values) — nothing changed there.\n" +
@@ -460,7 +460,7 @@ func TestReportSubmitNamesTheDiscussionAndOriginalFlagger(t *testing.T) {
 		{
 			name: "a line break in the flagger's name stays on the row's line",
 			results: []Result{
-				{RowID: 1050, Status: api.AlreadyExisted, IssueItemID: ptr(8817),
+				{RowID: 1050, Status: api.UserSubmittedIssueResultSchemaStatusAlreadyExisted, IssueItemID: ptr(8817),
 					SubmittedBy: &api.UserInfoTinySchema{FirstName: "Dana\nX", Email: "dana@x.io"}},
 			},
 			want: "alert/8817 flagged row 1050\n" +
@@ -470,7 +470,7 @@ func TestReportSubmitNamesTheDiscussionAndOriginalFlagger(t *testing.T) {
 		{
 			name: "created row with no thread",
 			results: []Result{
-				{RowID: 1042, Status: api.Created, IssueItemID: ptr(8817)},
+				{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8817)},
 			},
 			want: "alert/8817 flagged row 1042\n",
 		},
@@ -478,7 +478,7 @@ func TestReportSubmitNamesTheDiscussionAndOriginalFlagger(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out, errOut bytes.Buffer
-			if err := ReportSubmit(&out, &errOut, KindAlert, 42, &CreateResult{Results: tt.results}, nil); err != nil {
+			if err := ReportSubmit(&out, &errOut, api.IssueSeverityBlocker, 42, &CreateResult{Results: tt.results}, nil); err != nil {
 				t.Fatalf("ReportSubmit: %v", err)
 			}
 			if got := out.String(); got != tt.want {
@@ -496,14 +496,14 @@ func TestReportSubmitNamesTheDiscussionAndOriginalFlagger(t *testing.T) {
 func TestReportSubmitAnnouncesEachDistinctThreadOnce(t *testing.T) {
 	var out, errOut bytes.Buffer
 	result := &CreateResult{Results: []Result{
-		{RowID: 1042, Status: api.Created, IssueItemID: ptr(8817), ThreadID: threadID(threadB)},
-		{RowID: 1043, Status: api.Created, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
-		{RowID: 1044, Status: api.Created, IssueItemID: ptr(8817), ThreadID: threadID(threadB)},
+		{RowID: 1042, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8817), ThreadID: threadID(threadB)},
+		{RowID: 1043, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8817), ThreadID: threadID(threadA)},
+		{RowID: 1044, Status: api.UserSubmittedIssueResultSchemaStatusCreated, IssueItemID: ptr(8817), ThreadID: threadID(threadB)},
 	}}
-	if err := ReportSubmit(&out, &errOut, KindWarning, 7, result, nil); err != nil {
+	if err := ReportSubmit(&out, &errOut, api.IssueSeverityWarning, 7, result, nil); err != nil {
 		t.Fatalf("ReportSubmit: %v", err)
 	}
-	want := "warning/8817 flagged rows 1042, 1043, 1044\n" +
+	want := "alert/8817 (warning) flagged rows 1042, 1043, 1044\n" +
 		"discussion: comment-thread/" + threadA + " (your --comment is its first comment)\n" +
 		"  Next: qctl describe comment-thread " + threadA + " --table-id 7\n" +
 		"discussion: comment-thread/" + threadB + " (your --comment is its first comment)\n" +

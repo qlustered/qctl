@@ -16,8 +16,8 @@ func quarantineRowPage(rows [][]interface{}) api.DataWithCellHistorySchema {
 	return api.DataWithCellHistorySchema{
 		DatasetName: "orders",
 		Fields:      []string{"id", "keep_in_quarantine_", "awaiting_processing_"},
-		Labels:      []string{"id", "keep_in_quarantine_", "awaiting_processing_"},
-		FieldTypes:  []api.FieldType{"integer", "boolean", "boolean"},
+		Labels:      testutil.Ptrs("id", "keep_in_quarantine_", "awaiting_processing_"),
+		FieldTypes:  testutil.Ptrs[api.FieldType]("integer", "boolean", "boolean"),
 		Results:     rows,
 		TotalRows:   len(rows),
 	}
@@ -180,8 +180,8 @@ func cleanRowPage(rows [][]interface{}) api.DataWithCellHistorySchema {
 	return api.DataWithCellHistorySchema{
 		DatasetName: "orders",
 		Fields:      []string{"id", "row_number_", "occurrence_"},
-		Labels:      []string{"id", "row_number_", "occurrence_"},
-		FieldTypes:  []api.FieldType{"integer", "integer", "integer"},
+		Labels:      testutil.Ptrs("id", "row_number_", "occurrence_"),
+		FieldTypes:  testutil.Ptrs[api.FieldType]("integer", "integer", "integer"),
 		Results:     rows,
 		TotalRows:   len(rows),
 	}

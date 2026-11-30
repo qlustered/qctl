@@ -41,6 +41,7 @@ type CloudSourceFields struct {
 	IdentifyHeaderByColumnNames *[]string  `yaml:"identify_header_by_column_names,omitempty" json:"identify_header_by_column_names,omitempty"`
 	IgnoreColumnIds             *[]string  `yaml:"ignore_column_ids,omitempty" json:"ignore_column_ids,omitempty"`
 	Pattern                     *string    `yaml:"pattern,omitempty" json:"pattern,omitempty"`
+	PreloadKeyDropShare         *float64   `yaml:"preload_key_drop_share,omitempty" json:"preload_key_drop_share,omitempty"`
 	PreloadRowDropShare         *float64   `yaml:"preload_row_drop_share,omitempty" json:"preload_row_drop_share,omitempty"`
 	RawHeaders                  *[]string  `yaml:"raw_headers,omitempty" json:"raw_headers,omitempty"`
 	RoutingColumn               *string    `yaml:"routing_column,omitempty" json:"routing_column,omitempty"`
@@ -82,6 +83,7 @@ type SettingsOverrides struct {
 	DatetimeAllowedCharacters                    *string                       `yaml:"datetime_allowed_characters,omitempty" json:"datetime_allowed_characters,omitempty"`
 	DatetimeFormats                              *[]string                     `yaml:"datetime_formats,omitempty" json:"datetime_formats,omitempty"`
 	DatetimeFormatsPerColumn                     *map[string][]string          `yaml:"datetime_formats_per_column,omitempty" json:"datetime_formats_per_column,omitempty"`
+	DecimalSeparator                             *api.DecimalSeparator         `yaml:"decimal_separator,omitempty" json:"decimal_separator,omitempty"`
 	FieldNameFullConversion                      *map[string]string            `yaml:"field_name_full_conversion,omitempty" json:"field_name_full_conversion,omitempty"`
 	FieldNamePartConversion                      *map[string]string            `yaml:"field_name_part_conversion,omitempty" json:"field_name_part_conversion,omitempty"`
 	FieldsToExpand                               *[]string                     `yaml:"fields_to_expand,omitempty" json:"fields_to_expand,omitempty"`

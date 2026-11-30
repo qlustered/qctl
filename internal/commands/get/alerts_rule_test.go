@@ -162,3 +162,59 @@ func TestGetAlertsRuleNotOnTheTableIsNotListed(t *testing.T) {
 		t.Errorf("listed anyway: %v", e.queries)
 	}
 }
+
+func TestGetAlertsAddressableSendsTheFilterAndResolvedFalse(t *testing.T) {
+	for name, args := range map[string][]string{
+		"default resolved":        {"--rule", ignorePhoneRule, "--addressable"},
+		"explicit resolved=false": {"--rule", ignorePhoneRule, "--addressable", "--resolved=false"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newAlertRuleEnv(t)
+			if err := runGetAlerts(t, args...); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			q := e.onlyQuery(t)
+			if q.Get("dataset_rule_patch_addressable") != "true" || q.Get("resolved") != "false" ||
+				q.Get("dataset_rule_id") != ignorePhoneRule {
+				t.Errorf("query = %v, want dataset_rule_patch_addressable=true, resolved=false and dataset_rule_id=%s", q, ignorePhoneRule)
+			}
+		})
+	}
+}
+
+func TestGetAlertsWithoutAddressableSendsNoAddressableFilter(t *testing.T) {
+	for name, args := range map[string][]string{
+		"unset":             {"--rule", ignorePhoneRule},
+		"addressable=false": {"--addressable=false"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newAlertRuleEnv(t)
+			if err := runGetAlerts(t, args...); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			q := e.onlyQuery(t)
+			if q.Has("dataset_rule_patch_addressable") || q.Has("resolved") {
+				t.Errorf("query = %v, want neither dataset_rule_patch_addressable nor resolved", q)
+			}
+		})
+	}
+}
+
+func TestGetAlertsAddressableUsageRefusalsExitTwoWithNoRequest(t *testing.T) {
+	for name, args := range map[string][]string{
+		"without --rule":          {"--addressable"},
+		"without --rule on table": {"--table-id", "42", "--addressable"},
+		"with --resolved=true":    {"--rule", ignorePhoneRule, "--addressable", "--resolved"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newAlertRuleEnv(t)
+			err := runGetAlerts(t, args...)
+			if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+				t.Fatalf("exit code = %d (%v), want %d", code, err, qerrors.ExitBadUsage)
+			}
+			if len(e.queries) != 0 || e.ruleLists != 0 {
+				t.Errorf("requests sent: %d alert lists, %d rule lists", len(e.queries), e.ruleLists)
+			}
+		})
+	}
+}

@@ -34,7 +34,7 @@ func TestPeriodColumnManifestRejectsIncompletePair(t *testing.T) {
 }
 
 func TestPeriodColumnExportRoundTrip(t *testing.T) {
-	column, kind := "report_month", api.PeriodKey
+	column, kind := "report_month", api.PeriodColumnKindPeriodKey
 	for _, set := range []bool{false, true} {
 		for _, format := range []string{"json", "yaml"} {
 			t.Run(fmt.Sprintf("set=%t/%s", set, format), func(t *testing.T) {
@@ -80,7 +80,7 @@ func TestPeriodColumnExportRoundTrip(t *testing.T) {
 }
 
 func TestPreparePeriodColumnPair(t *testing.T) {
-	column, kind := "report_month", api.PeriodKey
+	column, kind := "report_month", api.PeriodColumnKindPeriodKey
 	current := Series{ID: uuid.MustParse(testSeriesID), Name: "Monthly", PeriodColumn: &column, PeriodColumnKind: &kind, Members: []Member{}}
 	for _, tc := range []struct {
 		name, spec, body string

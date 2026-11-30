@@ -94,12 +94,11 @@ func SeedExamples(root *cobra.Command, resource string) []resources.Example {
 // end the block at the continuation as though it were the prose that follows
 // one.
 //
-// Three commands wrap an example, and the damage was not the same in each.
-// alert submit and warning submit both went from three examples to two — the
-// wrap truncated, and the example after it gone. comment-thread create kept
-// its count, because the line after its wrap is a `cat … | qctl …` pipeline
-// that ends the block either way; what it lost was the wrapped example, cut
-// off mid-invocation. Counting examples alone would have missed that one.
+// Two commands wrap an example, and the damage was not the same in each.
+// alert submit went from three examples to two — the wrap truncated, and the
+// example after it gone. comment-thread create kept its count, because the
+// line after its wrap is a `cat … | qctl …` pipeline that ends the block
+// either way; what it lost was the wrapped example, cut off mid-invocation. Counting examples alone would have missed that one.
 //
 // Two things it deliberately does NOT do. A shell pipeline is not seeded even
 // now that one no longer ends the block: what this returns has to survive

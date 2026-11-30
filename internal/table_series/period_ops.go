@@ -102,3 +102,26 @@ func (c *Client) ListReloadableFiles(token string, seriesID uuid.UUID, periodKey
 	}
 	return *resp.JSON200, resp.Body, nil
 }
+
+// PreviewPeriodKeyColumns counts repeated and blank keys in a period's loaded rows.
+func (c *Client) PreviewPeriodKeyColumns(ctx context.Context, token string, seriesID uuid.UUID, periodKey string, sets [][]string) (*api.SeriesPeriodKeyColumnsPreviewResponseSchema, []byte, error) {
+	const action = "preview series period key columns failed"
+	apiClient, err := c.newAPIClient(token)
+	if err != nil {
+		return nil, nil, err
+	}
+	resp, err := apiClient.API.PreviewTableSeriesPeriodKeyColumnsWithResponse(ctx, c.orgID, seriesID,
+		periodKey, &api.PreviewTableSeriesPeriodKeyColumnsParams{}, api.SeriesPeriodKeyColumnsPreviewRequestSchema{
+			KeyColumnSets: sets,
+		})
+	if err != nil {
+		return nil, nil, wrapAPIError(apiClient, err, action)
+	}
+	if resp.StatusCode() != http.StatusOK {
+		return nil, nil, handleError(resp.StatusCode(), resp.Body, action)
+	}
+	if resp.JSON200 == nil {
+		return nil, nil, fmt.Errorf("unexpected empty series period key columns preview response")
+	}
+	return resp.JSON200, resp.Body, nil
+}

@@ -1,11 +1,14 @@
 package download
 
 import (
+	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/paramflags"
+	"github.com/qlustered/qctl/internal/testutil"
 )
 
 // --alert-item-id is not derived from PutDataForDownloadParams (its field is
@@ -30,21 +33,78 @@ func TestDownloadDataSendsAlertItemIDQueryParam(t *testing.T) {
 	}
 }
 
-// The export route drops the filter on a clean-rows request exactly as
-// get_data does, so the alternative to refusing is a full clean-rows CSV named
-// as one alert's rows. Refuse before anything is enqueued.
-func TestDownloadDataRefusesAlertItemIDWithoutIsBadData(t *testing.T) {
-	f := newDataTestServer(t)
+// serveAlert answers GET /alerts/<id> with an alert of that severity, or a
+// 404 when severity is "".
+func serveAlert(f *dataFixture, id, severity string) {
+	f.mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts/"+id, func(w http.ResponseWriter, _ *http.Request) {
+		if severity == "" {
+			testutil.RespondJSON(w, http.StatusNotFound, map[string]any{"detail": map[string]any{"msg": "Alert not found."}})
+			return
+		}
+		n, _ := strconv.Atoi(id)
+		testutil.RespondJSON(w, http.StatusOK, map[string]any{"id": n, "severity": severity})
+	})
+}
 
-	_, _, err := runDownloadData(t, "download", "data", exportDatasetID, "--alert-item-id", "8817")
-	if err == nil {
-		t.Fatal("expected --alert-item-id without --is-bad-data to be refused")
+// On clean rows the export route filters a warning's id and drops a
+// blocker's, exactly as get_data does: the alternative to refusing a blocker
+// is a full clean-rows CSV named as one alert's rows. One alert lookup decides,
+// and nothing is enqueued for a blocker or a missing alert.
+func TestDownloadDataAlertItemIDOnCleanRows(t *testing.T) {
+	for _, tc := range []struct {
+		name, severity string
+		wantCode       int
+		wantPosts      int
+	}{
+		{"warning is exported", "warning", 0, 1},
+		{"blocker is refused", "blocker", qerrors.ExitBadUsage, 0},
+		{"missing alert", "", qerrors.ExitNotFound, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newDataTestServer(t)
+			serveAlert(f, "8817", tc.severity)
+
+			_, _, err := runDownloadData(t, "download", "data", exportDatasetID, "--alert-item-id", "8817", "--no-wait")
+			if code := qerrors.GetExitCode(err); code != tc.wantCode {
+				t.Fatalf("exit code = %d, want %d (err: %v)", code, tc.wantCode, err)
+			}
+			_, posts, _, _, query := f.counters()
+			if posts != tc.wantPosts {
+				t.Errorf("export POSTs = %d, want %d", posts, tc.wantPosts)
+			}
+			if tc.wantPosts == 1 && (!strings.Contains(query, "alert_item_id=8817") || strings.Contains(query, "is_bad_data")) {
+				t.Errorf("query = %q, want alert_item_id=8817 and no is_bad_data", query)
+			}
+		})
 	}
+}
+
+// With --is-bad-data the filter holds for either severity, so the alert is
+// never looked up.
+func TestDownloadDataAlertItemIDOnQuarantineSkipsTheLookup(t *testing.T) {
+	f := newDataTestServer(t)
+	serveAlert(f, "8817", "blocker")
+
+	if _, _, err := runDownloadData(t, "download", "data", exportDatasetID, "--is-bad-data", "--alert-item-id", "8817", "--no-wait"); err != nil {
+		t.Fatalf("exit code = %d, err = %v", qerrors.GetExitCode(err), err)
+	}
+	for _, req := range f.mock.Requests() {
+		if strings.Contains(req, "/alerts/8817") {
+			t.Errorf("a quarantine export looked the alert up: %q", req)
+		}
+	}
+}
+
+// A shared table's alert cannot be looked up, so a clean-rows filter on one is
+// refused before any request.
+func TestDownloadDataRefusesAlertItemIDOnASharedTablesCleanRows(t *testing.T) {
+	f := newDataTestServer(t)
+	_, _, err := runDownloadData(t, "download", "data", exportDatasetID, "--shared", "--alert-item-id", "8817")
 	if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
-		t.Errorf("exit code = %d, want %d", code, qerrors.ExitBadUsage)
+		t.Fatalf("exit code = %d, want %d (err: %v)", code, qerrors.ExitBadUsage, err)
 	}
-	if requests, _, _, _, _ := f.counters(); requests != 0 {
-		t.Errorf("a refused export still made %d request(s)", requests)
+	if got := f.mock.Requests(); len(got) != 0 {
+		t.Errorf("a refused export made requests: %v", got)
 	}
 }
 

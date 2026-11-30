@@ -98,8 +98,8 @@ func diffRun(t *testing.T, cases []diffCase) {
 }
 
 // An omitted override or nullable field is cleared; an omitted NOT NULL
-// field, and schedule, table_series_id, routing_mode or preload_row_drop_share
-// left out or null, keep the stored value.
+// field, and schedule, table_series_id, routing_mode, preload_row_drop_share
+// or preload_key_drop_share left out or null, keep the stored value.
 func TestDiffOmissionClearsOnlyNullableFields(t *testing.T) {
 	diffRun(t, []diffCase{
 		{
@@ -178,6 +178,23 @@ func TestDiffOmissionClearsOnlyNullableFields(t *testing.T) {
 			live: `{"preload_row_drop_share":0.2}`,
 			want: []diffWant{
 				{path: "spec.preload_row_drop_share", key: "preload_row_drop_share", before: `0.2`, after: `0.35`, verb: "REPLACE"},
+			},
+		},
+		{
+			name: "omitted preload_key_drop_share is kept",
+			live: `{"preload_key_drop_share":0.8}`,
+		},
+		{
+			name: "preload_key_drop_share: null is kept",
+			spec: "preload_key_drop_share: null\n",
+			live: `{"preload_key_drop_share":0.8}`,
+		},
+		{
+			name: "preload_key_drop_share replaces the live share",
+			spec: "preload_key_drop_share: 0.5\n",
+			live: `{"preload_key_drop_share":0.8}`,
+			want: []diffWant{
+				{path: "spec.preload_key_drop_share", key: "preload_key_drop_share", before: `0.8`, after: `0.5`, verb: "REPLACE"},
 			},
 		},
 		{

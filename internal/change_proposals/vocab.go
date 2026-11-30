@@ -29,7 +29,6 @@ var (
 	}
 	proposableOperations = []Operation{
 		api.ChangeReviewOperationAlertResolve,
-		api.ChangeReviewOperationWarningResolve,
 		api.ChangeReviewOperationDatasetRulePatch,
 	}
 )
@@ -131,23 +130,21 @@ func ParseID(s string) (uuid.UUID, error) {
 	return id, nil
 }
 
-// Target names the proposal's target as alert/<id>, warning/<id> or
-// rule/<uuid>, or "" when it has none.
+// Target names the proposal's target as alert/<id> or rule/<uuid>, or ""
+// when it has none.
 func Target(p *Proposal) string {
-	return target(p.AlertItemID, p.WarningItemID, p.DatasetRuleID)
+	return target(p.AlertItemID, p.DatasetRuleID)
 }
 
 // ListItemTarget is Target for a listed proposal.
 func ListItemTarget(p *ListItem) string {
-	return target(p.AlertItemID, p.WarningItemID, p.DatasetRuleID)
+	return target(p.AlertItemID, p.DatasetRuleID)
 }
 
-func target(alertID, warningID *int, ruleID *uuid.UUID) string {
+func target(alertID *int, ruleID *uuid.UUID) string {
 	switch {
 	case alertID != nil:
 		return "alert/" + strconv.Itoa(*alertID)
-	case warningID != nil:
-		return "warning/" + strconv.Itoa(*warningID)
 	case ruleID != nil:
 		return RuleRef(*ruleID)
 	default:
@@ -159,13 +156,11 @@ func target(alertID, warningID *int, ruleID *uuid.UUID) string {
 func RuleRef(id uuid.UUID) string { return "rule/" + id.String() }
 
 // TargetKind names the kind of target an operation's proposal has: alert,
-// warning, rule, or "" for any other operation.
+// rule, or "" for any other operation.
 func TargetKind(op Operation) string {
 	switch op {
 	case api.ChangeReviewOperationAlertResolve:
 		return "alert"
-	case api.ChangeReviewOperationWarningResolve:
-		return "warning"
 	case api.ChangeReviewOperationDatasetRulePatch:
 		return TargetKindRule
 	default:

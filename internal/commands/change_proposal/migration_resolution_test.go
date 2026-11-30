@@ -32,7 +32,7 @@ func TestAlertProposeCarriesMigrationChoicesThroughApproval(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mock := newEnv(t)
-			target := anomalyAlert(api.AlertActionApplyMigration)
+			target := issueAlert(api.AlertActionApplyMigration)
 			target.IssueType = tc.issueType
 			target.ActionModes = &map[string]api.ActionMode{"apply_migration": api.ActionModePropose}
 			serveJSON(mock, "GET", alertURL, http.StatusOK, target)
@@ -97,7 +97,7 @@ func TestApproveExplainsNotPendingMigrationSuggestions(t *testing.T) {
 	mock := newEnv(t)
 	p := pending("apply_migration")
 	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, p))
-	target := anomalyAlert(api.AlertActionApplyMigration)
+	target := issueAlert(api.AlertActionApplyMigration)
 	target.IssueType = api.AlertTypeNeedsReviewMigration
 	serveJSON(mock, "GET", alertURL, http.StatusOK, target)
 	serveJSON(mock, "POST", proposalURL+approveURL, http.StatusConflict,

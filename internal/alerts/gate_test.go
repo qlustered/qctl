@@ -17,7 +17,7 @@ func pendingDetail(id string, action api.SuggestionAction, name string, migratio
 		ID:               uuid.MustParse(id),
 		Action:           action,
 		State:            api.SuggestionStatePending,
-		Source:           api.User,
+		Source:           api.SuggestionSourceUser,
 		InstanceName:     name,
 		MigrationModelID: &m,
 		CreatedAt:        time.Date(2026, 7, 30, 9, 0, 0, 0, time.UTC),
@@ -75,10 +75,10 @@ func TestBuildSuggestionGateShowsSuggestionsOffThisMigration(t *testing.T) {
 
 func TestBuildSuggestionGateShowsProfilingButSkipsPeriodicAndCandidates(t *testing.T) {
 	profiling := pendingDetail("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", api.SuggestionActionCreate, "Profiled Rule", 3)
-	profiling.Source = api.Profiling
+	profiling.Source = api.SuggestionSourceProfiling
 	profiling.MigrationModelID = nil
 	periodic := pendingDetail("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", api.SuggestionActionCreate, "Periodic Rule", 3)
-	periodic.Source = api.Periodic
+	periodic.Source = api.SuggestionSourcePeriodic
 	periodic.MigrationModelID = nil
 	candidate := validatedCandidate("cccccccc-cccc-cccc-cccc-cccccccccccc", "Other Candidate", 99)
 

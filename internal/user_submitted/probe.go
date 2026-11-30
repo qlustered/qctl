@@ -131,7 +131,7 @@ func probeFailures(failed []Result, probe RowProber) probeFindings {
 		return findings
 	}
 	for i, r := range failed {
-		if r.Status != api.RowNotFound {
+		if r.Status != api.UserSubmittedIssueResultSchemaStatusRowNotFound {
 			continue
 		}
 		findings.eligible++

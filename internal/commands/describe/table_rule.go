@@ -25,6 +25,9 @@ column_mapping and produced_fields among them — so get → edit → apply
 round-trips. Use -vv for a raw dump of the complete API response.
 Read status.schema_change_blocks_enable and status.validation_blocks_enable
 for the server's schema and recorded-validation enable blockers.
+Read status.newer_release_available, status.newest_release and
+status.newest_revision_id for release availability and the target revision.
+See qctl guide instantiate-rule for the upgrade workflow.
 
 Verbosity levels:
   (default)  The round-trip manifest: spec is apply-compatible, status is not

@@ -58,7 +58,6 @@ func TestBothNewDatasetKeysReachEveryWriteBody(t *testing.T) {
 		"create from server defaults": func(t *testing.T) map[string]any {
 			t.Helper()
 			req := defaultsToPostRequest(&api.DataSetSchemaFullDraft{
-				AnomalyThreshold:   50,
 				MaxRetryCount:      3,
 				MaxTriesToFixJSON:  3,
 				MigrationPolicy:    api.ApplyAsap,

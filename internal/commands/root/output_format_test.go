@@ -278,6 +278,7 @@ var declaredOutputFormats = map[string]string{
 	"qctl describe dry-run-job":           "table,json,yaml",
 	"qctl describe error-incident":        "table,json,yaml",
 	"qctl describe file":                  "table,json,yaml",
+	"qctl describe inbound-email":         "table,json,yaml",
 	"qctl describe ingestion-job":         "table,json,yaml",
 	"qctl describe profiling-job":         "table,json,yaml",
 	"qctl describe privilege-request":     "table,json,yaml",
@@ -286,6 +287,7 @@ var declaredOutputFormats = map[string]string{
 	"qctl describe rule-merge":            "table,json,yaml",
 	"qctl describe rule":                  "table,json,yaml",
 	"qctl describe rule-review":           "table,json,yaml",
+	"qctl describe rule-run":              "table,json,yaml", // the describe view; no -o name
 	"qctl describe rule-run-replay":       "table,json,yaml",
 	"qctl describe rule-suggestion":       "table,json,yaml",
 	"qctl describe table":                 "table,json,yaml",
@@ -293,7 +295,6 @@ var declaredOutputFormats = map[string]string{
 	"qctl describe table-rule":            "table,json,yaml",
 	"qctl describe table-schema":          "table,json,yaml",
 	"qctl describe table-series":          "table,json,yaml,name", // series detail also renders its bare reference
-	"qctl describe warning":               "table,json,yaml",
 	"qctl explain":                        "table,json,yaml",
 	"qctl get data":                       "table,json,yaml",
 	"qctl get standard-field":             "table,json,yaml", // standard field detail has no name-only renderer
@@ -347,7 +348,6 @@ var declaredOutputFormats = map[string]string{
 	"qctl review request":        "table,json,yaml,name",
 	"qctl suggestion accept":     "table,json,yaml",
 	"qctl suggestion edit":       "table,json,yaml,name",
-	"qctl warning submit":        "table,json,yaml,name",
 	// An audit entry has no name, email or id field, so -o name printed nothing.
 	"qctl review audit": "table,json,yaml",
 	// All four, declared so every leaf of these groups names its set.
@@ -356,9 +356,8 @@ var declaredOutputFormats = map[string]string{
 	"qctl privilege request": "table,json,yaml,name",
 	// A reveal answers {value, event_id}: the event is no resource any
 	// command takes, so there is no name to print.
-	"qctl reveal cell":    "table,json,yaml",
-	"qctl reveal alert":   "table,json,yaml",
-	"qctl reveal warning": "table,json,yaml",
+	"qctl reveal cell":  "table,json,yaml",
+	"qctl reveal alert": "table,json,yaml",
 	// A proposal verb prints the proposal it created or changed, and its
 	// name is the change-proposal/<uuid> every other proposal verb takes;
 	// the decision verbs print the decided proposal the same way.
@@ -371,10 +370,9 @@ var declaredOutputFormats = map[string]string{
 	"qctl change-proposal submit":          "table,json,yaml,name",
 	"qctl change-proposal withdraw":        "table,json,yaml,name",
 	"qctl table-rule propose":              "table,json,yaml,name",
-	"qctl warning propose":                 "table,json,yaml,name",
 	// The issue and review verbs that report what they changed print the
 	// server's answer, or one qctl builds where that answer is not safe to
-	// print (alert and warning resolve). A result naming one object has a name
+	// print (alert resolve). A result naming one object has a name
 	// view; a cell verdict, a comment or a row batch names nothing a command
 	// takes.
 	"qctl alert resolve":                 "table,json,yaml,name",
@@ -424,8 +422,7 @@ var declaredOutputFormats = map[string]string{
 	"qctl table-rule recheck-clean-rows": "table,json,yaml",
 	"qctl table-rule test-filter":        "table,json,yaml",
 	"qctl table-rule move":               "table,json,yaml,name",
-	"qctl warning resolve":               "table,json,yaml,name",
-	"qctl warning retract":               "table,json,yaml,name",
+	"qctl table-rule validate":           "table,json,yaml,name",
 	// The rest print prose alone, so table is the whole vocabulary.
 	"qctl comment-thread delete-comment": "table",
 	"qctl queue-message resurrect":       "table",
@@ -524,11 +521,14 @@ var declaredOutputFormats = map[string]string{
 	"qctl table-series lock":   "table,json,yaml,name",
 	"qctl table-series unlock": "table,json,yaml,name",
 	// The server's rule-set approval record, or table-series/<uuid>.
-	"qctl table-series approve-rules": "table,json,yaml,name",
+	"qctl table-series approve-rules":         "table,json,yaml,name",
+	"qctl table-series request-rule-approval": "table,json,yaml",
 	// The server's period delete or recreate answer, or table/<id> of the
 	// deleted or the new table.
 	"qctl table-series delete-period":   "table,json,yaml,name",
 	"qctl table-series recreate-period": "table,json,yaml,name",
+	// Key-column previews report counts and scan coverage.
+	"qctl table-series preview-key-columns": "table,json,yaml",
 	// The period's status after the waiver change; there is no reference to name.
 	"qctl submission-status waive":   "table,json,yaml",
 	"qctl submission-status unwaive": "table,json,yaml",
@@ -556,8 +556,10 @@ var declaredOutputFormats = map[string]string{
 	"qctl run profiling-job":           "table",
 	"qctl run sensor-job":              "table",
 	"qctl set-default rule":            "table",
-	"qctl undelete cloud-source":       "table",
-	"qctl undelete file":               "table",
+	// The quarantined path goes to stdout and the global -o is not a path here.
+	"qctl download inbound-email": "table",
+	"qctl undelete cloud-source":  "table",
+	"qctl undelete file":          "table",
 }
 
 func TestDeclaredOutputFormatsMatchTheInventory(t *testing.T) {
@@ -585,7 +587,7 @@ func TestDeclaredOutputFormatsMatchTheInventory(t *testing.T) {
 // silently join them.
 func TestIssueAndReviewVerbsDeclareTheirFormats(t *testing.T) {
 	requireDeclaredFormats(t, 68, []string{
-		"alert", "warning", "comment-thread", "data-review", "review", "rows", "suggestion",
+		"alert", "comment-thread", "data-review", "review", "rows", "suggestion",
 		"notification", "privilege", "queue-message", "rule-upgrade", "table-rule", "share",
 	})
 }

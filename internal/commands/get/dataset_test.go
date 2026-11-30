@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/config"
 	"github.com/qlustered/qctl/internal/datasets"
 	qerrors "github.com/qlustered/qctl/internal/errors"
@@ -63,8 +64,7 @@ const getTableDatasetJSON = `{
   "database_name": "analytics", "schema_name": "public", "table_name": "trips",
   "migration_policy": "ask_user", "data_loading_process": "append_skip_identical_rows",
   "backup_settings_id": 9, "backup_key_format": "{source}/{date}",
-  "anomaly_threshold": 5, "max_retry_count": 3, "max_tries_to_fix_json": 2,
-  "not_anomalies_per_column": {"fare": [12.5, 99], "status": ["N/A"]},
+  "max_retry_count": 3, "max_tries_to_fix_json": 2,
   "clean_rows_count": 9182, "bad_rows_count": 41,
   "settings_model": {"id": 7, "version_id": 2, "array_delimiters": [",", "|"], "null_values": ["NULL"]},
   "backup_settings_list": [], "destinations_list": []
@@ -78,6 +78,8 @@ const getTableNameLookupJSON = `{"total_rows": 1, "page": 1,
 func setupTestCommandForTable(sub *cobra.Command) *cobra.Command {
 	rootCmd := newTestRootCmd()
 	rootCmd.PersistentFlags().String("columns", "", "Comma-separated list of columns to display")
+	// The real root's: an unknown or malformed flag exits 2.
+	rootCmd.SetFlagErrorFunc(cmdutil.FlagError)
 
 	getCmd := &cobra.Command{Use: "get", Short: "Display resources"}
 	getCmd.AddCommand(sub)

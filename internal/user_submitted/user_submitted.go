@@ -1,14 +1,9 @@
-// Package user_submitted is the shared kernel behind the ad-hoc alert and
-// warning verbs — `qctl alert submit|retract` and `qctl warning submit|retract`.
+// Package user_submitted is the shared kernel behind `qctl alert submit` and
+// `qctl alert retract`: the caps, the request builders, the per-row result
+// rendering and the exit-code decision.
 //
-// Both kinds POST and DELETE the SAME two request schemas against two pairs of
-// routes that differ only in the word "alerts"/"warnings". Everything that is
-// not the route lives here so the two verbs cannot drift: the caps, the
-// request builders, the per-row result rendering and the exit-code decision.
-//
-// It is deliberately cobra-free and imports nothing but internal/api and
-// internal/errors, so internal/alerts and internal/warnings can both depend on
-// the schemas without depending on each other or on the command layer.
+// It is cobra-free, so internal/alerts can depend on it without depending on
+// the command layer.
 package user_submitted //nolint:revive // Matches the backend's own name for this feature.
 
 import (
@@ -18,19 +13,6 @@ import (
 
 	"github.com/qlustered/qctl/internal/api"
 	qerrors "github.com/qlustered/qctl/internal/errors"
-)
-
-// Kind names the aggregate table a request is aimed at. It exists so one
-// renderer can write "alert/8817" or "warning/8817" without a bool argument
-// whose polarity the next reader has to look up.
-type Kind string
-
-const (
-	// KindAlert holds the row in quarantine until the flag is retracted or the
-	// flagged value changes.
-	KindAlert Kind = "alert"
-	// KindWarning is advisory: it never holds a row.
-	KindWarning Kind = "warning"
 )
 
 // The backend's own caps, mirrored here so an over-cap request is a usage
@@ -161,9 +143,8 @@ func buildSuggestions(values []string) (*[]Suggestion, error) {
 
 // RetractRequest is what a retract verb reads off its argument and flags.
 type RetractRequest struct {
-	// IssueItemID is AlertItem.id / WarningItem.id — the same id
-	// `qctl get alerts` and `qctl get warnings` print, NOT the per-row record
-	// UUID.
+	// IssueItemID is the alert id `qctl get alerts` prints, NOT the per-row
+	// record UUID.
 	IssueItemID int
 	Rows        []int
 }
@@ -172,7 +153,7 @@ type RetractRequest struct {
 func (r RetractRequest) Build() (RetractSchema, error) {
 	if r.IssueItemID <= 0 {
 		return RetractSchema{}, qerrors.NewBadUsagef(
-			"expected a positive alert/warning id, got %d", r.IssueItemID)
+			"expected a positive alert id, got %d", r.IssueItemID)
 	}
 	if err := validateRows(r.Rows, "--row is required: name at least one row to retract the flag from"); err != nil {
 		return RetractSchema{}, err

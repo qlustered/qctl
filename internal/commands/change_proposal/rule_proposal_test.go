@@ -207,7 +207,7 @@ func TestApproveRuleProposalStagedNamesTheSuggestion(t *testing.T) {
 }
 
 // TestApproveRuleProposalErrorSkipsTheResolveExplainers: a refused rule
-// PATCH keeps its exit code and reads no alert or warning.
+// PATCH keeps its exit code and reads no alert.
 func TestApproveRuleProposalErrorSkipsTheResolveExplainers(t *testing.T) {
 	mock := newEnv(t)
 	serveJSON(mock, "GET", proposalURL, http.StatusOK, ruleDetail(t, nil))
@@ -220,7 +220,7 @@ func TestApproveRuleProposalErrorSkipsTheResolveExplainers(t *testing.T) {
 		t.Errorf("a rule patch error carries an action note:\n%v", err)
 	}
 	for _, r := range mock.Requests() {
-		if strings.Contains(r, "/alerts/") || strings.Contains(r, "/warnings/") {
+		if strings.Contains(r, "/alerts/") {
 			t.Errorf("a rule patch error read an issue: %s", r)
 		}
 	}
@@ -315,8 +315,8 @@ func TestEditParamRefusalsSendNoPatch(t *testing.T) {
 		"unknown unset":     {ruleProposal(api.ChangeProposalStateDraft, 2), []string{"--unset-param", "nope"}, `has no param "nope" (it has: mode, threshold)`},
 		"alert proposal":    {proposal(api.ChangeProposalStateDraft, 2), []string{"--set-param", "threshold=8"}, "apply only to a dataset_rule_patch proposal"},
 		"-f on a rule":      {ruleProposal(api.ChangeProposalStateDraft, 2), []string{"-f", writeFile(t, mapValueDoc)}, "-f and --action do not apply"},
-		"action on a rule":  {ruleProposal(api.ChangeProposalStateDraft, 2), []string{"--action", "not_anomaly"}, "-f and --action do not apply"},
-		"set with action":   {ruleProposal(api.ChangeProposalStateDraft, 2), []string{"--set-param", "a=1", "--action", "not_anomaly"}, "-f and --action replace"},
+		"action on a rule":  {ruleProposal(api.ChangeProposalStateDraft, 2), []string{"--action", "ignore_issue_for_value"}, "-f and --action do not apply"},
+		"set with action":   {ruleProposal(api.ChangeProposalStateDraft, 2), []string{"--set-param", "a=1", "--action", "ignore_issue_for_value"}, "-f and --action replace"},
 		"set without equal": {ruleProposal(api.ChangeProposalStateDraft, 2), []string{"--set-param", "a"}, "expected key=value"},
 	} {
 		t.Run(name, func(t *testing.T) {

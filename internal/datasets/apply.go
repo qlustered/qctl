@@ -11,6 +11,7 @@ import (
 	"github.com/qlustered/qctl/internal/apierror"
 	"github.com/qlustered/qctl/internal/client"
 	qerrors "github.com/qlustered/qctl/internal/errors"
+	"github.com/qlustered/qctl/internal/pkg/jsonnum"
 )
 
 // ApplyResult represents the outcome of an apply operation.
@@ -197,10 +198,8 @@ func quickCreateLoadingProcess(process DataLoadingProcess) bool {
 }
 
 func hasNonQuickCreateTuningFields(spec TableSpec) bool {
-	return spec.AnomalyThreshold != nil ||
-		spec.MaxRetryCount != nil ||
+	return spec.MaxRetryCount != nil ||
 		spec.MaxTriesToFixJSON != nil ||
-		spec.DetectAnomalies != nil ||
 		spec.StrictlyOneDatetimeFormatInAColumn != nil ||
 		spec.GuessDatetimeFormatInIngestion != nil
 }
@@ -362,11 +361,9 @@ func (c *Client) fetchDefaults(apiClient *client.Client) (*api.DataSetSchemaFull
 // be set by applyManifestOverrides.
 func defaultsToPostRequest(defaults *api.DataSetSchemaFullDraft) api.DataSetPostRequestSchema {
 	req := api.DataSetPostRequestSchema{
-		AnomalyThreshold:                                intPointer(defaults.AnomalyThreshold),
 		MaxRetryCount:                                   intPointer(defaults.MaxRetryCount),
 		MaxTriesToFixJSON:                               intPointer(defaults.MaxTriesToFixJSON),
 		BackupKeyFormat:                                 stringPtrIfNotEmpty(defaults.BackupKeyFormat),
-		DetectAnomalies:                                 defaults.DetectAnomalies,
 		StrictlyOneDatetimeFormatInAColumn:              defaults.StrictlyOneDatetimeFormatInAColumn,
 		GuessDatetimeFormatInIngestion:                  defaults.GuessDatetimeFormatInIngestion,
 		EnableCellMoveSuggestions:                       defaults.EnableCellMoveSuggestions,
@@ -399,9 +396,6 @@ func applyManifestOverrides(req *api.DataSetPostRequestSchema, manifest *TableMa
 
 func applyManifestNumericOverrides(req *api.DataSetPostRequestSchema, spec TableSpec) {
 	// *int fields — only override if manifest explicitly set them
-	if spec.AnomalyThreshold != nil {
-		req.AnomalyThreshold = spec.AnomalyThreshold
-	}
 	if spec.MaxRetryCount != nil {
 		req.MaxRetryCount = spec.MaxRetryCount
 	}
@@ -412,9 +406,6 @@ func applyManifestNumericOverrides(req *api.DataSetPostRequestSchema, spec Table
 
 func applyManifestBooleanOverrides(req *api.DataSetPostRequestSchema, spec TableSpec) {
 	// *bool fields — only override if manifest explicitly set them
-	if spec.DetectAnomalies != nil {
-		req.DetectAnomalies = spec.DetectAnomalies
-	}
 	if spec.StrictlyOneDatetimeFormatInAColumn != nil {
 		req.StrictlyOneDatetimeFormatInAColumn = spec.StrictlyOneDatetimeFormatInAColumn
 	}
@@ -494,10 +485,8 @@ func manifestToPostRequest(manifest *TableManifest) (api.DataSetPostRequestSchem
 		BackupKeyFormat:                    stringPtrIfNotEmpty(manifest.Spec.BackupKeyFormat),
 		MigrationPolicy:                    &mp,
 		DataLoadingProcess:                 &dlp,
-		AnomalyThreshold:                   manifest.Spec.AnomalyThreshold,
 		MaxRetryCount:                      manifest.Spec.MaxRetryCount,
 		MaxTriesToFixJSON:                  manifest.Spec.MaxTriesToFixJSON,
-		DetectAnomalies:                    manifest.Spec.DetectAnomalies,
 		StrictlyOneDatetimeFormatInAColumn: manifest.Spec.StrictlyOneDatetimeFormatInAColumn,
 		GuessDatetimeFormatInIngestion:     manifest.Spec.GuessDatetimeFormatInIngestion,
 		EnableCellMoveSuggestions:          manifest.Spec.EnableCellMoveSuggestions,
@@ -573,17 +562,9 @@ func patchRequestFromExisting(existing *DatasetFull) (api.DataSetPatchRequestSch
 	if err != nil {
 		return base, fmt.Errorf("failed to encode the table qctl just read: %w", err)
 	}
-	// UseNumber, because not_anomalies_per_column is a map[string]any: without it
-	// every JSON number decodes to float64, and re-encoding a stored value past
-	// 2^53 hands the server back a DIFFERENT number (12345678901234567 ->
-	// 12345678901234568). That keeps only what existing already holds exactly,
-	// so the read must not round it either: GetDataset decodes with jsonnum.
-	// Same trap as settingsPatchBase's, one level up.
-	// TestPatchBasePreservesLargeNumbers guards this decode, and
-	// TestApplyDatasetUpdateResendsStoredNumbersExactly the read and the PATCH.
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	if err := dec.Decode(&base); err != nil {
+	// jsonnum, because DataSetPatchRequestSchema reaches a map[string]any
+	// (settings_model.default_value_for_field_when_casting_error).
+	if err := jsonnum.Unmarshal(raw, &base); err != nil {
 		return api.DataSetPatchRequestSchema{}, fmt.Errorf("failed to decode the table qctl just read: %w", err)
 	}
 
@@ -624,9 +605,6 @@ func applyPatchIdentityAndPolicyOverrides(req *api.DataSetPatchRequestSchema, ma
 }
 
 func applyPatchNumericOverrides(req *api.DataSetPatchRequestSchema, spec TableSpec) {
-	if spec.AnomalyThreshold != nil {
-		req.AnomalyThreshold = spec.AnomalyThreshold
-	}
 	if spec.MaxRetryCount != nil {
 		req.MaxRetryCount = spec.MaxRetryCount
 	}
@@ -636,9 +614,6 @@ func applyPatchNumericOverrides(req *api.DataSetPatchRequestSchema, spec TableSp
 }
 
 func applyPatchBooleanOverrides(req *api.DataSetPatchRequestSchema, spec TableSpec) {
-	if spec.DetectAnomalies != nil {
-		req.DetectAnomalies = spec.DetectAnomalies
-	}
 	if spec.StrictlyOneDatetimeFormatInAColumn != nil {
 		req.StrictlyOneDatetimeFormatInAColumn = spec.StrictlyOneDatetimeFormatInAColumn
 	}
@@ -730,9 +705,10 @@ func stringPtrIfNotEmpty(val string) *string {
 //
 // A create body is NOT an overlay: there is nothing stored to overlay onto, so
 // every key the manifest omits goes out as null (api.NewSettingsSchema declares
-// omitempty only on xls_date_mode) and the server's own default lands. That is
-// the intended behaviour for a create, and it is why the read had to stop
-// dropping emptied values -- see settingsSchemaToSettingsModel.
+// omitempty only on xls_date_mode and decimal_separator, which it leaves out of
+// the body instead) and the server's own default lands. That is the intended
+// behaviour for a create, and it is why the read had to stop dropping emptied
+// values -- see settingsSchemaToSettingsModel.
 //
 // TestEverySettingsManifestFieldReachesTheCreateBody is the tripwire.
 func settingsModelToNewSettingsSchema(sm *SettingsModel) (*api.NewSettingsSchema, error) {
@@ -753,13 +729,13 @@ func settingsModelToNewSettingsSchema(sm *SettingsModel) (*api.NewSettingsSchema
 // The block is a whole object, not a sparse patch. PATCH /orgs/{org}/datasets
 // applies every key the RAW request body carries (atlas
 // cettings/cettings/db.py:update_from_body walks request.json(), not the parsed
-// model) and api.SettingsSchemaOptional declares omitempty only on xls_date_mode,
-// so a field left nil here goes out as null: set_field skips a null on a NOT
-// NULL column, but on a nullable one it writes SQL NULL and the stored value is
-// gone. Building on top of the read is also what carries the settings model's
-// own id and version_id -- the handler answers 409 when
-// body.settings_model.version_id does not match the stored one, and a zero
-// never does.
+// model) and api.SettingsSchemaOptional declares omitempty only on xls_date_mode
+// and decimal_separator, so any other field left nil here goes out as null:
+// set_field skips a null on a NOT NULL column, but on a nullable one it writes
+// SQL NULL and the stored value is gone. Building on top of the read is also
+// what carries the settings model's own id and version_id -- the handler
+// answers 409 when body.settings_model.version_id does not match the stored
+// one, and a zero never does.
 //
 // This mirrors patchRequestFromExisting, which treats the dataset's own fields
 // the same way, and the web UI, which spreads the loaded settings model and

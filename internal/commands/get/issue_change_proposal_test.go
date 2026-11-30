@@ -13,18 +13,16 @@ import (
 	"github.com/qlustered/qctl/internal/api"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/testutil"
-	"github.com/qlustered/qctl/internal/warnings"
 	"github.com/spf13/cobra"
 )
 
-// issueListings are the two listings that carry the change-proposal filters.
+// issueListings are the listings that carry the change-proposal filters.
 var issueListings = []struct {
 	noun  string
 	setup func() *cobra.Command
 	empty any
 }{
 	{"alerts", setupAlertsTestCommand, alerts.AlertsListResponse{}},
-	{"warnings", setupWarningsTestCommand, warnings.WarningsListResponse{}},
 }
 
 // runIssueListing runs `get <noun> args...` against a mock and returns the

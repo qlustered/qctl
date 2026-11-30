@@ -260,10 +260,8 @@ func TestResolveYesFlagHelpNamesTheActionItGates(t *testing.T) {
 	if flag == nil {
 		t.Fatal("alert resolve must register --yes")
 	}
-	for _, action := range []string{"apply_migration", "ignore_column_for_future_anomalies"} {
-		if !strings.Contains(flag.Usage, action) {
-			t.Errorf("--yes help must name %s, got: %q", action, flag.Usage)
-		}
+	if !strings.Contains(flag.Usage, "apply_migration") {
+		t.Errorf("--yes help must name apply_migration, got: %q", flag.Usage)
 	}
 }
 
@@ -330,7 +328,7 @@ func suggestionDetail(id string, action api.SuggestionAction, name string) api.D
 		ID:               uuid.MustParse(id),
 		Action:           action,
 		State:            api.SuggestionStatePending,
-		Source:           api.User,
+		Source:           api.SuggestionSourceUser,
 		InstanceName:     name,
 		MigrationModelID: &m,
 		CreatedAt:        time.Date(2026, 7, 30, 9, 0, 0, 0, time.UTC),
@@ -544,7 +542,7 @@ func TestApplyMigrationPreviewsProfilingSuggestionsWithoutDetailReads(t *testing
 	mock := newAlertTestEnv(t)
 	registerResolvingGetAlert(mock, migrationAlert())
 	profiled := suggestionDetail("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", api.SuggestionActionCreate, "Profiled Rule")
-	profiled.Source = api.Profiling
+	profiled.Source = api.SuggestionSourceProfiling
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42/rule-suggestions",
 		func(w http.ResponseWriter, r *http.Request) {
 			if got := r.URL.Query().Get("source"); got != "" {

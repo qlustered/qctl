@@ -81,9 +81,9 @@ func TestUploadFileRefusesAPeriodTheSourceCannotTake(t *testing.T) {
 			[]string{"--period", "2026-08"}},
 		{"uploader_chooses with no period", periodTable(""), periodSource(routingUploaderChooses, deltaTableID), nil},
 		{"ordinary source with --period", periodTable(""), periodSource("", 0), []string{"--period", "2026-07"}},
-		{"file_name source with --period", periodTable("2026-07"), periodSource("file_name", periodTemplateID), []string{"--period", "2026-07"}},
-		{"column source with --period", periodTable("2026-07"), periodSource("column", periodTemplateID), []string{"--period", "2026-07"}},
-		{"latest_unlocked source with --period", periodTable("2026-07"), periodSource("latest_unlocked", periodTemplateID), []string{"--period", "2026-07"}},
+		{"file_name source, --period differs from --table's period", periodTable("2026-07"), periodSource("file_name", periodTemplateID), []string{"--period", "2026-08"}},
+		{"column source, --period differs from --table's period", periodTable("2026-07"), periodSource("column", periodTemplateID), []string{"--period", "2026-08"}},
+		{"latest_unlocked source, --period differs from --table's period", periodTable("2026-07"), periodSource("latest_unlocked", periodTemplateID), []string{"--period", "2026-08"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

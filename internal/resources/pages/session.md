@@ -50,7 +50,7 @@ signature: 2329c47
 ## GOTCHAS
 
 - `auth me` uses the organization selected by `--org`, `QCTL_ORG`, or the current context for both its credential and request; it never substitutes the first cached organization.
-- `auth me` prints a `Withheld Permissions:` line, left out when empty, naming the permissions your role grants that your organization has turned off, and `-o json|yaml` carries them as `withheld_permissions`. Turning data editing off for staff withholds `dataset:data:write` and `source:data:write` from every role but `ops` and `external`; turning it off for external users withholds `source:data:write` from `external`. `Role:` still names the role, so a 403 for a permission that role normally holds is answered here. [backend]
+- `auth me` prints a `Withheld Permissions:` line, left out when empty, naming the permissions your role grants that your organization or the deployment has turned off, and `-o json|yaml` carries them as `withheld_permissions`. Turning data editing off for staff withholds `dataset:data:write` and `source:data:write` from every role but `ops` and `external`; turning it off for external users withholds `source:data:write` from `external`; a deployment that runs rule code without the WebAssembly sandbox withholds `rule:create` from every role but `ops`. `Role:` still names the role, so a 403 for a permission that role normally holds is answered here. [backend]
 
 - Missing or expired credentials exit 4 and name the server and selected organization, including whether the org came from `--org`, `QCTL_ORG`, or the current context. Agents should ask the user to run `qctl auth login` in their own terminal, then re-run the failed command; login can change the stored default organization.
 

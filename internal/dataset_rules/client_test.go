@@ -79,7 +79,7 @@ func sampleStagedSuggestion() api.DatasetRuleSuggestionSchema {
 		ID:                uuid.MustParse(testSuggestionID),
 		Action:            api.SuggestionActionCreate,
 		State:             api.SuggestionStatePending,
-		Source:            api.User,
+		Source:            api.SuggestionSourceUser,
 		DatasetID:         3,
 		InstanceName:      "booking-number-required",
 		OrganizationID:    uuid.MustParse(testOrgID),
@@ -228,5 +228,90 @@ func TestReorderDatasetRule(t *testing.T) {
 	err := c.ReorderDatasetRule("test-token", 42, testRuleID, 3)
 	if code := qerrors.GetExitCode(err); code != qerrors.ExitNotFound {
 		t.Errorf("exit code = %d (%v), want %d", code, err, qerrors.ExitNotFound)
+	}
+}
+
+// patchPath is the dataset-scoped PATCH route the patch tests answer on.
+const patchPath = "/api/orgs/" + testOrgID + "/datasets/3/dataset-rules/" + testRuleID
+
+// A 200 is the patched rule plus severity_reroute; both come back, on their
+// own fields.
+func TestPatchDatasetRule200CarriesSeverityReroute(t *testing.T) {
+	mock, c := newInstantiateTestClient(t)
+	mock.RegisterHandler("PATCH", patchPath, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, api.PatchDatasetRuleResponseSchema{
+			ID: uuid.MustParse(testRuleID), InstanceName: "booking-number-required", DatasetID: 3,
+			OrganizationID: uuid.MustParse(testOrgID), State: "enabled", Severity: api.RuleSeverityBlocker,
+			SeverityReroute: &api.SeverityRerouteSchema{MovedToQuarantine: 4, QueuedForReprocess: 7},
+		})
+	})
+
+	outcome, err := c.PatchDatasetRule("test-token", 3, testRuleID, map[string]interface{}{"severity": "blocker"})
+	if err != nil {
+		t.Fatalf("PatchDatasetRule: %v", err)
+	}
+	if outcome.Applied == nil || outcome.Staged != nil {
+		t.Fatalf("200 must populate Applied only, got %+v", outcome)
+	}
+	if outcome.Applied.ID.String() != testRuleID || outcome.Applied.Severity != api.RuleSeverityBlocker {
+		t.Errorf("Applied = %s/%s, want %s/blocker", outcome.Applied.ID, outcome.Applied.Severity, testRuleID)
+	}
+	if r := outcome.SeverityReroute; r == nil || r.MovedToQuarantine != 4 || r.QueuedForReprocess != 7 {
+		t.Errorf("SeverityReroute = %+v, want 4 moved / 7 queued", r)
+	}
+}
+
+// The 202 body carries severity_reroute beside the suggestion, though its
+// declared schema does not; a PATCH that left severity alone answers null.
+func TestPatchDatasetRule202CarriesSeverityReroute(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		reroute any
+		want    *api.SeverityRerouteSchema
+	}{
+		{"severity changed", map[string]int{"moved_to_quarantine": 0, "queued_for_reprocess": 2},
+			&api.SeverityRerouteSchema{QueuedForReprocess: 2}},
+		{"severity unchanged", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock, c := newInstantiateTestClient(t)
+			mock.RegisterHandler("PATCH", patchPath, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusAccepted, struct {
+					api.DatasetRuleSuggestionSchema
+					SeverityReroute any `json:"severity_reroute"`
+				}{sampleStagedSuggestion(), tc.reroute})
+			})
+
+			outcome, err := c.PatchDatasetRule("test-token", 3, testRuleID, map[string]interface{}{"severity": "blocker"})
+			if err != nil {
+				t.Fatalf("PatchDatasetRule: %v", err)
+			}
+			if outcome.Staged == nil || outcome.Applied != nil {
+				t.Fatalf("202 must populate Staged only, got %+v", outcome)
+			}
+			got := outcome.SeverityReroute
+			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+				t.Errorf("SeverityReroute = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFormatSeverityReroute(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   *api.SeverityRerouteSchema
+		want string
+	}{
+		{"nil", nil, ""},
+		{"nothing moved", &api.SeverityRerouteSchema{}, ""},
+		{"counts", &api.SeverityRerouteSchema{MovedToQuarantine: 4, QueuedForReprocess: 7},
+			"Severity change: 4 clean row(s) moved to quarantine, 7 quarantined row(s) queued for reprocess"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := FormatSeverityReroute(tc.in); got != tc.want {
+				t.Errorf("FormatSeverityReroute = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

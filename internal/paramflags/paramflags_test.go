@@ -15,8 +15,8 @@ func TestFlagNameForWire(t *testing.T) {
 		"include_history_flags":    "include-history-flags",
 		"include_dataset_rule_ids": "include-dataset-rule-ids",
 		"is_bad_data":              "is-bad-data",
-		"warning_item_id_":         "warning-item-id",  // trailing underscore trimmed
-		"dataset_rule_ids_":        "dataset-rule-ids", // trailing underscore trimmed
+		"passes_validation_":       "passes-validation", // trailing underscore trimmed
+		"dataset_rule_ids_":        "dataset-rule-ids",  // trailing underscore trimmed
 		"max_cell_chars":           "max-cell-chars",
 		"page":                     "page",
 	}

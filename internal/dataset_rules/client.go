@@ -277,12 +277,21 @@ func (c *Client) ResolveDatasetRuleID(accessToken string, datasetID int, input s
 	return resolved.ID, nil
 }
 
-// PatchOutcome is the result of a dataset-rule PATCH. Exactly one field is
-// non-nil: Applied on 200 (patch fully applied), Staged on 202 (the backend
-// staged params/state as a rule suggestion and applied the rest).
+// PatchOutcome is the result of a dataset-rule PATCH. Exactly one of Applied
+// and Staged is non-nil: Applied on 200 (patch fully applied), Staged on 202
+// (the backend staged params/state as a rule suggestion and applied the rest).
+// SeverityReroute is set, on either status, when the PATCH changed the rule's
+// severity.
 type PatchOutcome struct {
-	Applied *DatasetRuleDetail
-	Staged  *Suggestion
+	Applied         *DatasetRuleDetail
+	Staged          *Suggestion
+	SeverityReroute *api.SeverityRerouteSchema
+}
+
+// patchRerouteBody is the severity_reroute key of a PATCH answer. The 202
+// body carries it too, though its declared schema does not.
+type patchRerouteBody struct {
+	SeverityReroute *api.SeverityRerouteSchema `json:"severity_reroute"`
 }
 
 // PatchDatasetRule patches a dataset rule's mutable fields. The patch is a
@@ -324,15 +333,33 @@ func (c *Client) PatchDatasetRule(accessToken string, datasetID int, datasetRule
 		if resp.JSON200 == nil {
 			return nil, fmt.Errorf("unexpected empty response")
 		}
-		return &PatchOutcome{Applied: resp.JSON200}, nil
+		var applied DatasetRuleDetail
+		if err := jsonnum.Unmarshal(resp.Body, &applied); err != nil {
+			return nil, fmt.Errorf("failed to decode patch response: %w", err)
+		}
+		return &PatchOutcome{Applied: &applied, SeverityReroute: resp.JSON200.SeverityReroute}, nil
 	case http.StatusAccepted:
 		if resp.JSON202 == nil {
 			return nil, fmt.Errorf("unexpected empty 202 response")
 		}
-		return &PatchOutcome{Staged: resp.JSON202}, nil
+		var reroute patchRerouteBody
+		if err := jsonnum.Unmarshal(resp.Body, &reroute); err != nil {
+			return nil, fmt.Errorf("failed to decode patch response: %w", err)
+		}
+		return &PatchOutcome{Staged: resp.JSON202, SeverityReroute: reroute.SeverityReroute}, nil
 	default:
 		return nil, apierror.HandleHTTPErrorFromBytes(resp.StatusCode(), resp.Body, "patch failed")
 	}
+}
+
+// FormatSeverityReroute is the one-line summary of what a severity change did
+// to the rule's rows, or "" when it moved and queued nothing.
+func FormatSeverityReroute(r *api.SeverityRerouteSchema) string {
+	if r == nil || (r.MovedToQuarantine == 0 && r.QueuedForReprocess == 0) {
+		return ""
+	}
+	return fmt.Sprintf("Severity change: %d clean row(s) moved to quarantine, %d quarantined row(s) queued for reprocess",
+		r.MovedToQuarantine, r.QueuedForReprocess)
 }
 
 // InstantiateOutcome is the result of an instantiate. Exactly one field is

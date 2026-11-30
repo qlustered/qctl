@@ -18,8 +18,11 @@ func NewTableRuleCommand() *cobra.Command {
 		Short: "Display a single table rule",
 		Long: `Display a table rule (instantiated rule on a table) by instance name, short ID, or full UUID.
 
+NEWER-RELEASE shows a newer enabled release when one is available.
+See qctl guide instantiate-rule for the upgrade workflow.
+
 With -o yaml or -o json, outputs a TableRule manifest with full details.
-Its read-only status includes schema_change_blocks_enable and validation_blocks_enable.
+Its read-only status includes release availability and both enable blockers.
 
 The table is required (unless the argument is a cached r-* alias): pass it
 with --table <name> or --table-id <id>.
@@ -82,9 +85,9 @@ Examples:
 				manifest := dataset_rules.APIResponseToManifest(detail)
 				return encodeStructured(cmd, outputFormat, manifest)
 			default:
-				defaultCols := "instance_name,release,state,severity,short_id"
+				defaultCols := "instance_name,release,state,severity,short_id,newer_release"
 				if ctx.Verbosity >= 1 {
-					defaultCols = "instance_name,release,state,severity,id,created_at,updated_at"
+					defaultCols = "instance_name,release,state,severity,id,created_at,updated_at,newer_release"
 				}
 				display := dataset_rules.DetailToDisplay(detail)
 				return tableui.PrintFromCmd(cmd, []dataset_rules.DatasetRuleDisplay{display}, defaultCols)

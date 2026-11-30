@@ -253,7 +253,7 @@ func storedTestSchedule() *DeadlineSchedule {
 }
 
 func TestPrepareDeadlineSchedule(t *testing.T) {
-	column, kind := "report_month", api.PeriodKey
+	column, kind := "report_month", api.PeriodColumnKindPeriodKey
 	current := Series{ID: uuid.MustParse(testSeriesID), Name: "Monthly", Frequency: api.Monthly,
 		PeriodColumn: &column, PeriodColumnKind: &kind, Members: []Member{}}
 	const kept = "    mga_deadline_days: 40\n    failing_share_percent: 25\n"

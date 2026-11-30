@@ -54,7 +54,7 @@ func TestFilterPathDismissesMatches(t *testing.T) {
 		}
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
 			Results: []api.DatasetRuleSuggestionTinySchema{
-				tinyRow(sugID2, api.SuggestionActionUpdate, api.Profiling),
+				tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceProfiling),
 			},
 		})
 	})
@@ -103,8 +103,8 @@ func TestFilterPathFiltersActionClientSide(t *testing.T) {
 		}
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
 			Results: []api.DatasetRuleSuggestionTinySchema{
-				tinyRow(sugID2, api.SuggestionActionCreate, api.User),
-				tinyRow(testSuggestionUUID.String(), api.SuggestionActionUpdate, api.User),
+				tinyRow(sugID2, api.SuggestionActionCreate, api.SuggestionSourceUser),
+				tinyRow(testSuggestionUUID.String(), api.SuggestionActionUpdate, api.SuggestionSourceUser),
 			},
 		})
 	})
@@ -183,7 +183,7 @@ func TestFilterPathRequiresConfirmation(t *testing.T) {
 	mock.RegisterHandler("GET", listURL, func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
 			Results: []api.DatasetRuleSuggestionTinySchema{
-				tinyRow(sugID2, api.SuggestionActionUpdate, api.Profiling),
+				tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceProfiling),
 			},
 		})
 	})
@@ -220,7 +220,7 @@ func TestFilterPathNonInteractiveNamesYes(t *testing.T) {
 	mock.RegisterHandler("GET", listURL, func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
 			Results: []api.DatasetRuleSuggestionTinySchema{
-				tinyRow(sugID2, api.SuggestionActionUpdate, api.Profiling),
+				tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceProfiling),
 			},
 		})
 	})
@@ -260,7 +260,7 @@ func TestFilterPathRefusesAPartialPreview(t *testing.T) {
 		start, end := 1, 2
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
 			Results: []api.DatasetRuleSuggestionTinySchema{
-				tinyRow(sugID2, api.SuggestionActionUpdate, api.Profiling),
+				tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceProfiling),
 			},
 			Next: &api.PaginationSchema{Start: &start, End: &end},
 		})
@@ -308,7 +308,7 @@ func TestFilterPathPreviewsEveryPage(t *testing.T) {
 		if page == "2" {
 			testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
 				Results: []api.DatasetRuleSuggestionTinySchema{
-					tinyRow(testSuggestionUUID.String(), api.SuggestionActionUpdate, api.Profiling),
+					tinyRow(testSuggestionUUID.String(), api.SuggestionActionUpdate, api.SuggestionSourceProfiling),
 				},
 			})
 			return
@@ -316,7 +316,7 @@ func TestFilterPathPreviewsEveryPage(t *testing.T) {
 		start := 2
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
 			Results: []api.DatasetRuleSuggestionTinySchema{
-				tinyRow(sugID2, api.SuggestionActionUpdate, api.Profiling),
+				tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceProfiling),
 			},
 			Next: &api.PaginationSchema{Start: &start},
 		})
@@ -372,8 +372,8 @@ func TestFilterPathPreviewNamesWhatAcceptWillRefuse(t *testing.T) {
 	mock.RegisterHandler("GET", listURL, func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
 			Results: []api.DatasetRuleSuggestionTinySchema{
-				tinyRow(sugID2, api.SuggestionActionUpdate, api.User),
-				candidateRow(sugCandidateID, api.User),
+				tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceUser),
+				candidateRow(sugCandidateID, api.SuggestionSourceUser),
 			},
 		})
 	})
@@ -433,7 +433,7 @@ func TestFilterPathRefusesWhenEveryMatchIsACandidate(t *testing.T) {
 	mock := newSuggestionTestEnv(t)
 	mock.RegisterHandler("GET", listURL, func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
-			Results: []api.DatasetRuleSuggestionTinySchema{candidateRow(sugCandidateID, api.User)},
+			Results: []api.DatasetRuleSuggestionTinySchema{candidateRow(sugCandidateID, api.SuggestionSourceUser)},
 		})
 	})
 	bulkCalled := false
@@ -475,7 +475,7 @@ func TestFilterPathDismissNeverMarksCandidates(t *testing.T) {
 	mock := newSuggestionTestEnv(t)
 	mock.RegisterHandler("GET", listURL, func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
-			Results: []api.DatasetRuleSuggestionTinySchema{candidateRow(sugCandidateID, api.User)},
+			Results: []api.DatasetRuleSuggestionTinySchema{candidateRow(sugCandidateID, api.SuggestionSourceUser)},
 		})
 	})
 	called := false
@@ -516,7 +516,7 @@ func TestConfirmQuestionDropsAllWhenPartOfTheSetIsRefused(t *testing.T) {
 // is optional on the wire, and reading a nil as "candidate" would refuse writes
 // the server would have taken.
 func TestSplitRevalidationCandidatesTreatsAMissingFlagAsNotACandidate(t *testing.T) {
-	row := tinyRow(sugID2, api.SuggestionActionUpdate, api.User)
+	row := tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceUser)
 	if row.IsRevalidationCandidate != nil {
 		t.Fatal("tinyRow must leave the flag absent for this test to mean anything")
 	}
@@ -531,7 +531,7 @@ func TestSplitRevalidationCandidatesTreatsAMissingFlagAsNotACandidate(t *testing
 // will touch -- the set was chosen by the server, not named by the caller -- so
 // a control character here could misrepresent what is being authorised.
 func TestListMatchesSanitizesServerText(t *testing.T) {
-	row := tinyRow(sugID2, api.SuggestionActionUpdate, api.Profiling)
+	row := tinyRow(sugID2, api.SuggestionActionUpdate, api.SuggestionSourceProfiling)
 	row.InstanceName = "dedupe" + escSeq
 
 	var buf strings.Builder

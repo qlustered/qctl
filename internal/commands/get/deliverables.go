@@ -24,9 +24,9 @@ Deliverables in the trash are left out unless --include-archived or --archived
 asks for them. --table keeps the deliverables whose enabled revision reads the
 table, or that have a run, not cancelled, reading it.
 
-The table view shows each deliverable's slug, whether a revision is enabled,
-and its latest run's state and parameters. JSON and YAML print the API records
-in a List envelope; -o name prints one deliverable/<uuid> per deliverable.`,
+The table view shows each deliverable's slug, due days, whether a revision is
+enabled, and its latest run's state and parameters. JSON and YAML print the API
+records in a List envelope; -o name prints one deliverable/<uuid> per deliverable.`,
 		Annotations: catalog.For("deliverable"),
 		Args:        cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

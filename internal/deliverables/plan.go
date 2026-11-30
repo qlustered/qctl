@@ -190,12 +190,12 @@ func (c *Client) Prepare(token string, m *Manifest, manifestDir string) (*Plan, 
 	return p, nil
 }
 
-// optional returns *s, or nil when s is nil.
-func optional(s *string) any {
-	if s == nil {
+// optional returns the dereferenced value or nil.
+func optional[T any](value *T) any {
+	if value == nil {
 		return nil
 	}
-	return *s
+	return *value
 }
 
 func createRequest(m *Manifest) *Request {
@@ -206,11 +206,13 @@ func createRequest(m *Manifest) *Request {
 	if m.Has(keyPeriodParam) {
 		body[keyPeriodParam] = optional(m.Spec.PeriodParam)
 	}
+	if m.Has(keyDueDays) {
+		body[keyDueDays] = optional(m.Spec.DueDays)
+	}
 	return &Request{Method: http.MethodPost, Path: "/deliverables", Body: body, step: stepCreate}
 }
 
-// patchRequest records the basic fields m changes on p.Current and returns
-// the PATCH that sends all four, or nil when none changes.
+// patchRequest records the basic field changes and builds their PATCH.
 func (p *Plan) patchRequest(m *Manifest) *Request {
 	current := p.Current
 	label := current.ReceiverLabel
@@ -231,6 +233,13 @@ func (p *Plan) patchRequest(m *Manifest) *Request {
 		body[change.Field] = change.New
 		if !reflect.DeepEqual(change.Old, change.New) {
 			p.Changes = append(p.Changes, change)
+		}
+	}
+	if m.Has(keyDueDays) {
+		oldDays, newDays := optional(current.DueDays), optional(m.Spec.DueDays)
+		if oldDays != newDays {
+			body[keyDueDays] = newDays
+			p.Changes = append(p.Changes, Change{Field: keyDueDays, Old: oldDays, New: newDays})
 		}
 	}
 	if len(p.Changes) == 0 {

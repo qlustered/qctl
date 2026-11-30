@@ -64,7 +64,6 @@ import (
 	"github.com/qlustered/qctl/internal/commands/undoredo"
 	"github.com/qlustered/qctl/internal/commands/upload"
 	"github.com/qlustered/qctl/internal/commands/version"
-	"github.com/qlustered/qctl/internal/commands/warning"
 	qctlconfig "github.com/qlustered/qctl/internal/config"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	internalversion "github.com/qlustered/qctl/internal/version"
@@ -288,7 +287,6 @@ func init() {
 	rootCmd.AddCommand(comment_thread.NewCommand())
 	rootCmd.AddCommand(suggestion.NewCommand())
 	rootCmd.AddCommand(alert.NewCommand())
-	rootCmd.AddCommand(warning.NewCommand())
 	rootCmd.AddCommand(notification.NewCommand())
 	rootCmd.AddCommand(slack.NewCommand())
 	rootCmd.AddCommand(rows.NewCommand())

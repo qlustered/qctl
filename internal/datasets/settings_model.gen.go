@@ -41,6 +41,7 @@ type SettingsModel struct {
 	DatetimeFormats                              *[]string                     `yaml:"datetime_formats,omitempty" json:"datetime_formats,omitempty"`
 	DatetimeFormatsPerColumn                     *map[string][]string          `yaml:"datetime_formats_per_column,omitempty" json:"datetime_formats_per_column,omitempty"`
 	DecimalFieldPadding                          *int                          `yaml:"decimal_field_padding,omitempty" json:"decimal_field_padding,omitempty"`
+	DecimalSeparator                             *api.DecimalSeparator         `yaml:"decimal_separator,omitempty" json:"decimal_separator,omitempty"`
 	DefaultValueForFieldWhenCastingError         *map[string]any               `yaml:"default_value_for_field_when_casting_error,omitempty" json:"default_value_for_field_when_casting_error,omitempty"`
 	DollarValueIfWordInFieldName                 *[]string                     `yaml:"dollar_value_if_word_in_field_name,omitempty" json:"dollar_value_if_word_in_field_name,omitempty"`
 	EnableInteger                                *bool                         `yaml:"enable_integer,omitempty" json:"enable_integer,omitempty"`

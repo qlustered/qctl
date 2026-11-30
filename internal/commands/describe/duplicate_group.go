@@ -30,11 +30,13 @@ must be named with --table or --table-id. 'qctl get duplicate-groups
 
 --sender shows the group as a data source's sender sees it: only the
 copies on your cloud sources, with each one's file, file row, location and
-outcome; the sender state (held with why, decided, loaded or ended); the
-decision in effect, never a pending one; your sources' live and earlier
-responses; the discussion when it is shared with your source; whether you may
-respond; and the respond and withdraw-response commands. A separate-rows
-response is a request, not a decision: the table's reviewers decide.
+outcome, and the deleted ones apart with who deleted each and when; the
+sender state (held with why, decided, loaded or ended); the decision in
+effect, never a pending one; your sources' live and earlier responses; the
+discussion when it is shared with your source; whether you may respond; and
+the respond and withdraw-response commands for the cloud sources with an
+undeleted copy of yours. A separate-rows response is a request, not a
+decision: the table's reviewers decide.
 
 Use -o json|yaml for the raw API response.
 

@@ -79,6 +79,8 @@ spec:
   original header, or has the name the table's normalizer makes of it; on an
   upgrade it keeps the column the old rule used. The plan shows what bound
   each field.
+- `unmapped_fields` lists optional rule fields to leave unbound: nothing
+  binds them, an upgrade included. A required field there is a conflict.
 - An entry's key is its `instance_name`, else its `rule`. A rule listed twice
   needs an `instance_name` on every entry. The key ties the entry to the rule
   it made on each table, so changing it, or `metadata.name`, makes the next

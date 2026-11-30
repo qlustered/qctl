@@ -111,7 +111,7 @@ func TestEveryActionThatLooksDestructiveIsClassified(t *testing.T) {
 		}
 		return strings.HasPrefix(a, "ignore_") && strings.Contains(a, "file")
 	}
-	for _, enum := range []string{"AlertAction", "WarningAction"} {
+	for _, enum := range []string{"AlertAction"} {
 		actions := api.StringEnumValues[enum]
 		if len(actions) == 0 {
 			t.Fatalf("api.StringEnumValues[%q] is empty; the enum moved", enum)

@@ -2,6 +2,7 @@ package get
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -43,32 +44,91 @@ func TestGetDataSendsAlertItemIDQueryParam(t *testing.T) {
 		}
 	}
 	if !sawData {
-		t.Fatalf("mock.Requests() never records \"/data\" (%v); the no-request assertion "+
-			"in TestGetDataRefusesAlertItemIDWithoutIsBadData cannot fail", mock.Requests())
+		t.Fatalf("mock.Requests() never records \"/data\" (%v); the no-request assertions "+
+			"in the refusal tests below cannot fail", mock.Requests())
 	}
 }
 
-// Without --is-bad-data the backend accepts the parameter, drops the filter and
-// answers 200 with the whole unfiltered page — so qctl refuses first, and the
-// refusal must cost no request at all.
-func TestGetDataRefusesAlertItemIDWithoutIsBadData(t *testing.T) {
+// serveDataAlert answers GET /alerts/<id> with an alert of that severity, or
+// a 404 when severity is "".
+func serveDataAlert(mock *testutil.MockAPIServer, id int, severity string) {
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts/"+strconv.Itoa(id), func(w http.ResponseWriter, _ *http.Request) {
+		if severity == "" {
+			testutil.RespondJSON(w, http.StatusNotFound, map[string]any{"detail": map[string]any{"msg": "Alert not found."}})
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, map[string]any{"id": id, "severity": severity})
+	})
+}
+
+// On clean rows the backend filters a warning's id but drops a blocker's and
+// answers 200 with the whole unfiltered page, so qctl looks the alert up
+// first: a warning's clean rows are fetched, a blocker is refused (exit 2) and
+// a missing alert is a 404 (exit 3), neither of them reaching /data.
+func TestGetDataAlertItemIDOnCleanRows(t *testing.T) {
+	for _, tc := range []struct {
+		name, severity string
+		wantCode       int
+		wantData       bool
+	}{
+		{"warning", "warning", 0, true},
+		{"blocker", "blocker", qerrors.ExitBadUsage, false},
+		{"missing", "", qerrors.ExitNotFound, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := dataTestMock(t)
+			serveDataAlert(mock, 8817, tc.severity)
+			var query string
+			sawData := false
+			mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data",
+				func(w http.ResponseWriter, r *http.Request) {
+					sawData, query = true, r.URL.RawQuery
+					testutil.RespondJSON(w, http.StatusOK, sampleIssueData())
+				})
+
+			out, err := execData(t, []string{"1", "--alert-item-id", "8817"})
+			if code := qerrors.GetExitCode(err); code != tc.wantCode {
+				t.Fatalf("exit code = %d, want %d (err: %v)\n%s", code, tc.wantCode, err, out)
+			}
+			if sawData != tc.wantData {
+				t.Errorf("data request made = %v, want %v", sawData, tc.wantData)
+			}
+			if tc.wantData && (!strings.Contains(query, "alert_item_id=8817") || strings.Contains(query, "is_bad_data")) {
+				t.Errorf("query = %q, want alert_item_id=8817 and no is_bad_data", query)
+			}
+		})
+	}
+}
+
+// With --is-bad-data the filter holds for either severity: no lookup.
+func TestGetDataAlertItemIDOnQuarantineSkipsTheLookup(t *testing.T) {
 	mock := dataTestMock(t)
+	serveDataAlert(mock, 8817, "blocker")
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data",
 		func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, sampleIssueData())
 		})
 
-	out, err := execData(t, []string{"1", "--alert-item-id", "8817"})
-	if err == nil {
-		t.Fatalf("expected refusal, got success:\n%s", out)
-	}
-	if code := qerrors.GetExitCode(err); code != 2 {
-		t.Errorf("exit code = %d, want 2 (err: %v)", code, err)
+	if out, err := execData(t, []string{"1", "--is-bad-data", "--alert-item-id", "8817"}); err != nil {
+		t.Fatalf("exit code = %d, err = %v\n%s", qerrors.GetExitCode(err), err, out)
 	}
 	for _, req := range mock.Requests() {
-		if strings.Contains(req, "/data") {
-			t.Errorf("refusal must precede every request; saw %q", req)
+		if strings.Contains(req, "/alerts/8817") {
+			t.Errorf("a quarantine request looked the alert up: %q", req)
 		}
+	}
+}
+
+// A shared table's alert cannot be looked up, so a clean-rows filter on one is
+// refused, and the refusal costs no request at all.
+func TestGetDataRefusesAlertItemIDOnASharedTablesCleanRows(t *testing.T) {
+	mock := dataTestMock(t)
+	out, err := execData(t, []string{"--table-id", "42", "--shared", "--alert-item-id", "8817"})
+	if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+		t.Fatalf("exit code = %d, want 2 (err: %v)\n%s", code, err, out)
+	}
+	if got := mock.Requests(); len(got) != 0 {
+		t.Errorf("refusal must precede every request; saw %v", got)
 	}
 }
 
@@ -89,27 +149,22 @@ func TestGetDataRefusesNonPositiveAlertItemID(t *testing.T) {
 	}
 }
 
-// The pairing with --warning-item-id is a legal AND server-side, not a
-// conflict: both filters land in one AND-joined list, so the intersection is a
-// real query. qctl must send both rather than invent a restriction.
-func TestGetDataAllowsAlertAndWarningFiltersTogether(t *testing.T) {
+// One id space: --alert-item-id names a blocker or a warning, so the
+// separate --warning-item-id the old warning_item_id_ parameter derived is
+// gone, and passing it is a usage error that costs no request.
+func TestGetDataHasNoWarningItemIDFlag(t *testing.T) {
 	mock := dataTestMock(t)
-	var got map[string]string
-	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data",
-		func(w http.ResponseWriter, r *http.Request) {
-			got = map[string]string{
-				"alert_item_id":    r.URL.Query().Get("alert_item_id"),
-				"warning_item_id_": r.URL.Query().Get("warning_item_id_"),
-			}
-			testutil.RespondJSON(w, http.StatusOK, sampleIssueData())
-		})
-
-	out, err := execData(t, []string{"1", "--is-bad-data", "--alert-item-id", "8817", "--warning-item-id", "55"})
-	if err != nil {
-		t.Fatalf("execute: %v\noutput:\n%s", err, out)
+	out, err := execData(t, []string{"1", "--is-bad-data", "--warning-item-id", "55"})
+	if err == nil {
+		t.Fatalf("expected --warning-item-id to be refused, got success:\n%s", out)
 	}
-	if got["alert_item_id"] != "8817" || got["warning_item_id_"] != "55" {
-		t.Errorf("both filters must reach the wire, got %v", got)
+	if code := qerrors.GetExitCode(err); code != 2 {
+		t.Errorf("exit code = %d, want 2 (err: %v)", code, err)
+	}
+	for _, req := range mock.Requests() {
+		if strings.Contains(req, "/data") {
+			t.Errorf("refusal must precede every request; saw %q", req)
+		}
 	}
 }
 

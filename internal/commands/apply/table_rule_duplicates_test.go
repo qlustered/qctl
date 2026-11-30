@@ -188,9 +188,46 @@ func TestApplyTableRuleCreate_InstanceNameMatchIsCaseSensitive(t *testing.T) {
 	}
 }
 
-// A taken name that is the predecessor spec.upgradedFrom names is still
-// refused, and the message says why.
-func TestApplyTableRuleCreate_UpgradeCannotReuseThePredecessorsName(t *testing.T) {
+// An upgrade may keep the name of the rule spec.upgradedFrom names, with or
+// without spec.force: no refusal, no warning, and the name is sent as written.
+func TestApplyTableRuleCreate_UpgradeMayReuseThePredecessorsName(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		extra string
+	}{
+		{"plain", ""},
+		{"forced", "  force: true\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env, mock := setupTableRuleApplyEnv(t)
+			defer env.Cleanup()
+			defer mock.Close()
+			revision := sampleRuleRevisionFull(nil)
+			registerUpgradePredecessor(mock, 1, revision.FamilyID, http.StatusOK)
+			var req api.InstantiateRuleRequestSchema
+			registerInstantiateMocks(t, mock, revision, &req)
+			registerTableRulesList(mock, 1, listedTableRule(testTableRuleID, "email_check", api.DatasetRuleStateEnabled, "email_col"))
+
+			manifest := upgradeManifest(testTableRuleID) + "  instance_name: email_check\n" + tc.extra
+			_, stderr, err := execApplyRoot(t, "apply", "-f", env.CreateFile("upgrade-same-name.yaml", manifest), "--yes")
+			if err != nil {
+				t.Fatalf("an upgrade keeping its predecessor's name is not refused, got: %v", err)
+			}
+			if n := postCount(mock); n != 1 {
+				t.Errorf("POSTs = %d, want 1", n)
+			}
+			if req.InstanceName == nil || *req.InstanceName != "email_check" {
+				t.Errorf("instance_name sent = %v, want email_check", req.InstanceName)
+			}
+			if strings.Contains(stderr, "Warning:") {
+				t.Errorf("an upgrade keeping its predecessor's name must not warn:\n%s", stderr)
+			}
+		})
+	}
+}
+
+// A name held by another rule is still refused on an upgrade.
+func TestApplyTableRuleCreate_UpgradeCannotTakeAnotherRulesName(t *testing.T) {
 	env, mock := setupTableRuleApplyEnv(t)
 	defer env.Cleanup()
 	defer mock.Close()
@@ -198,13 +235,15 @@ func TestApplyTableRuleCreate_UpgradeCannotReuseThePredecessorsName(t *testing.T
 	registerUpgradePredecessor(mock, 1, revision.FamilyID, http.StatusOK)
 	var req api.InstantiateRuleRequestSchema
 	registerInstantiateMocks(t, mock, revision, &req)
-	registerTableRulesList(mock, 1, listedTableRule(testTableRuleID, "email_check", api.DatasetRuleStateEnabled, "email_col"))
+	registerTableRulesList(mock, 1,
+		listedTableRule(testTableRuleID, "email_check", api.DatasetRuleStateEnabled, "email_col"),
+		listedTableRule(testSiblingRuleID, "strict email check", api.DatasetRuleStateEnabled, "email_col"))
 
-	manifest := upgradeManifest(testTableRuleID) + "  instance_name: email_check\n"
-	_, err := execApply(t, env.CreateFile("upgrade-same-name.yaml", manifest), "--yes")
+	manifest := upgradeManifest(testTableRuleID) + "  instance_name: strict email check\n"
+	_, err := execApply(t, env.CreateFile("upgrade-other-name.yaml", manifest), "--yes")
 	assertRefusedWithoutPost(t, mock, err)
-	if want := "spec.upgradedFrom names that rule"; !strings.Contains(err.Error(), want) {
-		t.Errorf("error does not contain %q:\n%v", want, err)
+	if want := testSiblingRuleID; !strings.Contains(err.Error(), want) {
+		t.Errorf("error does not name the holder %q:\n%v", want, err)
 	}
 }
 

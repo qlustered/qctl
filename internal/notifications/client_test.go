@@ -21,7 +21,7 @@ func sampleNotification() api.NotificationSchema {
 		ID:                testNotificationUUID,
 		UserID:            uuid.MustParse("0190aaaa-1111-2222-3333-444444444444"),
 		OrganizationID:    uuid.MustParse(testOrgID),
-		NotificationType:  api.ReviewRequested,
+		NotificationType:  api.NotificationTypeReviewRequested,
 		NotificationCount: 1,
 		CreatedAt:         time.Now().Add(-2 * time.Hour),
 		LastNotifiedAt:    time.Now().Add(-2 * time.Hour),
@@ -49,7 +49,7 @@ func TestListSendsBothAxesIndependently(t *testing.T) {
 
 	client := NewClient(mock.Server.URL, testOrgID, 0)
 	if _, err := client.List("test-token", ListOptions{
-		Types:            []Type{api.ReviewRequested, api.CommentMentioned},
+		Types:            []Type{api.NotificationTypeReviewRequested, api.NotificationTypeCommentMentioned},
 		UnreadOnly:       true,
 		IncludeDismissed: true,
 		Page:             2,
@@ -145,7 +145,7 @@ func TestMarkAllReadScopesByTypeAndReturnsTheCount(t *testing.T) {
 		})
 
 	client := NewClient(mock.Server.URL, testOrgID, 0)
-	got, err := client.MarkAllRead("test-token", []Type{api.RuleUpgrade, api.ValidationFailed})
+	got, err := client.MarkAllRead("test-token", []Type{api.NotificationTypeRuleUpgrade, api.NotificationTypeValidationFailed})
 	if err != nil {
 		t.Fatalf("MarkAllRead: %v", err)
 	}
@@ -211,7 +211,7 @@ func TestDismissByTypePutsTheTypeInThePath(t *testing.T) {
 		})
 
 	client := NewClient(mock.Server.URL, testOrgID, 0)
-	got, err := client.DismissByType("test-token", api.RuleUpgrade)
+	got, err := client.DismissByType("test-token", api.NotificationTypeRuleUpgrade)
 	if err != nil {
 		t.Fatalf("DismissByType: %v", err)
 	}

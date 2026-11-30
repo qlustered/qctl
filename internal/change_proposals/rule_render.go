@@ -15,7 +15,7 @@ var (
 	renderedRuleBound = map[string]bool{
 		"operation": true, "target": true, "payload": true, "base_params": true, "params_diff": true,
 		"series_rule_approval": true, "dry_run_job_id": true, "rule_errors": true,
-		"addressed_alert_ids": true, "addressed_warning_ids": true,
+		"addressed_alert_ids": true,
 	}
 	renderedRuleContext = map[string]bool{"dry_run": true}
 )
@@ -31,17 +31,20 @@ func writeRuleImpact(b *strings.Builder, d *Detail) {
 		b.WriteString("Base params: (none recorded — this version has not been submitted)\n")
 	}
 	writeSeriesApproval(b, impact.Bound["series_rule_approval"], d.ApproveReapprovesSeriesRules)
-	writeDryRun(b, d.ID.String(), impact.Context["dry_run"], impact.Bound["rule_errors"])
+	writeDryRun(b, d.ID.String(), impact.Context.AdditionalProperties["dry_run"], impact.Bound["rule_errors"])
 	rest := map[string]interface{}{}
 	for k, v := range impact.Bound {
 		if !renderedRuleBound[k] {
 			rest[k] = v
 		}
 	}
-	for k, v := range impact.Context {
+	for k, v := range impact.Context.AdditionalProperties {
 		if !renderedRuleContext[k] {
 			rest[k] = v
 		}
+	}
+	if rows := impact.Context.PlaceholderRows; rows != nil {
+		rest["placeholder_rows"] = *rows
 	}
 	if len(rest) > 0 {
 		b.WriteString("Other impact fields:\n")
@@ -214,7 +217,7 @@ var seriesRefusals = map[string]string{
 
 // applicationText explains each execution_result.application value.
 var applicationText = map[string]string{
-	applicationPending: "pending — accept or dismiss the suggestion; until then the addressed alerts and warnings " +
+	applicationPending: "pending — accept or dismiss the suggestion; until then the addressed alerts " +
 		"stay linked to this proposal",
 	applicationApplied:   "applied — the suggestion was accepted",
 	applicationDismissed: "dismissed — the suggestion was dismissed or failed, so the patch was not applied",

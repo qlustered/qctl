@@ -310,6 +310,7 @@ func TestEveryBadDataOnlyFlagRequiresIsBadData(t *testing.T) {
 		{"approval-hold-reason", string(api.ApprovalHoldReasonPossibleDuplicate)},
 		{"waiting-for-approval", "false"}, // false selects every other row, and atlas refuses it too
 		{"request-state", string(api.RequestStateFilterToReview)},
+		{"placeholders-only", "true"},
 	} {
 		t.Run(tc.flag, func(t *testing.T) {
 			cmd, flags := dataCmd(t)
@@ -357,6 +358,7 @@ func TestBadDataOnlyPairingAcceptsEveryFlagWithIsBadData(t *testing.T) {
 		"approval-hold-reason":     string(api.ApprovalHoldReasonTableSetting),
 		"waiting-for-approval":     "true",
 		"request-state":            string(api.RequestStateFilterToReview),
+		"placeholders-only":        "true",
 	} {
 		if err := cmd.Flags().Set(flag, value); err != nil {
 			t.Fatalf("--%s: %v", flag, err)
@@ -389,13 +391,17 @@ func TestRequestViewIsNotBadDataOnly(t *testing.T) {
 	}
 }
 
-func TestFalseIncludeDatasetRuleIDsIsInactive(t *testing.T) {
-	cmd, flags := dataCmd(t)
-	if err := cmd.Flags().Set("include-dataset-rule-ids", "false"); err != nil {
-		t.Fatal(err)
-	}
-	if err := ValidateDataFilterFlags(cmd, flags); err != nil {
-		t.Errorf("an explicitly disabled response option was refused: %v", err)
+func TestFalseDefaultOffBooleansAreInactive(t *testing.T) {
+	for _, flag := range []string{"include-dataset-rule-ids", "placeholders-only"} {
+		t.Run(flag, func(t *testing.T) {
+			cmd, flags := dataCmd(t)
+			if err := cmd.Flags().Set(flag, "false"); err != nil {
+				t.Fatal(err)
+			}
+			if err := ValidateDataFilterFlags(cmd, flags); err != nil {
+				t.Errorf("--%s=false was refused: %v", flag, err)
+			}
+		})
 	}
 }
 

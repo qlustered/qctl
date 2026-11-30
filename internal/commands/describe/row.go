@@ -21,10 +21,10 @@ verdict for it, newest first, decoded against the manifest each run executed.
 
 For each run: which pipeline execution it was and when, the job behind it, the
 manifest and its sha256, and one line per configured rule with the verdict it
-reached, the revision that ran, and the alert and warning tokens it raised.
+reached, the revision that ran, and the blocker and warning tokens it raised.
 Rules are named by the same r-* aliases 'qctl get data --include-dataset-rule-ids'
-uses, and issues by the same [A<id>]/[W<id>] markers it puts on a cell — read
-their messages with 'qctl describe alert <id>' or 'qctl describe warning <id>'.
+uses, and issues by the same [A<id>]/[W<id>] markers it puts on a cell. Both
+are alert ids: read either with 'qctl describe alert <id>'.
 
 The row id is a data row id and reaches either side of the table: the route
 resolves it against the clean rows first and the quarantined rows second. A

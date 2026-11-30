@@ -13,38 +13,70 @@ import (
 )
 
 func TestIssueTypeActionsOnlyMatchesIssueType(t *testing.T) {
-	if decorationFor("alert", "msg").valueActions != nil {
+	if d := decorationFor("alert", "msg"); d.blocker.valueActions != nil || d.warning.valueActions != nil {
 		t.Error("only issue_type is decorated")
 	}
-	if decorationFor("table", "issue_type").valueActions != nil {
-		t.Error("only alert and warning have action maps")
+	if decorationFor("table", "issue_type").blocker.valueActions != nil {
+		t.Error("only alert has action maps")
 	}
-	if decorationFor("alert", "issue_type").valueActions == nil {
-		t.Error("alert.issue_type must decorate")
+	if decorationFor("warning", "issue_type").warning.valueActions != nil {
+		t.Error("warning is no resource of its own: alert.issue_type carries the warning side")
 	}
-	if decorationFor("warning", "issue_type").valueActions == nil {
-		t.Error("warning.issue_type must decorate")
+	d := decorationFor("alert", "issue_type")
+	if d.blocker.valueActions == nil || d.warning.valueActions == nil {
+		t.Error("alert.issue_type must decorate both severities")
 	}
 }
 
 func TestGeneratedIssueTypeActionsIncludeMinorSpecAdditions(t *testing.T) {
-	for _, tc := range []struct {
-		resource  string
-		issueType string
-	}{
-		{resource: "alert", issueType: "guest_failure"},
-		{resource: "alert", issueType: "composite_run_job_wedged"},
-	} {
-		actions := decorationFor(tc.resource, "issue_type").valueActions[tc.issueType]
+	d := decorationFor("alert", "issue_type")
+	for _, issueType := range []string{"guest_failure", "composite_run_job_wedged"} {
+		actions := d.blocker.valueActions[issueType]
 		if len(actions) != 1 || actions[0] != "try_again" {
-			t.Errorf("%s.%s actions = %v, want [try_again]", tc.resource, tc.issueType, actions)
+			t.Errorf("blocker %s actions = %v, want [try_again]", issueType, actions)
 		}
 	}
-	if actions := decorationFor("warning", "issue_type").valueActions["guest_failure"]; len(actions) != 0 {
-		t.Errorf("warning.guest_failure actions = %v, want none: no warning offers try_again", actions)
+	if actions := d.warning.valueActions["guest_failure"]; len(actions) != 0 {
+		t.Errorf("warning guest_failure actions = %v, want none: no warning offers try_again", actions)
 	}
-	if _, ok := decorationFor("warning", "issue_type").valueActions["composite_run_job_wedged"]; ok {
-		t.Error("composite_run_job_wedged is alert-only but appears in warning actions")
+	var buf bytes.Buffer
+	printFieldText(&buf, &schema.FieldInfo{Name: "issue_type", Enum: []string{"guest_failure"}}, 0, d)
+	if !strings.Contains(buf.String(), "      warning (no actions)\n") {
+		t.Errorf("a side with no actions must say so\n%s", buf.String())
+	}
+	if d.warning.has("composite_run_job_wedged") {
+		t.Error("composite_run_job_wedged is blocker-only but has a warning side")
+	}
+}
+
+// rule_validation has both sides, and overwrite_rule_outputs is on its warning
+// side only, so the output must say which side offers what.
+func TestPrintFieldTextShowsBothSeveritiesOfAnIssueType(t *testing.T) {
+	var buf bytes.Buffer
+	info := &schema.FieldInfo{Name: "issue_type", Enum: []string{"rule_validation"}}
+	printFieldText(&buf, info, 0, decorationFor("alert", "issue_type"))
+	out := buf.String()
+
+	if !strings.Contains(out, "  - rule_validation\n") {
+		t.Fatalf("a value with a warning side heads its own line\n%s", out)
+	}
+	blocker := "      blocker → " + strings.Join(api.IssueTypeBlockerActions["rule_validation"], ", ") + "\n"
+	warning := "      warning → " + strings.Join(api.IssueTypeWarningActions["rule_validation"], ", ") + "\n"
+	if !strings.Contains(out, blocker) {
+		t.Errorf("want blocker line %q\n%s", blocker, out)
+	}
+	if !strings.Contains(out, warning) {
+		t.Errorf("want warning line %q\n%s", warning, out)
+	}
+	if strings.Contains(blocker, "overwrite_rule_outputs") || !strings.Contains(warning, "overwrite_rule_outputs") {
+		t.Errorf("overwrite_rule_outputs must be on the warning side only\n%s", out)
+	}
+	if strings.Index(out, "blocker →") > strings.Index(out, "warning →") {
+		t.Errorf("the blocker side comes first\n%s", out)
+	}
+	it := api.WarningActionCatalog.IssueTypes["rule_validation"]
+	if it.BusinessLabel != "" && !strings.Contains(out, "        "+it.BusinessLabel) {
+		t.Errorf("the warning side's label %q is missing\n%s", it.BusinessLabel, out)
 	}
 }
 
@@ -178,16 +210,19 @@ func TestExplainAlertIssueTypeTextIsDecorated(t *testing.T) {
 
 func TestPrintFieldTextNamesEachIssueTypesLabelAndFixOwner(t *testing.T) {
 	var labelled string
-	for issueType, it := range api.AlertActionCatalog.IssueTypes {
-		if it.BusinessLabel != "" && it.FixOwner != "" {
+	for issueType, it := range api.BlockerActionCatalog.IssueTypes {
+		if _, warned := api.WarningActionCatalog.IssueTypes[issueType]; warned {
+			continue
+		}
+		if _, warned := api.IssueTypeWarningActions[issueType]; !warned && it.BusinessLabel != "" && it.FixOwner != "" {
 			labelled = issueType
 			break
 		}
 	}
 	if labelled == "" {
-		t.Fatal("no alert issue type in the catalog has both a business label and a fix owner")
+		t.Fatal("no blocker-only issue type in the catalog has both a business label and a fix owner")
 	}
-	it := api.AlertActionCatalog.IssueTypes[labelled]
+	it := api.BlockerActionCatalog.IssueTypes[labelled]
 
 	var buf bytes.Buffer
 	info := &schema.FieldInfo{Name: "issue_type", Enum: []string{labelled}}
@@ -198,28 +233,29 @@ func TestPrintFieldTextNamesEachIssueTypesLabelAndFixOwner(t *testing.T) {
 	}
 }
 
-func TestPrintFieldTextListsTheActionCatalogForActionsList(t *testing.T) {
+func TestPrintFieldTextListsBothActionCatalogsForActionsList(t *testing.T) {
+	var buf bytes.Buffer
+	info := &schema.FieldInfo{Name: "alert_actions_list", Type: "array"}
+	printFieldText(&buf, info, 0, decorationFor("alert", "alert_actions_list"))
+	out := buf.String()
+	if !strings.Contains(out, "\nACTIONS:\n") {
+		t.Fatalf("no ACTIONS section\n%s", out)
+	}
 	for _, tc := range []struct {
-		resource, field string
-		cat             api.ActionCatalog
+		suffix string
+		cat    api.ActionCatalog
 	}{
-		{"alert", "alert_actions_list", api.AlertActionCatalog},
-		{"warning", "warning_actions_list", api.WarningActionCatalog},
+		{"", api.BlockerActionCatalog},
+		{" (warning)", api.WarningActionCatalog},
 	} {
-		t.Run(tc.resource, func(t *testing.T) {
-			var buf bytes.Buffer
-			info := &schema.FieldInfo{Name: tc.field, Type: "array"}
-			printFieldText(&buf, info, 0, decorationFor(tc.resource, tc.field))
-			out := buf.String()
-			if !strings.Contains(out, "\nACTIONS:\n") {
-				t.Fatalf("no ACTIONS section\n%s", out)
+		for name, entry := range tc.cat.Actions {
+			if !strings.Contains(out, "\n  "+name+tc.suffix+"\n"+alerts.CatalogNote(entry)) {
+				t.Errorf("action %s%s is not followed by its catalog note", name, tc.suffix)
 			}
-			for name, entry := range tc.cat.Actions {
-				if !strings.Contains(out, "\n  "+name+"\n"+alerts.CatalogNote(entry)) {
-					t.Errorf("action %s is not followed by its catalog note", name)
-				}
-			}
-		})
+		}
+	}
+	if strings.Contains(out, "\n  overwrite_rule_outputs\n") || !strings.Contains(out, "\n  overwrite_rule_outputs (warning)\n") {
+		t.Errorf("overwrite_rule_outputs is warning-only and must print only as its warning entry\n%s", out)
 	}
 }
 
@@ -230,7 +266,7 @@ func TestOnlyTheActionsListGetsTheActionCatalog(t *testing.T) {
 		{"warning", "alert_actions_list"},
 		{"table", "alert_actions_list"},
 	} {
-		if d := decorationFor(tc.resource, tc.field); len(d.actions) != 0 {
+		if d := decorationFor(tc.resource, tc.field); len(d.actions) != 0 || len(d.warningActions) != 0 {
 			t.Errorf("%s.%s must not print an ACTIONS section", tc.resource, tc.field)
 		}
 	}

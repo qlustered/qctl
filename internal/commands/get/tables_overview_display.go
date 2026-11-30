@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/datasets"
@@ -32,6 +33,10 @@ type tablesOverviewDisplay struct {
 	OnHoldRowsCount         *int   `json:"on_hold_rows_count"`
 	RowsWithIssuesCount     *int   `json:"rows_with_issues_count"`
 	NeedsApproval           bool   `json:"needs_approval"`
+	RuleApproval            string `json:"rule_approval"`
+	CanApproveRules         *bool  `json:"can_approve_rules"`
+	RuleApprovalRequestedAt string `json:"rule_approval_requested_at"`
+	WaitingReportsCount     *int   `json:"waiting_reports_count"`
 }
 
 func tablesOverviewRows(items []api.TablesOverviewListSchema_Results_Item) ([]tablesOverviewDisplay, error) {
@@ -77,6 +82,7 @@ func overviewTableRow(table api.TablesOverviewTableSchema) tablesOverviewDisplay
 		TopAlert: topAlertSummary(table.TopAlert), AlertTable: "-", AlertPeriod: "-", UnresolvedAlerts: table.UnresolvedAlerts,
 		ApprovedRowsCount: table.ApprovedRowsCount, OnHoldRowsCount: table.OnHoldRowsCount,
 		RowsWithIssuesCount: table.RowsWithIssuesCount, NeedsApproval: table.NeedsApproval,
+		RuleApproval: "-",
 	}
 	series, period := datasets.SummarizeSeries(table.Series, table.Period)
 	if series != nil {
@@ -108,6 +114,15 @@ func overviewSeriesRow(series api.TablesOverviewSeriesSchema) tablesOverviewDisp
 		AttentionScore: series.AttentionScore, TopAlert: summary, AlertTable: "-", AlertPeriod: "-",
 		UnresolvedAlerts: series.UnresolvedAlerts, ApprovedRowsCount: series.ApprovedRowsCount, OnHoldRowsCount: series.OnHoldRowsCount,
 		RowsWithIssuesCount: series.RowsWithIssuesCount, NeedsApproval: series.NeedsApproval,
+		RuleApproval: "-",
+	}
+	if approval := series.RuleApproval; approval != nil {
+		row.RuleApproval = string(approval.State)
+		row.CanApproveRules = &approval.CanApprove
+		row.WaitingReportsCount = &approval.WaitingReportsCount
+		if approval.RequestedByMeAt != nil {
+			row.RuleApprovalRequestedAt = approval.RequestedByMeAt.UTC().Format(time.RFC3339)
+		}
 	}
 	if alert != nil && alert.AlertItemID > 0 {
 		row.AlertTable, row.AlertPeriod = fmt.Sprintf("table/%d", alert.DatasetID), alert.PeriodKey

@@ -150,9 +150,9 @@ spec:
 
 func TestToChangeReviewEntryDisplaysSortsAndAddsUnlistedRows(t *testing.T) {
 	operations := map[string]any{
-		"warning_resolve": map[string]any{
-			"bad_header": map[string]any{
-				"no_action": map[string]any{"resolve": []any{"admin", "ops"}, "propose": []any{}, "approve": []any{}},
+		"alert_resolve": map[string]any{
+			"rule_validation": map[string]any{
+				"overwrite_rule_outputs": map[string]any{"resolve": []any{"admin", "ops"}, "propose": []any{}, "approve": []any{}},
 			},
 		},
 		"dataset_rule_patch": map[string]any{
@@ -163,9 +163,9 @@ func TestToChangeReviewEntryDisplaysSortsAndAddsUnlistedRows(t *testing.T) {
 
 	rows := ToChangeReviewEntryDisplays(operations, uncovered)
 	want := []ChangeReviewEntryDisplay{
+		{Operation: "alert_resolve", Key: "rule_validation/overwrite_rule_outputs", Listed: true, Resolve: "admin,ops"},
 		{Operation: "dataset_rule_patch", Key: "is_enabled", Listed: true, Resolve: "ops", Propose: "editor", Approve: "admin"},
 		{Operation: "dataset_rule_patch", Key: "position"},
-		{Operation: "warning_resolve", Key: "bad_header/no_action", Listed: true, Resolve: "admin,ops"},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("rows = %+v, want %+v", rows, want)

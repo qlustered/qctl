@@ -53,8 +53,12 @@ func (c *Client) PutDataForDownload(
 
 	var resp *api.PutDataForDownloadResponse
 	if c.thirdParty {
+		thirdParams, convErr := thirdPartyParams[api.PutThirdPartyDataForDownloadParams](params)
+		if convErr != nil {
+			return "", convErr
+		}
 		rawResponse, requestErr := apiClient.API.PutThirdPartyDataForDownload(
-			context.Background(), c.organizationID, datasetID, (*api.PutThirdPartyDataForDownloadParams)(params), applyDataQueryOptions(opts)...)
+			context.Background(), c.organizationID, datasetID, thirdParams, applyDataQueryOptions(opts)...)
 		err = requestErr
 		if err == nil {
 			resp, err = api.ParsePutDataForDownloadResponse(rawResponse)

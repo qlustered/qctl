@@ -73,16 +73,16 @@ var setCellSupport = support{
 //
 // The issue note is the biggest consequence of confirming and the one nobody
 // could predict from the verb's name: "clean cell" in the route's name means a
-// cell carrying no alert or warning, and clearing that flag is what the action
+// cell carrying no blocker or warning, and clearing that flag is what the action
 // is FOR. The token is removed as a SET clause of the same UPDATE that writes
 // the value, and the issue itself is then resolved if no live row still
-// carries it (_resolve_phantom_alert_item_ids /
-// _resolve_phantom_warning_item_ids).
+// carries it (_resolve_phantom_issue_ids).
 //
-// The two kinds remove DIFFERENTLY and the asymmetry is the whole subtlety.
-// The alert leg drops every token whose id matches, across every field of the
-// rows it writes (`split_part(t, '-', 1)::bigint != %s`), so fixing one field
-// of a multi-field alert clears its sibling token too and the alert resolves.
+// The two severities remove DIFFERENTLY and the asymmetry is the whole
+// subtlety. The blocker leg drops every token whose id matches, across every
+// field of the rows it writes (`split_part(t, '-', 1)::bigint != %s`), so
+// fixing one field of a multi-field blocker clears its sibling token too and
+// the blocker resolves.
 // The warning leg removes only the exact field tokens this op writes and says
 // so in its own comment ("Fields this op does not write keep their tokens"),
 // and its emptiness test scans the CLEAN and the quarantine table both, so a
@@ -117,7 +117,7 @@ var setCellSupport = support{
 const (
 	setCellReprocessNote = "Rows are queued for re-validation after the write."
 	setCellSkipNote      = "Rows mid-ingest or already queued for reprocessing are skipped silently; this route returns no count."
-	setCellIssueNote     = "Writing a cell that carries an alert or warning also clears that flag, and resolves the issue when no other row still carries it."
+	setCellIssueNote     = "Writing a cell that carries a blocker or warning also clears that flag, and resolves the alert when no other row still carries it."
 	setCellHoldNote      = "The write revokes an approval and leaves a held row held: an approved row becomes undecided, waiting for approval while it keeps an unclosed submitted review and otherwise held for approval again when it is a suspected duplicate or the table holds rows until approved or its data-review policy requires review."
 	setCellCompositeNote = "On a composite table none of that applies: the edit becomes a durable cell override and schedules a recompute instead."
 )

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/qlustered/qctl/internal/api"
+	"github.com/qlustered/qctl/internal/testutil"
 )
 
 // issueSchema is a bad-rows page: both token columns present, and the alert
@@ -15,8 +16,8 @@ func issueSchema() *api.DataWithCellHistorySchema {
 	return &api.DataWithCellHistorySchema{
 		DatasetName: "orders",
 		Fields:      []string{"id", "alert_item_ids_", "email", "first-name", "warning_item_ids_"},
-		Labels:      []string{"ID", "", "Email", "First Name", ""},
-		FieldTypes:  []api.FieldType{"integer", "text", "text", "text", "text"},
+		Labels:      testutil.Ptrs("ID", "", "Email", "First Name", ""),
+		FieldTypes:  testutil.Ptrs[api.FieldType]("integer", "text", "text", "text", "text"),
 		Results: [][]interface{}{
 			{
 				float64(8943),
@@ -110,7 +111,7 @@ func TestNormalize_CleanPageHasWarningsOnly(t *testing.T) {
 	s := &api.DataWithCellHistorySchema{
 		DatasetName: "orders",
 		Fields:      []string{"id", "email", "warning_item_ids_"},
-		Labels:      []string{"ID", "Email", ""},
+		Labels:      testutil.Ptrs("ID", "Email", ""),
 		Results:     [][]interface{}{{float64(1), "a@b.com", []interface{}{"55-email"}}},
 	}
 	page, err := Normalize(s, NormalizeOptions{RequestedPage: 1})
@@ -196,22 +197,20 @@ func TestNormalize_MalformedTokensSurvive(t *testing.T) {
 	}
 }
 
-// The hydration request bodies: distinct, ascending, per kind, malformed ids
-// excluded because there is no id to ask about.
+// The hydration request body: one id space, so the distinct ids of both token
+// columns in one ascending list, an id carried by both asked about once, and
+// malformed ids excluded because there is no id to ask about.
 func TestPageIssueIDs(t *testing.T) {
 	s := issueSchema()
 	s.Results = append(s.Results, []interface{}{
 		float64(8945),
 		[]interface{}{"8817-email", "8800-email", "bogus-x"},
 		"e@f.com", "Cy",
-		[]interface{}{"55-", "12-email"},
+		[]interface{}{"55-", "12-email", "8800-email"},
 	})
 	page, _ := Normalize(s, NormalizeOptions{RequestedPage: 1})
-	if got := page.IssueIDs(IssueAlert); !equalInts(got, []int{8800, 8817, 8818, 8819}) {
-		t.Errorf("alert ids = %v", got)
-	}
-	if got := page.IssueIDs(IssueWarning); !equalInts(got, []int{12, 55}) {
-		t.Errorf("warning ids = %v", got)
+	if got := page.IssueIDs(); !equalInts(got, []int{12, 55, 8800, 8817, 8818, 8819}) {
+		t.Errorf("ids = %v", got)
 	}
 }
 
@@ -227,36 +226,42 @@ func equalInts(got, want []int) bool {
 	return true
 }
 
-// Alert 12 and warning 12 are different objects. The dictionary keys them
-// apart, and a message from one kind never leaks into the other.
-func TestAttachIssueMessagesKeepsTheKindsApart(t *testing.T) {
+// The dictionary lists [A<id>] markers, then [W<id>] markers, each ascending,
+// and looks every one up by its alert id: one id space, so an id both columns
+// carry is one alert with one message under both markers.
+func TestAttachIssueMessagesOrdersMarkersAndSharesOneIDSpace(t *testing.T) {
 	s := issueSchema()
 	s.Results = [][]interface{}{{
-		float64(1), []interface{}{"12-email"}, "a@b.com", "Ann", []interface{}{"12-email"},
+		float64(1), []interface{}{"30-email", "12-email"}, "a@b.com", "Ann", []interface{}{"12-email", "7-"},
 	}}
 	page, _ := Normalize(s, NormalizeOptions{RequestedPage: 1})
-	AttachIssueMessages(page, msgsOnly(map[int]string{12: "alert twelve"}), msgsOnly(map[int]string{12: "warning twelve"}))
+	AttachIssueMessages(page, msgsOnly(map[int]string{7: "seven", 12: "twelve", 30: "thirty"}))
 
-	if len(page.IssueOrder) != 2 ||
-		page.IssueOrder[0] != (IssueID{IssueAlert, 12}) ||
-		page.IssueOrder[1] != (IssueID{IssueWarning, 12}) {
-		t.Fatalf("dictionary order = %+v, want A12 then W12", page.IssueOrder)
+	want := []IssueID{{IssueAlert, 12}, {IssueAlert, 30}, {IssueWarning, 7}, {IssueWarning, 12}}
+	if len(page.IssueOrder) != len(want) {
+		t.Fatalf("dictionary order = %+v, want %+v", page.IssueOrder, want)
 	}
-	if page.IssueMessages[IssueID{IssueAlert, 12}] != "alert twelve" ||
-		page.IssueMessages[IssueID{IssueWarning, 12}] != "warning twelve" {
-		t.Errorf("messages crossed over: %+v", page.IssueMessages)
+	for i := range want {
+		if page.IssueOrder[i] != want[i] {
+			t.Fatalf("dictionary order = %+v, want %+v", page.IssueOrder, want)
+		}
+	}
+	if page.IssueMessages[IssueID{IssueAlert, 12}] != "twelve" ||
+		page.IssueMessages[IssueID{IssueWarning, 12}] != "twelve" ||
+		page.IssueMessages[IssueID{IssueWarning, 7}] != "seven" {
+		t.Errorf("messages = %+v", page.IssueMessages)
 	}
 }
 
 // An id the server did not answer for keeps its line in the dictionary. Its
-// absence means the batch route had no such alert or warning to answer with —
-// never "no message".
+// absence means alerts-msgs-list had no such alert to answer with — never
+// "no message".
 func TestAttachIssueMessagesKeepsUnansweredIDs(t *testing.T) {
 	page, _ := Normalize(issueSchema(), NormalizeOptions{RequestedPage: 1})
 	AttachIssueMessages(page, msgsOnly(map[int]string{
 		8817: "Not a valid email",
 		8818: "",
-	}), nil)
+	}))
 
 	var b strings.Builder
 	if err := Render(&b, page, nil); err != nil {
@@ -283,7 +288,7 @@ func TestAttachIssueMessagesKeepsUnansweredIDs(t *testing.T) {
 // payload's line structure.
 func TestAttachIssueMessagesEscapesTheMessage(t *testing.T) {
 	page, _ := Normalize(issueSchema(), NormalizeOptions{RequestedPage: 1})
-	AttachIssueMessages(page, msgsOnly(map[int]string{8817: "line one\nline | two"}), nil)
+	AttachIssueMessages(page, msgsOnly(map[int]string{8817: "line one\nline | two"}))
 	if got := page.IssueMessages[IssueID{IssueAlert, 8817}]; got != `line one\nline \| two` {
 		t.Errorf("message = %q, want it escaped onto one line", got)
 	}
@@ -297,7 +302,7 @@ func TestAttachIssueMessagesEscapesTheMessage(t *testing.T) {
 func TestAttachIssueMessagesWritesMarkedValuesWhole(t *testing.T) {
 	page, _ := Normalize(issueSchema(), NormalizeOptions{RequestedPage: 1})
 	msg := `~|"~*Hyundai | Sonata\\ 3 Series\**~"|~ is not a valid ***Car model*** in **model**`
-	AttachIssueMessages(page, msgsOnly(map[int]string{8817: msg}), nil)
+	AttachIssueMessages(page, msgsOnly(map[int]string{8817: msg}))
 	want := `~\|"Hyundai \| Sonata\\ 3 Series\*"\|~ is not a valid ***Car model*** in **model**`
 	if got := page.IssueMessages[IssueID{IssueAlert, 8817}]; got != want {
 		t.Errorf("message = %q, want %q", got, want)
@@ -309,7 +314,7 @@ func TestAttachIssueMessagesWritesMarkedValuesWhole(t *testing.T) {
 func TestRenderIssueDictionaryOnAnEmptyPage(t *testing.T) {
 	s := &api.DataWithCellHistorySchema{Fields: []string{"id"}, Results: [][]interface{}{{float64(1)}}}
 	page, _ := Normalize(s, NormalizeOptions{RequestedPage: 1})
-	AttachIssueMessages(page, nil, nil)
+	AttachIssueMessages(page, nil)
 
 	var b strings.Builder
 	if err := Render(&b, page, nil); err != nil {
@@ -337,8 +342,8 @@ func TestRenderIssueMarkersAndColumn(t *testing.T) {
 		"| 8943 | a@b.com [H] [T] [A8817] [W55] | Ann [A8818] |",
 		// The row column lists every token, including the whole-row one.
 		"[A8817] email, [A8818] first-name, [A8819] whole-row, [W55] email |",
-		"[A<id>] = alert <id> flagged that cell, or the whole row in the Issues column",
-		"[W<id>] = warning <id> flagged that cell, or the whole row in the Issues column",
+		"[A<id>] = alert <id> flagged that cell as a blocker, or the whole row in the Issues column",
+		"[W<id>] = alert <id> flagged that cell as a warning, or the whole row in the Issues column",
 		"Add --include-issues for the message behind each [A<id>]/[W<id>].",
 		// A row with no issues gets a dash, like every other overlay column.
 		"| 8944 | c@d.com | Bo | - |",
@@ -371,7 +376,7 @@ func TestRenderWholeRowIssueLegend(t *testing.T) {
 	}
 	out := b.String()
 	if !strings.Contains(out,
-		"[A<id>] = alert <id> flagged that cell, or the whole row in the Issues column") {
+		"[A<id>] = alert <id> flagged that cell as a blocker, or the whole row in the Issues column") {
 		t.Errorf("whole-row alert legend does not explain the Issues column:\n%s", out)
 	}
 	if !strings.Contains(out, "| 1 | [A8819] whole-row |") {

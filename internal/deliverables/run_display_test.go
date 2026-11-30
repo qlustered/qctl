@@ -17,7 +17,7 @@ func TestRunRowsFullyPopulated(t *testing.T) {
 	text := func(s string) *string { return &s }
 	revision := uuid.MustParse(twinOneID)
 	rendered := uuid.MustParse(twinTwoID)
-	typed := map[string]api.RunParameterValue{"year": {Text: text("2026.0"), Type: api.Float}}
+	typed := map[string]api.RunParameterValue{"year": {Text: text("2026.0"), Type: api.RunParameterValueTypeFloat}}
 	run := Run{
 		ID: 42, DeliverableID: uuid.MustParse(monthlyID), Sequence: 3, State: api.DeliverableRunStateStale,
 		RevisionMode: "reissue_enabled", RunParams: map[string]interface{}{"year": 2026.0, "period": "2026-09"},

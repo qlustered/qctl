@@ -1,9 +1,10 @@
 # Resolve alerts and warnings
 
-An **alert** needs a decision and holds the rows it names in quarantine. A
-**warning** is advisory. Most alerts come from ingestion (an unreadable header,
+Every issue is an **alert** of one of two severities. A **blocker** needs a
+decision and holds the rows it names in quarantine. A **warning** is advisory
+and always row level. Most blockers come from ingestion (an unreadable header,
 a datetime format, a schema migration to review); the rest come from table
-rules, whose `spec.severity` decides which kind each finding raises
+rules, whose `spec.severity` decides which severity each finding raises
 (`qctl explain table-rule.spec.severity`).
 
 ## Find the table or series
@@ -21,16 +22,17 @@ series's individual periods and then one table's blockers:
 
 ## Do this
 
-    qctl get alerts --table orders        # unresolved alerts (the default)
-    qctl get warnings --table orders      # unresolved warnings
+    qctl get alerts --table orders        # unresolved alerts, both severities (the default)
+    qctl get alerts --table orders --severity warning   # unresolved warnings only
     qctl describe alert 9                 # its actions, and the exact commands to run
     qctl alert resolve 9 --action apply_migration --yes
 
-1. List what fired. `--resolved` shows the resolved ones instead; row-level
-   alerts need `--is-row-level`.
-2. Describe one. Its `spec.actions` (`warning_actions_list` on a warning) are
-   the only values `--action` takes, filtered by your role, so two alerts of
-   one issue type can differ.
+1. List what fired. The `SEVERITY` column says which is which. `--resolved`
+   shows the resolved ones instead; row-level blockers need `--is-row-level`,
+   while warnings are listed without it.
+2. Describe one. Its `spec.actions` are the only values `--action` takes,
+   filtered by your role and by its severity, so two alerts of one issue type
+   can differ.
 3. Run the action the user asked for, with `--yes`: without a terminal a
    prompt exits 2. Act only on the alerts in the request.
 4. qctl re-reads the alert afterwards and says `resolved`, or
@@ -42,7 +44,7 @@ series's individual periods and then one table's blockers:
    re-read the alert once the keyword is live. Applying the suggestion
    resolves the alert when the keyword is the alert's own value; if it is
    still open, re-run the same resolve. Stage one keyword at a time: two
-   keywords staged on one rule overwrite each other. The same holds for a warning, and a
+   keywords staged on one rule overwrite each other, whatever their severity, and a
    compound `validation_add_a_new_keyword__*` action is refused with a 409
    instead; its error names the plain keyword action to send first.
 
@@ -94,9 +96,9 @@ usually fixes it.
 
 ## Actions that need input
 
-Generate the manifest, fill it in, send it. The warning side is the same loop
-with `qctl warning resolve`, and there `--action` refuses such an action
-outright (exit 2), so the manifest is the only path.
+Generate the manifest, fill it in, send it. On a warning `--action` refuses
+such an action outright (exit 2), so the manifest is the only path; on a
+blocker qctl sends it and the backend refuses it.
 
     qctl alert resolve 9 --action map_value --dry-run > fix.yaml
     qctl alert resolve -f fix.yaml --yes
@@ -128,7 +130,8 @@ the optional ones commented out, and the backend's note for the action:
 - An unknown key, the other verb's `kind`, or a missing `metadata.id` is exit 2.
 - One file may hold several `---` documents, applied in order; the run goes on
   past a failure unless `--fail-fast`.
-- `map_value_once` is alert-only; `qctl warning resolve -f` refuses it.
+- `map_value_once` is for blockers only; `qctl alert resolve -f` refuses it on
+  a warning.
 
 ### Column mappings during onboarding
 
@@ -190,8 +193,7 @@ its NEXT ACTIONS footer before applying the migration.
 | action | rows | a stranger id |
 |---|---|---|
 | `overwrite_value`, `validation_add_a_new_keyword__overwrite_value` | quarantined bad rows | matches nothing, still succeeds |
-| `ignore_rule_for_row` | bad rows of the alert's data source | 404, the whole request fails |
-| `ignore_rule_for_row` on a warning | clean or quarantined rows of the warning's data source | 404, the whole request fails |
+| `ignore_rule_for_row`, and `overwrite_rule_outputs` on a warning | clean or quarantined rows of the alert's data source | 404, the whole request fails |
 | `reapply_cell_override` | composite table: rows with a live cell override; any other table: quarantined rows carrying the conflict | composite: 404, the whole request fails; otherwise skipped, and 400 when no id qualifies |
 | `discard_cell_override` | the same | composite: skipped silently, the alert still resolves; otherwise as `reapply_cell_override` |
 
@@ -200,8 +202,8 @@ and `initial_signature_` is what `initial_signatures` takes:
 
     qctl get data orders --is-bad-data --alert-item-id 9 -o json
 
-For a warning, `--warning-item-id 55` lists its clean rows; add
-`--is-bad-data` for its quarantined ones.
+For a warning, `qctl get data orders --alert-item-id 55` lists its clean rows;
+add `--is-bad-data` for its quarantined ones.
 
 ### Actions that reach further
 
@@ -212,43 +214,38 @@ within the named issue's cloud source. These actions do not prompt; the footer
 marks their reach. `apply_migration` prompts (pass `--yes`) and applies the
 table's whole draft migration; on a mirror or append table's first migration it
 also needs `--key-columns <a,b>` or `--no-key-columns`, and `qctl describe
-table-schema <table>` shows the key step and key candidates. `ignore_column_for_future_anomalies` also prompts: it
-permanently ignores the column and resolves unresolved anomaly alerts on the
-same column and settings model. Pass `--yes` to confirm it without a terminal.
+table-schema <table>` shows the key step and key candidates.
 
 ## Act on a warning
 
-    qctl describe warning 55
+A warning is resolved with `qctl alert resolve`, like a blocker. A
+`rule_validation` warning's footer, for one whose rule writes `region`:
 
-    warning_actions_list:
-      - not_anomaly
-      - ignore_column_for_future_anomalies
+    qctl describe alert 55
 
     # NEXT ACTIONS
-    #   qctl warning resolve 55 --action not_anomaly
-    #     Records the warning's value as not an anomaly for this column in the
-    #     table, resolves the warning, and may start anomaly-model retraining.
-    #     scope: table; modifies data: yes; reversible: yes
-    #     follow-on: reprocesses_quarantined_rows, retrains_anomaly_model
-    #   qctl warning resolve 55 --action ignore_column_for_future_anomalies
-    #     Stops anomaly detection on this column for the table and resolves every
-    #     open anomaly warning on the column across the table's data sources,
-    #     reprocessing their quarantined rows.
-    #     scope: table; modifies data: yes; reversible: yes
-    #     follow-on: reprocesses_quarantined_rows, resolves_matching_issues
-    #     BULK — permanently ignores the column and resolves unresolved anomaly
-    #     warnings on the same column and settings model; prompts unless --yes
-    # resolving republishes this warning's quarantined rows: qctl get data 42 --is-bad-data
+    #   qctl alert resolve 55 --action ignore_rule_for_row --row-id <id> [--reason "<text>"]
+    #     Ignores the warning's rule for the rows in ids and removes the warning
+    #     from them without changing cell values; quarantined rows among them are
+    #     reprocessed and the warning resolves once no row carries it.
+    #     scope: rows; modifies data: yes; reversible: yes
+    #     follow-on: reprocesses_quarantined_rows
+    #   qctl alert resolve 55 --action overwrite_rule_outputs --row-id <id> --set <column>=<value> [--reason "<text>"]
+    #     --set takes the rule's output columns: region
+    #     Ignores the warning's rule for the rows in ids, moves clean ones among
+    #     them to quarantine, writes field_name_to_value into the rule's output
+    #     columns of those rows in one overwrite and reprocesses them; the warning
+    #     resolves once no row carries it.
+    #     scope: rows; modifies data: yes; reversible: yes
+    #     follow-on: reprocesses_quarantined_rows
+    # resolving republishes this warning's quarantined rows: qctl get data 42 --is-bad-data --alert-item-id 55
 
-    qctl warning resolve 55 --action not_anomaly --yes
+    qctl alert resolve 55 --action ignore_rule_for_row --row-id 1042 --reason "checked by hand" --yes
 
-Resolving a warning republishes its quarantined rows, so some may leave
-quarantine; nothing in the response says which.
-
-A `rule_validation` warning also offers `ignore_rule_for_row`, sent through a
-manifest with `ids` (see "Where `ids` comes from"). It removes the warning
-only from those rows: the warning stays open while another row still carries
-it.
+`--row-id` is repeatable; read the ids as "Where `ids` comes from" says. Both
+actions act on the named rows only: the warning stays open while another row
+still carries it. Resolving a warning republishes its quarantined rows, so
+some may leave quarantine; nothing in the response says which.
 
 ## When the policy says propose
 
@@ -258,21 +255,26 @@ The footer follows it: a `propose` command where you may only propose, and the
 action's name with `not open to you` where you may do neither.
 
     # NEXT ACTIONS
-    #   qctl warning propose 55 --action not_anomaly
+    #   qctl alert propose 55 --action ignore_rule_for_row --dry-run
+    #     needs extra input (ids) that --action alone cannot supply, so the
+    #     runnable form is the generator above — edit what it writes, then:
+    #       qctl alert propose -f <file>
     #     the table's change review policy lets you propose this, not resolve it;
     #     an approver applies it
-    #     Records the warning's value as not an anomaly for this column in the
-    #     table, resolves the warning, and may start anomaly-model retraining.
-    #     scope: table; modifies data: yes; reversible: yes
-    #     follow-on: reprocesses_quarantined_rows, retrains_anomaly_model
-    #   ignore_column_for_future_anomalies: not open to you
+    #     Ignores the warning's rule for the rows in ids and removes the warning
+    #     from them without changing cell values; quarantined rows among them are
+    #     reprocessed and the warning resolves once no row carries it.
+    #     scope: rows; modifies data: yes; reversible: yes
+    #     follow-on: reprocesses_quarantined_rows
+    #   overwrite_rule_outputs: not open to you
     #     the table's change review policy lets you neither resolve nor propose it
-    #     Stops anomaly detection on this column for the table and resolves every
-    #     open anomaly warning on the column across the table's data sources,
-    #     reprocessing their quarantined rows.
-    #     scope: table; modifies data: yes; reversible: yes
-    #     follow-on: reprocesses_quarantined_rows, resolves_matching_issues
-    # resolving republishes this warning's quarantined rows: qctl get data 42 --is-bad-data
+    #     Ignores the warning's rule for the rows in ids, moves clean ones among
+    #     them to quarantine, writes field_name_to_value into the rule's output
+    #     columns of those rows in one overwrite and reprocesses them; the warning
+    #     resolves once no row carries it.
+    #     scope: rows; modifies data: yes; reversible: yes
+    #     follow-on: reprocesses_quarantined_rows
+    # resolving republishes this warning's quarantined rows: qctl get data 42 --is-bad-data --alert-item-id 55
 
 - Propose what the footer says to propose, then stop: a human approves it
   (`qctl describe change-proposal <id>` shows where it stands). Do not retry
@@ -292,8 +294,9 @@ action's name with `not open to you` where you may do neither.
 ## Flag a cell yourself
 
 `qctl alert submit` flags a cell of a QUARANTINED row and holds the row there.
-`qctl warning submit` adds an advisory note that holds nothing. To flag a
-clean row, park it in quarantine first, wait for it to settle, then flag it:
+With `--severity warning` it adds an advisory note that holds nothing. Either
+way, to flag a clean row, park it in quarantine first, wait for it to settle,
+then flag it:
 
     qctl rows send-to-quarantine orders --row-id 1042 --yes
     qctl get data orders --is-bad-data --awaiting-processing=false --filter-by-field-name id --filter-by-field-value 1042
@@ -324,7 +327,7 @@ flag's thread.
 Retract means "I flagged the wrong cell"; resolve means "the value is fixed".
 Editing the thread's first comment changes the discussion, not the flag: to
 reword the flag, retract and submit again. Per-row outcomes, `row_not_found`
-and the warning form: `qctl explain alert --grep row_not_found`.
+and `--severity warning`: `qctl explain alert --grep row_not_found`.
 
 ## Wait for the next one
 
@@ -364,7 +367,7 @@ Change a rule's severity only when the user asked for it.
 
 ## See also
 
-- `qctl explain alert --gotchas`, `qctl explain warning --gotchas` — every field and gotcha
+- `qctl explain alert --gotchas` — every field and gotcha
 - `qctl guide edit-data` — fix the values in quarantined rows
 - `qctl guide inspect-data` — read the rows
 - `qctl guide unblock-table` — a table that stopped ingesting

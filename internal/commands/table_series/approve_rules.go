@@ -22,22 +22,20 @@ func newApproveRulesCommand() *cobra.Command {
 		Short: "Approve a table series' current rule set",
 		Long: `Approve the rules of every table in a series, by exact series name or full UUID.
 
-Broker report mail for the series' tables is sent only while the latest
-approval matches the current rules. Approving schedules the report updates
-that a rule change paused. An approval is permanent: a series with an
-approval cannot be deleted.
+Broker report mail for the series' tables requires a current approval.
+An approval is permanent: a series with an approval cannot be deleted.
 
-Before confirmation, stderr shows the rule set's fingerprint, each table's rule
-count and the latest approval, including under --yes. The fingerprint covers
+Before confirmation, stderr shows the fingerprint and the review, including
+under --yes. The fingerprint covers
 only each table's enabled rules. The request approves that fingerprint; if
 the enabled rules change meanwhile the server refuses, and you
-re-review with qctl get table-series <name-or-id> --rule-approval. Pass
+re-review with qctl describe table-series <name-or-id> --rule-approval. Pass
 --fingerprint to approve only the fingerprint you reviewed: a different current
 fingerprint exits 2 before any write. A series without tables exits 2.
 Rules already approved succeed without writing.
 
-This requires review:approve, a member or admin role, and a grant on every
-table of the series (admins need none).
+This requires review:approve and a member or admin role. A member needs an
+owner or editor grant on every unlocked period.
 
 An interactive terminal gets a y/N prompt; otherwise pass --yes. On a protected
 context, --context must also name the intended context; --yes does not satisfy
@@ -45,7 +43,7 @@ that gate. -o json and -o yaml print the server's approval record; -o name
 prints table-series/<uuid>. The preview and prompts stay on stderr.
 
 Examples:
-  qctl get table-series "Monthly bordereau" --rule-approval
+  qctl describe table-series "Monthly bordereau" --rule-approval
   qctl table-series approve-rules "Monthly bordereau" --context prod
   qctl table-series approve-rules "Monthly bordereau" --fingerprint <sha256> --context prod --yes`,
 		Annotations: cmdutil.WithFormats(catalog.For("table-series"), "table", "json", "yaml", "name"),
@@ -81,7 +79,7 @@ func runApproveRules(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	status := &current.Status
-	review := fmt.Sprintf("qctl get table-series %s --rule-approval", id)
+	review := fmt.Sprintf("qctl describe table-series %s --rule-approval", id)
 	if err := checkApprovable(ref, reviewed, review, status); err != nil {
 		return err
 	}

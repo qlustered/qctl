@@ -16,15 +16,17 @@ import (
 
 const keywordSuggestionID = "33333333-3333-3333-3333-333333333333"
 
-func stagedKeywordProposal(noun string) api.ChangeProposalSchema {
+// stagedKeywordProposal is an executed keyword resolution of blocker alert 9,
+// or of warning-severity alert 55 when severity is "warning".
+func stagedKeywordProposal(severity string) api.ChangeProposalSchema {
 	p := executed()
 	p.AuthorIds = []uuid.UUID{}
 	p.AuthorUsers = []api.UserInfoTinySchema{}
 	p.ObsoleteReasons = []api.ChangeProposalReasonSchema{}
 	p.PolicyKeys = [][]string{}
 	p.Payload = map[string]interface{}{"action": "validation_add_a_new_keyword", "new_value": "replacement"}
-	if noun == "warning" {
-		p.Operation, p.AlertItemID, p.WarningItemID = api.ChangeReviewOperationWarningResolve, nil, intPtr(55)
+	if severity == "warning" {
+		p.AlertItemID = intPtr(55)
 	}
 	p.ExecutionResult = &map[string]interface{}{
 		"response": map[string]interface{}{"dataset_rule_suggestion_id": keywordSuggestionID},
@@ -34,12 +36,13 @@ func stagedKeywordProposal(noun string) api.ChangeProposalSchema {
 }
 
 func TestApproveReportsStagedKeywordSuggestions(t *testing.T) {
-	for _, noun := range []string{"alert", "warning"} {
+	const noun = "alert"
+	for _, severity := range []string{"blocker", "warning"} {
 		for _, kind := range []string{"migration", "candidate", "unreadable"} {
 			for _, format := range []string{"table", "json", "yaml", "name"} {
-				t.Run(noun+"/"+kind+"/"+format, func(t *testing.T) {
+				t.Run(severity+"/"+kind+"/"+format, func(t *testing.T) {
 					mock := newEnv(t)
-					p := stagedKeywordProposal(noun)
+					p := stagedKeywordProposal(severity)
 					read := p
 					read.State = api.ChangeProposalStatePendingReview
 					read.ExecutionResult = nil
@@ -47,11 +50,11 @@ func TestApproveReportsStagedKeywordSuggestions(t *testing.T) {
 					serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, p)
 					serveKeywordSuggestion(mock, kind)
 					issueID := 9
-					if noun == "alert" {
-						serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert())
+					if severity == "blocker" {
+						serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert())
 					} else {
 						issueID = 55
-						serveJSON(mock, "GET", warningURL, http.StatusOK, anomalyWarning())
+						serveJSON(mock, "GET", warningURL, http.StatusOK, warningAlert())
 					}
 
 					stdout, stderr, err := run(t, "change-proposal", "approve", proposalID.String(), "--yes", "-o", format)
@@ -128,18 +131,19 @@ func serveKeywordSuggestion(mock *testutil.MockAPIServer, kind string) {
 }
 
 func TestApproveStagedKeywordIssueRead(t *testing.T) {
-	for _, noun := range []string{"alert", "warning"} {
+	const noun = "alert"
+	for _, severity := range []string{"blocker", "warning"} {
 		for _, outcome := range []string{"resolved", "unreadable"} {
-			t.Run(noun+"/"+outcome, func(t *testing.T) {
+			t.Run(severity+"/"+outcome, func(t *testing.T) {
 				mock := newEnv(t)
-				p := stagedKeywordProposal(noun)
+				p := stagedKeywordProposal(severity)
 				read := p
 				read.State = api.ChangeProposalStatePendingReview
 				serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, read))
 				serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, p)
 				serveKeywordSuggestion(mock, "candidate")
 				url := alertURL
-				if noun == "warning" {
+				if severity == "warning" {
 					url = warningURL
 				}
 				if outcome == "resolved" {

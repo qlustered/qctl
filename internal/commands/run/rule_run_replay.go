@@ -26,9 +26,10 @@ func NewRuleRunReplayCommand() *cobra.Command {
 		Long: `Re-execute the rules a historical run executed, over the rows that run
 recorded verdicts for, and compare the verdicts.
 
-The positional is a RULE RUN id. 'qctl describe row <row-id> --table <table>'
-prints one block per run that touched a row, headed "## RUN <id>" -- that id is
-what this command takes.
+The positional is a RULE RUN id, or the rule-run/<id> reference
+'qctl get rule-runs <table> -o name' prints. 'qctl get rule-runs <table>' lists
+a table's runs; 'qctl describe row <row-id> --table <table>' prints one block
+per run that touched a row, headed "## RUN <id>".
 
 The replay writes nothing to the table: the work rides a dry-run job, whose id
 is printed alongside the replay id, and which 'qctl describe dry-run-job' reads
@@ -59,7 +60,7 @@ Examples:
 
   # then read the comparison
   qctl describe rule-run-replay 7`,
-		Annotations: cmdutil.WithArgKinds(cmdutil.WithFormats(catalog.For("rule-run-replay"), "table", "json", "yaml", "name"), "-"),
+		Annotations: cmdutil.WithArgKinds(cmdutil.WithFormats(catalog.For("rule-run-replay"), "table", "json", "yaml", "name"), "rule-run"),
 		Args:        cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ids, err := cmdutil.ParseIntArgs(args, "rule run id")

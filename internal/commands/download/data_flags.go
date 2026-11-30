@@ -42,13 +42,9 @@ var exportFlagDenylist = map[string]bool{
 	// accepted and changes nothing about what is exported.
 	"include_dataset_rule_ids": true,
 
-	// Structural, same reasons as get data's denylist. alert_item_id is not
-	// "unsupported" but UNSENDABLE: the `int | str` union becomes an inline
-	// anonymous struct with an unexported field, so the value is
-	// unconstructible outside package api AND panics the generated request
-	// builder even from inside it. --alert-item-id is hand-registered below
-	// and reaches the wire through datasets.WithAlertItemID; see
-	// internal/datasets/alert_item_filter.go.
+	// Structural, same reasons as get data's denylist. --alert-item-id is
+	// hand-registered below and reaches the wire through
+	// datasets.WithAlertItemID.
 	"alert_item_id": true,
 	"oauth_session": true, // internal
 }

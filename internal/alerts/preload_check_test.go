@@ -33,7 +33,7 @@ func heldAlertFull() AlertFull {
 			NonBlankRowCount: alertPtr(40),
 		},
 	}
-	reason := api.NotAMember
+	reason := api.OutboundEmailSkipReasonNotAMember
 	a.Body = &api.AlertBodySchema{Findings: &findings, NotAskedReason: &reason, FileName: alertPtr("june.csv")}
 	return a
 }
@@ -138,6 +138,72 @@ func TestReplacesLoadedFileFindingIsShownAtDefaultVerbosity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, key := range []string{"replaced_stored_item_id", "replaced_file_name", "replaced_loaded_at", "replaced_row_count", "period_label"} {
+		if strings.Contains(string(raw), key) {
+			t.Errorf("row_drop or period_mismatch finding carries %s: %s", key, raw)
+		}
+	}
+}
+
+// A no_data_rows finding and a key_drop finding show their trigger's numbers at
+// every verbosity, a zero row count included, and neither carries the other's
+// keys or those of row_drop.
+func TestNoDataRowsAndKeyDropFindingsAreShownAtDefaultVerbosity(t *testing.T) {
+	a := heldAlertFull()
+	share := 0.2
+	findings := []api.PreloadCheckFinding{
+		{Reason: api.NoDataRows, RowCount: alertPtr(0), BaselinePeriodKey: alertPtr("2026-05"), BaselinePeriodLabel: alertPtr("May 2026")},
+		{
+			Reason: api.KeyDrop, KeyDropShare: &share, KeyColumns: &[]string{"account_id"}, BaselinePeriodKey: alertPtr("2026-05"),
+			BaselinePeriodLabel: alertPtr("May 2026"), BaselineKeyCount: alertPtr(500), PresentKeyCount: alertPtr(12),
+		},
+	}
+	a.Body.Findings = &findings
+	for _, verbosity := range []int{0, 1} {
+		body := APIResponseToManifest(&a, nil, verbosity).Spec.Body
+		if body == nil || len(body.Findings) != 2 {
+			t.Fatalf("verbosity %d: body = %#v, want two findings", verbosity, body)
+		}
+		empty := body.Findings[0]
+		if empty.Reason != "no_data_rows" || empty.RowCount == nil || *empty.RowCount != 0 || empty.BaselinePeriodKey == nil ||
+			*empty.BaselinePeriodKey != "2026-05" || empty.BaselinePeriodLabel != "May 2026" {
+			t.Errorf("verbosity %d: no_data_rows finding = %#v", verbosity, empty)
+		}
+		drop := body.Findings[1]
+		if drop.Reason != "key_drop" || drop.KeyDropShare == nil || *drop.KeyDropShare != 0.2 || len(drop.KeyColumns) != 1 ||
+			drop.KeyColumns[0] != "account_id" || drop.BaselineKeyCount == nil || *drop.BaselineKeyCount != 500 ||
+			drop.PresentKeyCount == nil || *drop.PresentKeyCount != 12 || drop.BaselinePeriodLabel != "May 2026" {
+			t.Errorf("verbosity %d: key_drop finding = %#v", verbosity, drop)
+		}
+	}
+
+	for i, absent := range [][]string{
+		{"key_drop_share", "key_columns", "baseline_key_count", "present_key_count", "baseline_row_count", "row_drop_share"},
+		{"row_count", "baseline_row_count", "row_drop_share"},
+	} {
+		one := heldAlertFull()
+		only := findings[i : i+1]
+		one.Body.Findings = &only
+		out, err := jsonnum.MarshalYAML(APIResponseToManifest(&one, nil, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range absent {
+			if strings.Contains(string(out), key+":") {
+				t.Errorf("%s finding carries %s:\n%s", findings[i].Reason, key, out)
+			}
+		}
+		if i == 0 && !strings.Contains(string(out), "row_count: 0\n") {
+			t.Errorf("yaml lacks row_count: 0:\n%s", out)
+		}
+	}
+
+	// A finding of another reason carries none of the new keys.
+	a = heldAlertFull()
+	raw, err := json.Marshal(APIResponseToManifest(&a, nil, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"key_drop_share", "key_columns", "baseline_period_key", "baseline_period_label", "baseline_key_count", "present_key_count"} {
 		if strings.Contains(string(raw), key) {
 			t.Errorf("row_drop or period_mismatch finding carries %s: %s", key, raw)
 		}

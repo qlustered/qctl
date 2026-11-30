@@ -34,7 +34,7 @@ func TestLiveStatesAreTheNonTerminalOnes(t *testing.T) {
 }
 
 func TestProposableOperationsAreTheSpecsProposalOperations(t *testing.T) {
-	want := []string{"alert_resolve", "warning_resolve", "dataset_rule_patch"}
+	want := []string{"alert_resolve", "dataset_rule_patch"}
 	if got := OperationNames(); !slices.Equal(got, want) {
 		t.Errorf("OperationNames() = %v, want %v", got, want)
 	}
@@ -70,9 +70,13 @@ func TestParseStatesIsCaseInsensitiveAndDeduplicates(t *testing.T) {
 }
 
 func TestParseOperationAcceptsOnlyTheProposableOnes(t *testing.T) {
-	got, err := ParseOperation("Warning_Resolve")
-	if err != nil || got != api.ChangeReviewOperationWarningResolve {
-		t.Errorf("ParseOperation(Warning_Resolve) = %q, %v", got, err)
+	got, err := ParseOperation("Dataset_Rule_Patch")
+	if err != nil || got != api.ChangeReviewOperationDatasetRulePatch {
+		t.Errorf("ParseOperation(Dataset_Rule_Patch) = %q, %v", got, err)
+	}
+	// warning_resolve was folded into alert_resolve and is no longer an operation.
+	if _, err := ParseOperation("warning_resolve"); qerrors.GetExitCode(err) != qerrors.ExitBadUsage {
+		t.Errorf("ParseOperation(warning_resolve) exit %d, want %d", qerrors.GetExitCode(err), qerrors.ExitBadUsage)
 	}
 	// A real ChangeReviewOperation that cannot be proposed is still refused.
 	if _, err := ParseOperation(string(api.ChangeReviewOperationSettingsPatch)); qerrors.GetExitCode(err) != qerrors.ExitBadUsage {
@@ -99,11 +103,10 @@ func TestBadInputIsBadUsage(t *testing.T) {
 func second[T any](_ T, err error) error { return err }
 
 func TestTarget(t *testing.T) {
-	alert, warning := 42, 9
+	alert := 42
 	rule := uuid.MustParse("0190dddd-0000-4000-8000-000000000042")
 	for want, p := range map[string]*Proposal{
-		"alert/42":  {AlertItemID: &alert},
-		"warning/9": {WarningItemID: &warning},
+		"alert/42": {AlertItemID: &alert},
 		"rule/0190dddd-0000-4000-8000-000000000042": {DatasetRuleID: &rule},
 		"": {},
 	} {

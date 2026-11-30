@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/qlustered/qctl/internal/api"
+	"github.com/qlustered/qctl/internal/testutil"
 )
 
 // The reserved columns a real get_data page carries, in the order atlas's
@@ -103,7 +104,7 @@ func reservedSchema(reserved []string) *api.DataWithCellHistorySchema {
 	return &api.DataWithCellHistorySchema{
 		DatasetName:    "orders",
 		Fields:         fields,
-		Labels:         make([]string, len(fields)),
+		Labels:         make([]*string, len(fields)),
 		Results:        [][]interface{}{row},
 		TotalPageCount: 1,
 		TotalRows:      1,
@@ -293,7 +294,7 @@ func TestNormalize_HeldForApprovalNamesTheReason(t *testing.T) {
 			setFieldValue(s, "suspected_duplicate_", tc.duplicate)
 			setFieldValue(s, "awaiting_processing_", false)
 			setFieldValue(s, "processing_alert_item_id_", nil)
-			s.ApprovalHoldReasons = &[]api.ApprovalHoldReason{tc.reason}
+			s.ApprovalHoldReasons = testutil.Ptr(testutil.Ptrs[api.ApprovalHoldReason](tc.reason))
 
 			page := mustNormalize(t, s, NormalizeOptions{RequestedPage: 1})
 			if !equalStrings(page.Rows[0].State, tc.want) {
@@ -347,7 +348,7 @@ func TestNormalize_AbsentReasonsListPrintsNoHeldToken(t *testing.T) {
 func TestNormalize_ReasonsListOfTheWrongLengthIsAnError(t *testing.T) {
 	for _, reasons := range [][]api.ApprovalHoldReason{{}, {"review_policy", "review_policy"}} {
 		s := reservedSchema(badReservedFields)
-		s.ApprovalHoldReasons = &reasons
+		s.ApprovalHoldReasons = testutil.Ptr(testutil.Ptrs(reasons...))
 		if _, err := Normalize(s, NormalizeOptions{RequestedPage: 1}); err == nil {
 			t.Errorf("%d reasons for 1 row was accepted", len(reasons))
 		}
@@ -359,7 +360,7 @@ func TestNormalize_ReasonsListOfTheWrongLengthIsAnError(t *testing.T) {
 // prints.
 func TestNormalize_HeldForApprovalSurvivesARequestedDecisionColumn(t *testing.T) {
 	s := reservedSchema(badReservedFields)
-	s.ApprovalHoldReasons = &[]api.ApprovalHoldReason{"table_setting"}
+	s.ApprovalHoldReasons = testutil.Ptr(testutil.Ptrs[api.ApprovalHoldReason]("table_setting"))
 	opts := NormalizeOptions{RequestedPage: 1, RequestedFields: []string{"keep_in_quarantine_"}}
 
 	setFieldValue(s, "keep_in_quarantine_", "undecided")
@@ -386,7 +387,7 @@ func TestNormalize_HeldForApprovalSurvivesARequestedDecisionColumn(t *testing.T)
 func TestNormalize_ReasonsListAloneShowsRowState(t *testing.T) {
 	s := reservedSchema(badReservedFields)
 	setFieldValue(s, "keep_in_quarantine_", "undecided")
-	s.ApprovalHoldReasons = &[]api.ApprovalHoldReason{"review_policy"}
+	s.ApprovalHoldReasons = testutil.Ptr(testutil.Ptrs[api.ApprovalHoldReason]("review_policy"))
 	requested := append(append([]string{}, stateFieldNames...), deletedKindField, rowDeleteIDField)
 	opts := NormalizeOptions{RequestedPage: 1, RequestedFields: requested}
 
@@ -443,7 +444,7 @@ func TestNormalize_WaitingForApprovalTakesTheApprovalSlot(t *testing.T) {
 			setFieldValue(s, "suspected_duplicate_", tc.duplicate)
 			setFieldValue(s, "awaiting_processing_", false)
 			setFieldValue(s, "processing_alert_item_id_", nil)
-			s.ApprovalHoldReasons = &[]api.ApprovalHoldReason{tc.reason}
+			s.ApprovalHoldReasons = testutil.Ptr(testutil.Ptrs[api.ApprovalHoldReason](tc.reason))
 			s.WaitingForApproval = &[]bool{tc.waiting}
 
 			page := mustNormalize(t, s, NormalizeOptions{RequestedPage: 1})
@@ -482,7 +483,7 @@ func TestNormalize_NullWaitingEntryIsNotWaiting(t *testing.T) {
 func TestNormalize_WaitingListOfTheWrongLengthIsAnError(t *testing.T) {
 	for _, waiting := range [][]bool{{}, {true, true}} {
 		s := reservedSchema(badReservedFields)
-		s.ApprovalHoldReasons = &[]api.ApprovalHoldReason{"review_policy"}
+		s.ApprovalHoldReasons = testutil.Ptr(testutil.Ptrs[api.ApprovalHoldReason]("review_policy"))
 		s.WaitingForApproval = &waiting
 		if _, err := Normalize(s, NormalizeOptions{RequestedPage: 1}); err == nil {
 			t.Errorf("%d waiting_for_approval entries for 1 row was accepted", len(waiting))
@@ -495,7 +496,7 @@ func TestNormalize_WaitingListOfTheWrongLengthIsAnError(t *testing.T) {
 // slot.
 func TestNormalize_WaitingSurvivesARequestedDecisionColumn(t *testing.T) {
 	s := reservedSchema(badReservedFields)
-	s.ApprovalHoldReasons = &[]api.ApprovalHoldReason{"review_policy"}
+	s.ApprovalHoldReasons = testutil.Ptr(testutil.Ptrs[api.ApprovalHoldReason]("review_policy"))
 	s.WaitingForApproval = &[]bool{true}
 	opts := NormalizeOptions{RequestedPage: 1, RequestedFields: []string{"keep_in_quarantine_"}}
 
@@ -649,7 +650,7 @@ func TestNormalize_ShowRowLogsFoldsRowLogs(t *testing.T) {
 func TestNormalize_UnknownColumnIsNeverHidden(t *testing.T) {
 	s := reservedSchema(badReservedFields)
 	s.Fields = append(s.Fields, "a_future_reserved_column_")
-	s.Labels = append(s.Labels, "")
+	s.Labels = append(s.Labels, testutil.Ptr(""))
 	s.Results[0] = append(s.Results[0], "kept")
 
 	page, err := Normalize(s, NormalizeOptions{RequestedPage: 1})
@@ -720,7 +721,7 @@ func TestRender_SignatureDictionaryFallsBackToRowPosition(t *testing.T) {
 	s := &api.DataWithCellHistorySchema{
 		DatasetName:    "orders",
 		Fields:         []string{"initial_signature_", "email"},
-		Labels:         []string{"", ""},
+		Labels:         testutil.Ptrs("", ""),
 		Results:        [][]interface{}{{"9f2a", "a@b.com"}, {nil, "c@d.com"}},
 		TotalPageCount: 1,
 		TotalRows:      2,

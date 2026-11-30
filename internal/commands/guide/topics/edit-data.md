@@ -12,9 +12,15 @@ asked you to change. Every flag and edge case: `qctl explain data`.
     qctl get data orders --is-bad-data --filter-by-field-name state --filter-by-field-value Calif.
     qctl get data orders --is-bad-data --alert-item-id 8817
 
-Each flagged cell carries an `[A<id>]` or `[W<id>]` marker. The `id` column is
-what `set-cell` takes. Reading the listing: `qctl guide inspect-data`; reading
+Each flagged cell carries an `[A<id>]` (blocker) or `[W<id>]` (warning)
+marker, `<id>` being the alert's id either way. The `id` column is what
+`set-cell` takes. Reading the listing: `qctl guide inspect-data`; reading
 the alert: `qctl guide triage-alerts`.
+
+If `get data -o json` marks a row in `placeholders`, the row represents a
+record missing from its file. `search-replace` leaves it alone and `set-cell`
+refuses a request naming it with `PLACEHOLDER_ROW_REFUSED`. To waive a rule
+issue on that row, use `qctl rows ignore-rule` with a reason.
 
 ## Preview, then replace
 

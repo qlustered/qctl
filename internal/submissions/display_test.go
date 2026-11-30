@@ -2,6 +2,7 @@ package submissions
 
 import (
 	"bytes"
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -167,5 +168,162 @@ func TestStatusLine(t *testing.T) {
 				t.Errorf("StatusLine =\n%q\nwant\n%q", got, tc.want)
 			}
 		})
+	}
+}
+
+// WAITING-ON and SENDER-ASKED come from the unloaded file, CHANNEL and SENDER
+// from the file FILE names, and the REPORT-* columns from the row's target.
+func TestRowsWaitingOnSenderAndReport(t *testing.T) {
+	asked := time.Now().Add(-26 * time.Hour)
+	sent := time.Now().Add(-5 * time.Hour)
+	email, portal := api.SubmissionChannelEmail, api.SubmissionChannelPortal
+	notSent := api.IssuesReportSendReasonNothingNew
+	refused := api.BrokerReportRefusalNothingNew
+	var unsendable api.SubmissionIssuesReportTargetSchema_RecipientRefusal
+	if err := unsendable.FromFileReportUnsendable(api.FileReportUnsendableRepliesSuppressed); err != nil {
+		t.Fatal(err)
+	}
+	held := &api.SubmissionBoardNotLoadedFileSchema{StoredItemID: 2, FileName: "held.csv", Channel: &email,
+		Sender: &api.UserInfoTinySchema{Email: "ann@broker.example"}, WaitingOn: api.Broker,
+		SenderAsk: &api.FileProgressSenderAskSchema{AskedAt: asked}}
+	latest := &api.SubmissionBoardFileSchema{StoredItemID: 1, FileName: "latest.csv", Channel: &portal}
+	rows := Rows([]Row{
+		{BoardStatus: api.SubmissionBoardStatusOnHold, NotLoadedFile: held, LatestFile: latest},
+		{BoardStatus: api.SubmissionBoardStatusReceived, NotLoadedFile: held, LatestFile: latest,
+			IssuesReportSentAt: &sent, IssuesReportWaitingReason: &notSent,
+			IssuesReportTarget: &api.SubmissionIssuesReportTargetSchema{StoredItemID: 1, BrokerFixableRowCount: 4,
+				Recipient: &api.UserInfoTinySchema{Email: "joe@broker.example"}, ReportRefusal: &refused,
+				RecipientRefusal: unsendable}},
+		{BoardStatus: api.SubmissionBoardStatusExpected},
+	})
+	cols := func(r RowDisplay) []string {
+		return []string{r.WaitingOn, r.SenderAsked, r.Channel, r.Sender, r.IssuesReportSent, r.IssuesReportWaiting,
+			r.ReportFileID, r.ReportRecipient, r.ReportRefusal, r.RecipientRefusal, r.BrokerFixableRows}
+	}
+	askedText, sentText := timeutil.FormatRelative(asked), timeutil.FormatRelative(sent)
+	for i, want := range [][]string{
+		{"broker", askedText, "email", "ann@broker.example", none, none, none, none, none, none, none},
+		{"broker", askedText, "portal", none, sentText, "nothing_new", "1", "joe@broker.example", "nothing_new",
+			"replies_suppressed", "4"},
+		{none, none, none, none, none, none, none, none, none, none, none},
+	} {
+		if got := cols(rows[i]); !reflect.DeepEqual(got, want) {
+			t.Errorf("row %d = %v, want %v", i, got, want)
+		}
+	}
+}
+
+// A target whose recipient refusal is null leaves RECIPIENT-REFUSAL "-".
+func TestRowsNullRecipientRefusal(t *testing.T) {
+	var target api.SubmissionIssuesReportTargetSchema
+	if err := json.Unmarshal([]byte(`{"stored_item_id":5,"file_name":"f.csv","broker_fixable_row_count":0,
+		"recipient":null,"recipient_refusal":null,"report_refusal":null}`), &target); err != nil {
+		t.Fatal(err)
+	}
+	row := Rows([]Row{{IssuesReportTarget: &target}})[0]
+	if row.RecipientRefusal != none || row.ReportRecipient != none || row.BrokerFixableRows != "0" {
+		t.Errorf("recipient refusal %q, recipient %q, fixable %q", row.RecipientRefusal, row.ReportRecipient, row.BrokerFixableRows)
+	}
+}
+
+// Open files and files waiting for their period are merged oldest first,
+// then split on whether they wait on the caller.
+func TestNeedsYou(t *testing.T) {
+	at := func(day int) time.Time { return time.Date(2026, 10, day, 0, 0, 0, 0, time.UTC) }
+	b := &Board{
+		OpenFiles: []api.SubmissionOpenFileSchema{
+			{StoredItemID: 3, FileName: "c.csv", BrokerName: "Cove", PeriodKey: "2026-10", CreatedAt: at(3), WaitingOn: api.You},
+			{StoredItemID: 4, FileName: "d.csv", BrokerName: "Dune", PeriodKey: "2026-10", CreatedAt: at(4), WaitingOn: api.Qluster},
+		},
+		FilesWaitingForPeriod: []api.SubmissionWaitingFileSchema{
+			{StoredItemID: 1, FileName: "a.csv", BrokerName: "Acme", CreatedAt: at(1), WaitingOn: api.You},
+			{StoredItemID: 2, FileName: "b.csv", BrokerName: "Bolt", CreatedAt: at(2), WaitingOn: api.Broker},
+		},
+	}
+	mine, others := NeedsYou(b)
+	ids := func(files []NeedsYouFile) (out []int) {
+		for _, f := range files {
+			out = append(out, f.StoredItemID)
+		}
+		return out
+	}
+	if !reflect.DeepEqual(ids(mine), []int{1, 3}) || !reflect.DeepEqual(ids(others), []int{2, 4}) {
+		t.Fatalf("mine %v, others %v", ids(mine), ids(others))
+	}
+	if got, want := NeedsYouLine(mine, others),
+		`2 files need you, oldest file/1 "a.csv" (Acme, waiting for its period); 2 files wait on a broker or Qluster`; got != want {
+		t.Errorf("NeedsYouLine = %q, want %q", got, want)
+	}
+	if got, want := NeedsYouLine(mine[1:], nil), `1 file needs you, oldest file/3 "c.csv" (Cove, 2026-10)`; got != want {
+		t.Errorf("NeedsYouLine = %q, want %q", got, want)
+	}
+	if got := NeedsYouLine(nil, nil); got != "" {
+		t.Errorf("NeedsYouLine with no files = %q", got)
+	}
+}
+
+func TestProposalsLine(t *testing.T) {
+	for n, want := range map[int]string{
+		0: "", 1: "1 change proposal awaits your review on this series", 3: "3 change proposals await your review on this series",
+	} {
+		if got := ProposalsLine(&Board{ChangeProposalsAwaitingReview: n}); got != want {
+			t.Errorf("ProposalsLine(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestDeliverableLines(t *testing.T) {
+	day := func(d int) openapi_types.Date {
+		return openapi_types.Date{Time: time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC)}
+	}
+	run, signed := 31, time.Now().Add(-50*time.Hour)
+	got := DeliverableLines(&Board{Deliverables: []api.SubmissionBoardDeliverableSchema{
+		{Name: "Pack", ReceiverLabel: "Lloyd's", State: api.DeliverableDueStateAtRisk, Due: day(5), AtRisk: day(1)},
+		{Name: "Bdx\x1b", State: api.DeliverableDueStateSignedOff, Due: day(5), AtRisk: day(1),
+			SignedOffRunID: &run, SignedOffAt: &signed},
+	}})
+	want := []string{
+		`Deliverable "Pack" to Lloyd's: at_risk, due 2026-12-05, at risk from 2026-12-01`,
+		`Deliverable "Bdx\\x1b": signed_off, due 2026-12-05, at risk from 2026-12-01, run 31 signed off ` +
+			timeutil.FormatRelative(signed),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("DeliverableLines =\n%q\nwant\n%q", got, want)
+	}
+}
+
+// ReportToSend skips a row with no target, no rows the broker can fix, a
+// refusal, a report already sent, or a send waiting for the rule approval.
+func TestReportToSend(t *testing.T) {
+	sent := time.Now()
+	refused := api.BrokerReportRefusalNothingNew
+	approval := api.IssuesReportSendReasonApprovalRequired
+	other := api.IssuesReportSendReasonError
+	var unsendable api.SubmissionIssuesReportTargetSchema_RecipientRefusal
+	if err := unsendable.FromFileReportUnsendable(api.FileReportUnsendableNoUploader); err != nil {
+		t.Fatal(err)
+	}
+	target := func(id, fixable int) *api.SubmissionIssuesReportTargetSchema {
+		return &api.SubmissionIssuesReportTargetSchema{StoredItemID: id, BrokerFixableRowCount: fixable}
+	}
+	withRefusal := target(3, 2)
+	withRefusal.ReportRefusal = &refused
+	withRecipientRefusal := target(4, 2)
+	withRecipientRefusal.RecipientRefusal = unsendable
+	rows := []Row{
+		{},
+		{IssuesReportTarget: target(2, 0)},
+		{IssuesReportTarget: withRefusal},
+		{IssuesReportTarget: withRecipientRefusal},
+		{IssuesReportTarget: target(5, 2), IssuesReportSentAt: &sent},
+		{IssuesReportTarget: target(6, 2), IssuesReportWaitingReason: &approval},
+		{IssuesReportTarget: target(7, 2), IssuesReportWaitingReason: &other},
+		{IssuesReportTarget: target(8, 2)},
+	}
+	if got := ReportToSend(rows); got == nil || got.StoredItemID != 7 {
+		t.Errorf("ReportToSend = %+v, want target 7", got)
+	}
+	if got := ReportToSend(rows[:6]); got != nil {
+		t.Errorf("ReportToSend = %+v, want nil", got)
 	}
 }

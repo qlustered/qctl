@@ -11,6 +11,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/apierror"
+	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/config"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/testutil"
@@ -29,6 +30,8 @@ func setupDataTestCommand() *cobra.Command {
 	rootCmd.PersistentFlags().Bool("allow-insecure-http", false, "")
 	rootCmd.PersistentFlags().CountP("verbose", "v", "") // CountP, not BoolP
 	rootCmd.PersistentFlags().StringP("org", "O", "", "")
+	// The real root's: an unknown or malformed flag exits 2.
+	rootCmd.SetFlagErrorFunc(cmdutil.FlagError)
 
 	getCmd := &cobra.Command{Use: "get"}
 	getCmd.AddCommand(NewDataCommand())
@@ -41,8 +44,8 @@ func sampleGetData() api.DataWithCellHistorySchema {
 	return api.DataWithCellHistorySchema{
 		DatasetName:    "users_quarantine_data",
 		Fields:         []string{"id", "email"},
-		Labels:         []string{"User ID", "Email"},
-		FieldTypes:     []api.FieldType{"integer", "text"},
+		Labels:         testutil.Ptrs("User ID", "Email"),
+		FieldTypes:     testutil.Ptrs[api.FieldType]("integer", "text"),
 		Results:        [][]interface{}{{float64(8943), "a@b.com"}},
 		TotalPageCount: 1,
 		TotalRows:      1,
@@ -206,9 +209,7 @@ func TestGetDataKeepsIntegersExact(t *testing.T) {
 }
 
 // TestGetDataStructuredOutputKeepsNulls pins -o json and -o yaml to the body:
-// api.DataWithCellHistorySchema has no null element in field_display_formats or labels, so
-// printing the decoded page turned the note column's format into
-// {"decimals": null, "kind": ""} and its label into "".
+// a null label and a null display format print as null.
 func TestGetDataStructuredOutputKeepsNulls(t *testing.T) {
 	const body = `{"dataset_name": "ledger", "fields": ["note", "price"],
   "labels": [null, "Price"], "field_types": ["Text", "Decimal"],
@@ -633,21 +634,18 @@ func TestGetDataMakesNoOverlayRequestByDefault(t *testing.T) {
 	}
 }
 
-// The two batch id->msg routes --include-issues hydrates from.
-const (
-	alertMsgsPath   = "/alerts-msgs-list/"
-	warningMsgsPath = "/warnings-msgs-list/"
-)
+// The batch id->msg route --include-issues hydrates from, for both severities.
+const alertMsgsPath = "/alerts-msgs-list/"
 
-// sampleIssueData is a quarantined page carrying both token columns: alert 8817
-// on the email cell, alert 8819 on the whole row, warning 55 on email.
+// sampleIssueData is a quarantined page carrying both token columns: blockers
+// 8817 on the email cell and 8819 on the whole row, warning 55 on email.
 func sampleIssueData() api.DataWithCellHistorySchema {
 	clean, bad := 1500, 24
 	return api.DataWithCellHistorySchema{
 		DatasetName:    "users_quarantine_data",
 		Fields:         []string{"id", "email", "alert_item_ids_", "warning_item_ids_"},
-		Labels:         []string{"User ID", "Email", "", ""},
-		FieldTypes:     []api.FieldType{"integer", "text", "text", "text"},
+		Labels:         testutil.Ptrs("User ID", "Email", "", ""),
+		FieldTypes:     testutil.Ptrs[api.FieldType]("integer", "text", "text", "text"),
 		Results:        [][]interface{}{{float64(8943), "a@b.com", []interface{}{"8817-email", "8819-"}, []interface{}{"55-email"}}},
 		TotalPageCount: 1,
 		TotalRows:      1,
@@ -664,16 +662,12 @@ func TestGetDataRendersIssueMarkersWithNoExtraRequest(t *testing.T) {
 		func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, sampleIssueData())
 		})
-	// Both message routes answer 200, so an unwanted hydration would SUCCEED
+	// The message route answers 200, so an unwanted hydration would SUCCEED
 	// and reach the render — leaving the request assertion below as the only
 	// thing that can catch it, rather than a 404 standing in for it.
 	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+alertMsgsPath,
 		func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, []api.AlertsMsgsListResponseSchema{})
-		})
-	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+warningMsgsPath,
-		func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusOK, []api.WarningsMsgsListResponseSchema{})
 		})
 
 	out, err := execData(t, []string{"1", "--is-bad-data"})
@@ -683,7 +677,8 @@ func TestGetDataRendersIssueMarkersWithNoExtraRequest(t *testing.T) {
 	for _, want := range []string{
 		"| User ID | Email | Issues |",
 		"| 8943 | a@b.com [A8817] [W55] | [A8817] email, [A8819] whole-row, [W55] email |",
-		"[A<id>] = alert <id> flagged that cell, or the whole row in the Issues column",
+		"[A<id>] = alert <id> flagged that cell as a blocker, or the whole row in the Issues column",
+		"[W<id>] = alert <id> flagged that cell as a warning, or the whole row in the Issues column",
 		"Add --include-issues for the message behind each [A<id>]/[W<id>].",
 	} {
 		if !strings.Contains(out, want) {
@@ -732,43 +727,48 @@ func TestGetDataJSONKeepsTheRawTokens(t *testing.T) {
 	}
 }
 
-// The happy path: one request per kind over the deduped ids of the page, and
-// the answers become a dictionary under the table.
+// The happy path: ONE request over the deduped ids of both token columns,
+// with no severity filter, and the answers become a dictionary under the
+// table. A severity filter would drop an issue whose severity was rerouted.
 func TestGetDataIncludeIssuesHydratesTheMessages(t *testing.T) {
 	mock := dataTestMock(t)
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data",
 		func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, sampleIssueData())
 		})
-	var gotAlertIDs, gotWarningIDs []int
+	var calls int
+	var gotIDs []int
+	var gotQuery string
 	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+alertMsgsPath,
 		func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			gotQuery = r.URL.RawQuery
 			var body api.AlertsMsgsListRequestSchema
 			_ = json.NewDecoder(r.Body).Decode(&body)
-			gotAlertIDs = body.Ids
+			gotIDs = body.Ids
 			testutil.RespondJSON(w, http.StatusOK, []api.AlertsMsgsListResponseSchema{
 				{ID: 8817, Msg: "Not a valid email"},
-			})
-		})
-	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+warningMsgsPath,
-		func(w http.ResponseWriter, r *http.Request) {
-			var body api.WarningsMsgsListRequestSchema
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			gotWarningIDs = body.Ids
-			testutil.RespondJSON(w, http.StatusOK, []api.WarningsMsgsListResponseSchema{
-				{ID: 55, Msg: "Anomalous value"},
+				{ID: 55, Msg: "Looks unusual"},
 			})
 		})
 
 	out, err := execData(t, []string{"1", "--is-bad-data", "--include-issues"})
 	if err != nil {
-		t.Fatalf("execute: %v\noutput:\n%s", err, out)
+		t.Fatalf("exit code = %d, err = %v\noutput:\n%s", qerrors.GetExitCode(err), err, out)
 	}
-	if len(gotAlertIDs) != 2 || gotAlertIDs[0] != 8817 || gotAlertIDs[1] != 8819 {
-		t.Errorf("alert ids = %v, want [8817 8819]", gotAlertIDs)
+	if calls != 1 {
+		t.Errorf("alerts-msgs-list calls = %d, want 1", calls)
 	}
-	if len(gotWarningIDs) != 1 || gotWarningIDs[0] != 55 {
-		t.Errorf("warning ids = %v, want [55]", gotWarningIDs)
+	if len(gotIDs) != 3 || gotIDs[0] != 55 || gotIDs[1] != 8817 || gotIDs[2] != 8819 {
+		t.Errorf("ids = %v, want [55 8817 8819]", gotIDs)
+	}
+	if strings.Contains(gotQuery, "severity") {
+		t.Errorf("the hydration request must not filter by severity, query = %q", gotQuery)
+	}
+	for _, req := range mock.Requests() {
+		if strings.Contains(req, "warnings-msgs-list") {
+			t.Errorf("the removed warnings route was called: %q", req)
+		}
 	}
 	for _, want := range []string{
 		"## ISSUES",
@@ -776,7 +776,7 @@ func TestGetDataIncludeIssuesHydratesTheMessages(t *testing.T) {
 		// The server answered nothing for 8819; the line says so rather than
 		// disappearing, which would read as "this alert has no message".
 		"- A8819: (no message returned by the server)",
-		"- W55: Anomalous value",
+		"- W55: Looks unusual",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q:\n%s", want, out)
@@ -789,12 +789,12 @@ func TestGetDataIncludeIssuesShowsConflictValuesInDisplayUnits(t *testing.T) {
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data", func(w http.ResponseWriter, _ *http.Request) {
 		page := sampleIssueData()
 		page.Fields[1] = "discount"
-		page.Labels[1] = "Discount"
+		page.Labels[1] = testutil.Ptr("Discount")
 		page.Results[0][1] = "0.13"
 		page.Results[0][2] = []any{"8817-discount", "8819-discount"}
 		page.Results[0][3] = nil
 		two := 2
-		page.FieldDisplayFormats = []api.DisplayFormat{{}, {Kind: api.DisplayFormatKindPercent, Decimals: &two}, {}, {}}
+		page.FieldDisplayFormats = []*api.DisplayFormat{{}, {Kind: api.DisplayFormatKindPercent, Decimals: &two}, {}, {}}
 		testutil.RespondJSON(w, http.StatusOK, page)
 	})
 	// These are the messages from atlas manual_override_conflict_alert and
@@ -820,9 +820,9 @@ func TestGetDataIncludeIssuesShowsConflictValuesInDisplayUnits(t *testing.T) {
 	}
 }
 
-// The msgs-list items carry the flag records against each alert and warning.
-// The dictionary names the submitters of the live ones on this page's rows,
-// per kind; a flag on another row, or a detached one, names nobody.
+// The msgs-list items carry the flag records against each alert, blocker or
+// warning. The dictionary names the submitters of the live ones on this page's
+// rows; a flag on another row, or a detached one, names nobody.
 func TestGetDataIncludeIssuesNamesTheFlaggers(t *testing.T) {
 	mock := dataTestMock(t)
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data",
@@ -839,12 +839,7 @@ func TestGetDataIncludeIssuesNamesTheFlaggers(t *testing.T) {
 				{"id": "6f1c2a7e-0000-4000-8000-000000000002", "row_id": 9999, "field_names": ["email"],
 				 "submitted_by": {"id": "6f1c2a7e-0000-4000-8000-0000000000bb", "email": "bo@x.com", "first_name": "Bo", "last_name": "Diaz"},
 				 "thread_id": null, "created_at": "2026-10-02T10:00:00Z", "retracted_at": null, "detached_at": null}
-			]}]`))
-		})
-	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+warningMsgsPath,
-		func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`[{"id": 55, "msg": "Anomalous value", "user_submitted_issues": [
+			]}, {"id": 55, "msg": "Looks unusual", "user_submitted_issues": [
 				{"id": "6f1c2a7e-0000-4000-8000-000000000003", "row_id": 8943, "field_names": [],
 				 "submitted_by": {"id": "6f1c2a7e-0000-4000-8000-0000000000cc", "email": "cy@x.com", "first_name": "Cy", "last_name": "Ng"},
 				 "thread_id": null, "created_at": "2026-10-01T10:00:00Z", "retracted_at": null, "detached_at": "2026-10-03T10:00:00Z"},
@@ -861,7 +856,7 @@ func TestGetDataIncludeIssuesNamesTheFlaggers(t *testing.T) {
 	for _, want := range []string{
 		"- A8817: Not a valid email — flagged by Ann Lee\n",
 		"- A8819: (no message returned by the server)\n",
-		"- W55: Anomalous value — flagged by dee@x.com\n",
+		"- W55: Looks unusual — flagged by dee@x.com\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q:\n%s", want, out)
@@ -872,70 +867,63 @@ func TestGetDataIncludeIssuesNamesTheFlaggers(t *testing.T) {
 	}
 }
 
-// Alert ids and warning ids are separate id spaces, served by separate routes.
-// One request carrying both would join alert 12 to warning 12's message.
-func TestGetDataIncludeIssuesAsksEachRouteOnlyAboutItsOwnKind(t *testing.T) {
-	mock := dataTestMock(t)
-	schema := sampleIssueData()
-	schema.Results = [][]interface{}{{
-		float64(8943), "a@b.com", []interface{}{"12-email"}, []interface{}{"12-email"},
-	}}
-	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data",
-		func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusOK, schema)
-		})
-	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+alertMsgsPath,
-		func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusOK, []api.AlertsMsgsListResponseSchema{{ID: 12, Msg: "alert twelve"}})
-		})
-	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+warningMsgsPath,
-		func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusOK, []api.WarningsMsgsListResponseSchema{{ID: 12, Msg: "warning twelve"}})
-		})
-
-	out, err := execData(t, []string{"1", "--is-bad-data", "--include-issues"})
-	if err != nil {
-		t.Fatalf("execute: %v\noutput:\n%s", err, out)
-	}
-	if !strings.Contains(out, "- A12: alert twelve") || !strings.Contains(out, "- W12: warning twelve") {
-		t.Errorf("the two id spaces must stay apart:\n%s", out)
-	}
-}
-
-// A kind with no ids on the page buys nothing, so it is not asked.
-func TestGetDataIncludeIssuesSkipsAKindWithNoIDs(t *testing.T) {
+// A clean page carries warning_item_ids_ only. Its [W<id>] markers still
+// hydrate through alerts-msgs-list, the one route for both severities.
+func TestGetDataIncludeIssuesHydratesAWarningOnlyPage(t *testing.T) {
 	mock := dataTestMock(t)
 	schema := sampleIssueData()
 	schema.Fields = []string{"id", "email", "warning_item_ids_"}
-	schema.Labels = []string{"User ID", "Email", ""}
+	schema.Labels = testutil.Ptrs("User ID", "Email", "")
 	schema.Results = [][]interface{}{{float64(8943), "a@b.com", []interface{}{"55-email"}}}
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data",
 		func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, schema)
 		})
-	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+warningMsgsPath,
-		func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusOK, []api.WarningsMsgsListResponseSchema{{ID: 55, Msg: "Anomalous value"}})
+	var gotIDs []int
+	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+alertMsgsPath,
+		func(w http.ResponseWriter, r *http.Request) {
+			var body api.AlertsMsgsListRequestSchema
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			gotIDs = body.Ids
+			testutil.RespondJSON(w, http.StatusOK, []api.AlertsMsgsListResponseSchema{{ID: 55, Msg: "Looks unusual"}})
 		})
-	// The alert route answers 200 as well: a spurious call must fail this test
-	// on the assertion below, not on a 404 that would also fire if the call
-	// were made for some entirely different reason.
+
+	out, err := execData(t, []string{"1", "--include-issues"})
+	if err != nil {
+		t.Fatalf("exit code = %d, err = %v\noutput:\n%s", qerrors.GetExitCode(err), err, out)
+	}
+	if len(gotIDs) != 1 || gotIDs[0] != 55 {
+		t.Errorf("ids = %v, want [55]", gotIDs)
+	}
+	if !strings.Contains(out, "- W55: Looks unusual") {
+		t.Errorf("missing the warning message:\n%s", out)
+	}
+}
+
+// A page with no issue ids buys nothing, so the message route is not asked.
+func TestGetDataIncludeIssuesSkipsAPageWithNoIDs(t *testing.T) {
+	mock := dataTestMock(t)
+	schema := sampleIssueData()
+	schema.Results = [][]interface{}{{float64(8943), "a@b.com", nil, nil}}
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/data",
+		func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, schema)
+		})
+	// The route answers 200: a spurious call must fail this test on the
+	// assertion below, not on a 404 that would also fire for another reason.
 	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/1"+alertMsgsPath,
 		func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, []api.AlertsMsgsListResponseSchema{})
 		})
 
-	out, err := execData(t, []string{"1", "--include-issues"})
+	out, err := execData(t, []string{"1", "--is-bad-data", "--include-issues"})
 	if err != nil {
-		t.Fatalf("execute: %v\noutput:\n%s", err, out)
+		t.Fatalf("exit code = %d, err = %v\noutput:\n%s", qerrors.GetExitCode(err), err, out)
 	}
 	for _, req := range mock.Requests() {
-		if strings.Contains(req, "alerts-msgs-list") {
-			t.Errorf("a clean page has no alert ids to ask about; saw %q", req)
+		if strings.Contains(req, "msgs-list") {
+			t.Errorf("a page with no issue ids has nothing to ask about; saw %q", req)
 		}
-	}
-	if !strings.Contains(out, "- W55: Anomalous value") {
-		t.Errorf("missing the warning message:\n%s", out)
 	}
 }
 
@@ -967,7 +955,7 @@ func TestGetDataRejectsIncludeIssuesWithJSON(t *testing.T) {
 	}
 }
 
-// The msgs-list routes need alert:list / warning:list, which get_data does not.
+// The msgs-list route needs alert:list, which get_data does not.
 // The flag was explicitly asked for, so a refusal fails the command rather than
 // rendering a page whose missing dictionary would read as "no messages".
 func TestGetDataFailsWhenIssueHydrationIsForbidden(t *testing.T) {
@@ -1011,7 +999,7 @@ func sampleReservedData() api.DataWithCellHistorySchema {
 			"data_source_model_id", "version_id_", "passes_validation_",
 			"cell_overrides_", "rule_run_id_", "email", "amount",
 		},
-		Labels: make([]string, 20),
+		Labels: make([]*string, 20),
 		Results: [][]interface{}{{
 			float64(8943), float64(12), float64(1), "9f2ac41b7d5e",
 			nil, []interface{}{"55-email"}, []interface{}{"8817-email"},
@@ -1021,7 +1009,7 @@ func sampleReservedData() api.DataWithCellHistorySchema {
 			nil, float64(77), "a@b.com", float64(42),
 		}},
 		// A decided row carries a reason too; Row State prints only the decision.
-		ApprovalHoldReasons: &[]api.ApprovalHoldReason{api.ApprovalHoldReasonReviewPolicy},
+		ApprovalHoldReasons: testutil.Ptr(testutil.Ptrs[api.ApprovalHoldReason](api.ApprovalHoldReasonReviewPolicy)),
 		TotalPageCount:      1,
 		TotalRows:           1,
 		CleanRowsCount:      &clean,
@@ -1053,6 +1041,25 @@ func TestGetDataRowStateShowsTheApprovalHold(t *testing.T) {
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("payload missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestGetDataRowStateMarksPlaceholderRows(t *testing.T) {
+	body := `{"dataset_name": "orders", "fields": ["id", "email"],
+  "results": [[1, "current@example.com"], [2, "old@example.com"], [3, "unknown@example.com"]],
+  "placeholders": [null, {"source_dataset_id": 12, "source_period": "Oct 2026"},
+                   {"source_dataset_id": 13, "source_period": null}],
+  "total_page_count": 1, "total_rows": 3, "placeholder_rows_count": 2}`
+	out := runData(t, []string{"1", "--is-bad-data"}, serveBody([]byte(body)))
+	for _, tc := range []struct{ cell, want string }{
+		{"Row State", "| id | email | Row State |"},
+		{"current@example.com", "| 1 | current@example.com | - |"},
+		{"old@example.com", "| 2 | old@example.com | placeholder=Oct 2026 |"},
+		{"unknown@example.com", "| 3 | unknown@example.com | placeholder |"},
+	} {
+		if got := tableLineContaining(out, tc.cell); got != tc.want {
+			t.Errorf("table line for %q = %q, want %q", tc.cell, got, tc.want)
 		}
 	}
 }

@@ -213,6 +213,12 @@ var classifications = map[string]Classification{
 	"SERIES_SOURCE_FILES_IN_TABLE": {Hint: seriesSourceFilesHint},
 
 	// atlas capi/capi/controllers/table_series_controller.py
+	// _refuse_leaving_with_period_rules_async, with context.dataset_rules
+	// [{id, instance_name}]: the table's rules, neither disabled nor deleted,
+	// that check dates against its period.
+	"TABLE_HAS_PERIOD_RULES": {Hint: tableHasPeriodRulesHint},
+
+	// atlas capi/capi/controllers/table_series_controller.py
 	// delete_series_async: no context; the message names each revision.
 	// Bindings change, and a revision is deleted, only while it is a draft
 	// (capi/capi/controllers/deliverable_view_controller.py require_draft and
@@ -259,6 +265,41 @@ var classifications = map[string]Classification{
 	// atlas capi/capi/controllers/cell_override_dispatch.py _raise_row_deleted,
 	// with context.deleted_row_ids [{id, row_delete_id}].
 	CodeRowDeleted: {Hint: rowDeletedHint},
+
+	// atlas cettings/cettings/controllers/validation_evidence.py, the
+	// RULE_VALIDATION_REQUIRED raise, with context {validation_evidence,
+	// dry_run_job_id}. Its suggestions name the frontend's Validate button
+	// and the HTTP route.
+	CodeRuleValidationRequired: {Hint: ruleValidationRequiredHint},
+}
+
+// CodeRuleValidationRequired is the 409 refusing to enable a table rule whose
+// validation evidence does not cover its current configuration.
+const CodeRuleValidationRequired = "RULE_VALIDATION_REQUIRED"
+
+const (
+	ruleValidationRequiredStart = "Start the validation dry run with `qctl table-rule validate <rule> --table <table> --wait`, " +
+		"then enable the rule once it passes."
+	ruleValidationRequiredFallback = "Unless the rule's validation is already queued or running, start it with " +
+		"`qctl table-rule validate <rule> --table <table> --wait`, then enable the rule once it passes."
+)
+
+// ruleValidationRequiredHint names `qctl table-rule validate`: as the next
+// step when the error's context.validation_evidence is none, failed or stale,
+// not at all when it is any other value, and conditionally when the context
+// carries none.
+func ruleValidationRequiredHint(e *OperationalError) string {
+	var ctx struct {
+		ValidationEvidence string `json:"validation_evidence"`
+	}
+	if json.Unmarshal(e.Context, &ctx) != nil || ctx.ValidationEvidence == "" {
+		return ruleValidationRequiredFallback
+	}
+	switch ctx.ValidationEvidence {
+	case "none", "failed", "stale":
+		return ruleValidationRequiredStart
+	}
+	return ""
 }
 
 // CodeRowDeleted is the 409 refusing a request that names a deleted row.
@@ -426,6 +467,33 @@ func seriesSourceFilesHint(e *OperationalError) string {
 		return "Inspect the cloud sources whose files keep this table in its series:" + commands
 	}
 	return "Inspect the cloud sources named in the message with `qctl describe cloud-source <id>`; their files keep this table in its series."
+}
+
+func tableHasPeriodRulesHint(e *OperationalError) string {
+	const disable = "Disable each rule: apply its TableRule manifest with `spec.state: disabled`, then retry"
+	var ctx struct {
+		DatasetRules []struct {
+			ID           string `json:"id"`
+			InstanceName string `json:"instance_name"`
+		} `json:"dataset_rules"`
+	}
+	if json.Unmarshal(e.Context, &ctx) != nil {
+		ctx.DatasetRules = nil
+	}
+	var b strings.Builder
+	for _, rule := range ctx.DatasetRules {
+		if rule.ID == "" {
+			continue
+		}
+		fmt.Fprintf(&b, "\n  qctl get table-rule %s --table-id <table> -o yaml", rule.ID)
+		if rule.InstanceName != "" {
+			fmt.Fprintf(&b, " # %q", rule.InstanceName)
+		}
+	}
+	if b.Len() == 0 {
+		return disable + ". `qctl get table-rule <id> --table-id <table> -o yaml` writes the manifest of a rule the message names."
+	}
+	return disable + ":" + b.String()
 }
 
 func seriesSourceCommands(e *OperationalError, verb string) string {

@@ -1301,7 +1301,7 @@ func sampleSuggestion(state api.SuggestionState) api.DatasetRuleSuggestionSchema
 		ID:                    uuid.MustParse(testSuggestionID),
 		Action:                api.SuggestionActionUpdate,
 		State:                 state,
-		Source:                api.User,
+		Source:                api.SuggestionSourceUser,
 		DatasetID:             1,
 		InstanceName:          "email_check",
 		OrganizationID:        uuid.MustParse(testOrgID),

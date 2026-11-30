@@ -90,7 +90,6 @@ spec:
   data_loading_process: append
   backup_settings_id: 1
   backup_key_format: "{dataset_id}/{data_source_id}"
-  anomaly_threshold: 10
   max_retry_count: 2
   max_tries_to_fix_json: 1
 `

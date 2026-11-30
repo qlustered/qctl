@@ -128,7 +128,7 @@ func sampleProfilingJobTinyForRun() api.TrainingJobTinySchema {
 		DatasetName:     "test-dataset",
 		SettingsModelID: 10,
 		State:           state,
-		Step:            api.Analysis,
+		Step:            api.TrainingJobStepAnalysis,
 		UpdatedAt:       updatedAt,
 	}
 }

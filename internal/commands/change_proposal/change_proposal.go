@@ -1,7 +1,6 @@
 // Package change_proposal implements the `qctl change-proposal` command group:
 // the author and approver verbs on a change proposal, and the helpers
-// `qctl alert propose`, `qctl warning propose` and `qctl table-rule propose`
-// share.
+// `qctl alert propose` and `qctl table-rule propose` share.
 package change_proposal //nolint:revive // Package name mirrors the hyphenated command.
 
 import (
@@ -15,12 +14,12 @@ func NewCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "change-proposal",
 		Short: "Edit, submit, withdraw, approve, reject or request changes on a change proposal",
-		Long: `Act on a change proposal: an alert or warning resolution, or a change to a
+		Long: `Act on a change proposal: an alert resolution, or a change to a
 table rule's params, written by one person and applied only when an approver
 approves it.
 
 Typical flow for an author (or an AI agent driving one):
-  1. qctl alert propose <alert-id> --action <action>     # or: qctl warning propose
+  1. qctl alert propose <alert-id> --action <action>     # a blocker or a warning
      or: qctl table-rule propose <rule> --table <table> --set-param <key>=<value>
   2. qctl get change-proposals --mine
   3. qctl describe change-proposal <proposal-id>         # state, payload, review, next actions

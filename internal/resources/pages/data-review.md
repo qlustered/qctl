@@ -128,6 +128,8 @@ signature: 890a9eb
 
 ## GOTCHAS
 
+- `data-review request` refuses a batch containing a live placeholder row before creating any review or submission group. Atlas returns HTTP 409 `PLACEHOLDER_ROW_REFUSED` (exit 2) with the IDs in `detail.context.placeholder_row_ids`. [backend]
+- `data-review approve` leaves a review of a live placeholder untouched and reports its review ID in `skipped` with `error_code: PLACEHOLDER_ROW_REFUSED`. The server returns HTTP 200 and processes the other eligible reviews. qctl exits 1 for this skip, including when every review is skipped for this reason. [backend]
 - `close` refuses another reviewer's standing whole-row reject with `REVIEW_HAS_STANDING_REJECT` (409); `context.data_review_ids` names the blocking reviews. The rejecting reviewer must approve or withdraw their reject before retrying. [backend]
 
 - `close` maps `REVIEW_HAS_STANDING_REJECT` (409) to exit 2, lists the affected review IDs with `qctl describe data-review <id>` hints, and asks each rejecting reviewer to run `qctl data-review approve <review-id>` or `qctl data-review withdraw <review-id>` before retrying.

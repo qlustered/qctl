@@ -34,13 +34,11 @@ const proposalJSON = `{
 	"operation":"alert_resolve",
 	"state":"pending_review",
 	"alert_item_id":42,
-	"warning_item_id":null,
 	"dataset_id":7,
 	"data_source_model_id":3,
 	"dataset_rule_id":null,
 	"payload":{"action":"add_value","value":9007199254740993},
 	"addressed_alert_item_ids":[42,43],
-	"addressed_warning_item_ids":[],
 	"allowed_actions":["approve","reject","request_changes"],
 	"author_ids":["99999999-0000-0000-0000-000000000001"],
 	"created_by_id":"99999999-0000-0000-0000-000000000001",
@@ -96,7 +94,7 @@ func (s *seen) assertReached(t *testing.T) {
 func intPtr(i int) *int { return &i }
 
 func TestListEncodesEveryFilter(t *testing.T) {
-	op := api.ChangeReviewOperationWarningResolve
+	op := api.ChangeReviewOperationDatasetRulePatch
 	cases := []struct {
 		name   string
 		params ListParams
@@ -117,7 +115,7 @@ func TestListEncodesEveryFilter(t *testing.T) {
 		}, url.Values{
 			"state":            {"executed"},
 			"dataset_id":       {"7"},
-			"operation":        {"warning_resolve"},
+			"operation":        {"dataset_rule_patch"},
 			"reviewable_by_me": {"true"},
 			"authored_by_me":   {"true"},
 			"limit":            {"25"},

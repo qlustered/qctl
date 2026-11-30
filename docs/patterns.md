@@ -118,14 +118,14 @@ qctl
 ├── describe            alert, backup-settings, change-proposal, cloud-source, comment-thread,
 │                       composite-dry-run-job, composite-run-job, data-review, deliverable,
 │                       deliverable-revision, deliverable-run, destination, dry-run-job,
-│                       duplicate-group, error-incident, file, ingestion-job, privilege-request,
-│                       profiling-job, queue-message, row, rule, rule-merge, rule-review,
-│                       rule-run-replay, rule-suggestion, standard-field, table, table-kind,
-│                       table-rule, table-schema, table-series, warning
+│                       duplicate-group, error-incident, file, inbound-email, ingestion-job,
+│                       privilege-request, profiling-job, queue-message, row, rule, rule-merge,
+│                       rule-review, rule-run, rule-run-replay, rule-suggestion, standard-field,
+│                       table, table-kind, table-rule, table-schema, table-series
 ├── diff                -f <file>
 ├── disable             cloud-source, email-intake, rule
 ├── docs
-├── download            alert-report, data, deliverable-run, file, issues-report
+├── download            alert-report, data, deliverable-run, file, inbound-email, issues-report
 ├── duplicate-group     allow, allow-all, approve, comment, disagree, dismiss, keep-one, mark,
 │                       not-duplicates, reapply, respond, retract, share, stop-series, withdraw,
 │                       withdraw-response
@@ -141,16 +141,16 @@ qctl
 │                       deliverable, deliverable-revisions, deliverable-run, deliverable-runs,
 │                       deliverables, destinations, dropped-lines, dry-run-job, dry-run-jobs,
 │                       duplicate-groups, email-senders, error-incidents, files, history,
-│                       ingestion-jobs, latest-alert, linked-table, notification-preferences,
-│                       notifications, orgs, pii-access-requests, pii-grants, privilege-audit,
-│                       privilege-requests, profiling-jobs, queue-messages, rule, rule-ignores,
-│                       rule-review-policy, rule-reviews, rule-revisions, rule-suggestions,
-│                       rule-upgrades, rules, slack-config, soft-deleted-tables, standard-field,
+│                       inbound-emails, ingestion-jobs, latest-alert, linked-table,
+│                       notification-preferences, notifications, orgs, pii-access-requests,
+│                       pii-grants, privilege-audit, privilege-requests, profiling-jobs,
+│                       queue-messages, rule, rule-ignores, rule-review-policy, rule-reviews,
+│                       rule-revisions, rule-runs, rule-suggestions, rule-upgrades, rules,
+│                       slack-config, soft-deleted-tables, standard-field,
 │                       standard-field-suggestions, standard-fields, submission-statuses, table,
 │                       table-config, table-kind, table-kind-suggestions, table-kinds,
 │                       table-members, table-rule, table-rules, table-schema, table-series,
-│                       table-series-suggestion, tables, tables-overview, value-recommendations,
-│                       warnings
+│                       table-series-suggestion, tables, tables-overview, value-recommendations
 ├── guide               [topic]
 ├── info
 ├── inspect             composite-dry-run-job, deliverable, dry-run-job
@@ -163,7 +163,7 @@ qctl
 ├── queue-message       resurrect, resurrect-dead, retire, retry
 ├── redo                cloud-source, destination, table
 ├── rekey               linked-table
-├── reveal              alert, cell, warning
+├── reveal              alert, cell
 ├── review              approve, assign, audit, close, comment, delete-comment, edit-comment,
 │                       link-dry-run, re-request, reject, reopen, request, request-changes,
 │                       unassign, withdraw
@@ -181,13 +181,13 @@ qctl
 ├── submit              rules, table-kinds
 ├── suggestion          accept, dismiss, edit
 ├── table-member        leave, remove, set-permission
-├── table-rule          move, propose, recheck-clean-rows, test-filter
-├── table-series        approve-rules, delete-period, lock, recreate-period, unlock
+├── table-rule          move, propose, recheck-clean-rows, test-filter, validate
+├── table-series        approve-rules, delete-period, lock, preview-key-columns,
+│                       recreate-period, request-rule-approval, unlock
 ├── undelete            cloud-source, deliverable, file, table
 ├── undo                cloud-source, destination, table
 ├── upload              deliverable-template, file
-├── version
-└── warning             propose, resolve, retract, submit
+└── version
 ```
 <!-- END GENERATED: command-tree -->
 
@@ -884,8 +884,8 @@ Fetches a single table rule (dataset rule) by instance name, short ID, or full U
 - Uses `dataset_rules.NewClient()` (error-returning constructor)
 - Resolves via `client.ResolveDatasetRuleID()` → `client.GetDatasetRuleDetail()`
 - Output:
-  - `table` (default): `tableui.PrintFromCmd` with `dataset_rules.DetailToDisplay()`; default columns: `instance_name,release,state,severity,short_id`; `-v` swaps `short_id` for `id,created_at,updated_at`
-  - `json`/`yaml`: `dataset_rules.APIResponseToManifest(detail)` — produces kind: TableRule manifest
+  - `table` (default): `tableui.PrintFromCmd` with `dataset_rules.DetailToDisplay()`; `newer_release` is populated when the server reports `newer_release_available`.
+  - `json`/`yaml`: `dataset_rules.APIResponseToManifest(detail)` produces a `TableRule` manifest. Its read-only status includes `newer_release_available`, `newest_release` and `newest_revision_id`.
 
 ### describe table-rule \<name-or-id\> (`internal/commands/describe/table_rule.go`)
 
@@ -1186,7 +1186,6 @@ Examples:
 - `GET /api/orgs/{orgID}/destinations` — list destinations
 - `GET /api/orgs/{orgID}/ingestion_jobs` — list ingestion jobs
 - `GET /api/orgs/{orgID}/alert_items` — list alerts
-- `GET /api/orgs/{orgID}/warnings` — list warnings
 - `GET /api/orgs/{orgID}/error_incidents` — list error incidents
 - `GET /api/orgs/{orgID}/rule_families` — list rule families
 - `GET /api/orgs/{orgID}/rule-revisions` — list rule revisions
@@ -1245,8 +1244,7 @@ parallel-array response needs specialized alignment, annotations, and aliasing.
   `full_values`, `oauth_session`, `alert_item_id`. `page`/`limit` default to 1/20; all others stay nil
   unless set. Adding a backend parameter yields a flag automatically — no hand-maintained mapping.
   The denylist governs DERIVATION, not the flag set: `alert_item_id` is on it because oapi-codegen
-  emits its `int | str` union as an inline anonymous struct that cannot be built outside
-  `package api` and panics the generated request builder, yet `--alert-item-id` is a flag on both
+  emits its `int | str` union as a struct, which `KindForField` cannot derive, yet `--alert-item-id` is a flag on both
   `get data` and `download data` — hand-registered by `internal/paramflags/alertitem.go` and put on
   the wire by `datasets.WithAlertItemID`, a `RequestEditorFn` that appends the query parameter
   (`internal/datasets/alert_item_filter.go`). `paramflags.AlertItemIDFilter` reads it back and

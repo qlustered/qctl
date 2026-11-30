@@ -22,13 +22,13 @@ func newApproveCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "approve <proposal-id>",
 		Short: "Approve a pending_review proposal, which runs its resolution or params patch as you",
-		Long: `Approve a pending_review proposal. Approving runs the proposed alert or
-warning resolution, or a rule-param proposal's params patch, as you, the
+		Long: `Approve a pending_review proposal. Approving runs the proposed alert
+resolution, or a rule-param proposal's params patch, as you, the
 approver, under your role and the table's change review policy, and the
 proposal ends executed or execution_failed.
 
 approve reads the proposal first and prints what it would run: the payload as
-the AlertResolution or WarningResolution manifest it carries (for a rule-param
+the AlertResolution manifest it carries (for a rule-param
 proposal, the params it patches the rule with), and the server's review of it
 now (whether it still applies, what would refuse it, what it changes and how
 that moved since it went to review; for a rule-param proposal, whether your
@@ -58,7 +58,7 @@ approver_table_access, no_approval, approved_params_differ,
 rule_set_differs). The target line shows the rule's state and params.
 
 An executed keyword-resolution proposal can stage a rule suggestion while the
-alert or warning stays open. qctl prints what decides the suggestion.
+alert stays open. qctl prints what decides the suggestion.
 Applying it also resolves the issue when the keyword is the issue's own value
 and the applied rule still allows it; if the issue is still open once the
 keyword is live, resolve it with the same payload shown above. A revalidation
@@ -156,7 +156,6 @@ func approvePreview(d *change_proposals.Detail) string {
 		fmt.Fprintf(&b, "Table: table-id %d\n", *p.DatasetID)
 	}
 	fmt.Fprintf(&b, "Addressed alerts: %s\n", refs("alert", p.AddressedAlertItemIds))
-	fmt.Fprintf(&b, "Addressed warnings: %s\n", refs("warning", p.AddressedWarningItemIds))
 	b.WriteString(change_proposals.DependsOnLine(p))
 	b.WriteString(change_proposals.NoteLine(p))
 	change_proposals.WritePayload(&b, p)
@@ -320,8 +319,6 @@ func explainApproveError(cmd *cobra.Command, ctx *cmdutil.CommandContext, client
 			alert = nil
 		}
 		err = resolveexplain.Alert(ctx, err, alert, action)
-	case p.Operation == api.ChangeReviewOperationWarningResolve:
-		err = resolveexplain.Warning(err, nil, action)
 	}
 	fresh, getErr := client.Get(cmd.Context(), token, p.ID)
 	if getErr != nil {

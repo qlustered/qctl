@@ -149,27 +149,27 @@ func TypedRunParams(params RunParams) (map[string]api.RunParameterValue, error) 
 		var text string
 		switch v := value.(type) {
 		case nil:
-			typed[name] = api.RunParameterValue{Type: api.Null}
+			typed[name] = api.RunParameterValue{Type: api.RunParameterValueTypeNull}
 			continue
 		case string:
-			kind, text = api.String, v
+			kind, text = api.RunParameterValueTypeString, v
 		case bool:
-			kind, text = api.Boolean, "False"
+			kind, text = api.RunParameterValueTypeBoolean, "False"
 			if v {
 				text = "True"
 			}
 		case int:
-			kind, text = api.Integer, strconv.Itoa(v)
+			kind, text = api.RunParameterValueTypeInteger, strconv.Itoa(v)
 		case int64:
-			kind, text = api.Integer, strconv.FormatInt(v, 10)
+			kind, text = api.RunParameterValueTypeInteger, strconv.FormatInt(v, 10)
 		case uint64:
-			kind, text = api.Integer, strconv.FormatUint(v, 10)
+			kind, text = api.RunParameterValueTypeInteger, strconv.FormatUint(v, 10)
 		case json.Number:
 			f, err := strconv.ParseFloat(string(v), 64)
 			if err != nil {
 				return nil, fmt.Errorf("parameter %q: %w", name, err)
 			}
-			kind, text = api.Float, pythonFloatRepr(f)
+			kind, text = api.RunParameterValueTypeFloat, pythonFloatRepr(f)
 		default:
 			return nil, fmt.Errorf("parameter %q: unsupported value type %T", name, value)
 		}

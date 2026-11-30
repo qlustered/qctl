@@ -26,7 +26,6 @@ var changeReviewCodes = map[string]bool{
 // The change review operations a hint names a command for.
 const (
 	OperationAlertResolve     = "alert_resolve"
-	OperationWarningResolve   = "warning_resolve"
 	OperationDatasetRulePatch = "dataset_rule_patch"
 	// OperationDataReviewApprove governs data review approvals and every
 	// duplicate-group reviewer route; none of them has a proposal path.
@@ -152,9 +151,6 @@ func changeProposalRequiredHint(e *OperationalError) string {
 	case OperationAlertResolve:
 		return "Propose the resolution for review instead: `qctl alert propose <alert-id> --action <action>`, " +
 			"or `qctl alert propose -f <file>` with the AlertResolution manifest."
-	case OperationWarningResolve:
-		return "Propose the resolution for review instead: `qctl warning propose <warning-id> --action <action>`, " +
-			"or `qctl warning propose -f <file>` with the WarningResolution manifest."
 	case OperationDatasetRulePatch:
 		return "Propose the params change for review instead: " +
 			"`qctl table-rule propose <rule> --table-id <id> --set-param <key>=<value>`."
@@ -162,7 +158,7 @@ func changeProposalRequiredHint(e *OperationalError) string {
 		return "This change has no proposal path: someone whose role the policy lists must make it. " +
 			changeReviewPolicyPointer(OperationDataReviewApprove)
 	}
-	return "Propose the change for review instead, with `qctl alert propose`, `qctl warning propose` or `qctl table-rule propose`."
+	return "Propose the change for review instead, with `qctl alert propose` or `qctl table-rule propose`."
 }
 
 func changeReviewPolicyDeniedHint(e *OperationalError) string {

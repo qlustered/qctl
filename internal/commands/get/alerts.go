@@ -3,6 +3,7 @@ package get
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,28 +22,44 @@ import (
 var validAlertSortFields = []string{
 	"id", "dataset_name", "dataset_id", "data_source_model_id",
 	"data_source_model_name", "issue_type", "count", "msg", "created_at", "resolved_at",
-	"resolvable_by_user", "resolve_after_migration", "impact_score",
+	"resolvable_by_user", "resolve_after_migration", "impact_score", "assigned_user",
 }
+
+// alertSeverities are the values --severity accepts.
+var alertSeverities = []api.IssueSeverity{api.IssueSeverityBlocker, api.IssueSeverityWarning}
 
 // NewAlertsCommand creates the get alerts command
 func NewAlertsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "alerts",
 		Short: "List alerts",
-		Long: `List alerts in the current organization.
+		Long: `List alerts in the current organization, blockers and warnings alike; the
+SEVERITY column says which. --severity blocker|warning narrows to one.
+
+Row-level blockers belong to quarantined rows and are hidden unless
+--is-row-level, --file-id or --rule asks for them. Warnings are always row
+level and always listed, so --severity warning with --is-row-level=false is
+refused.
 
 Use --series with an exact table-series name or UUID. Combined with --table or
 --table-id, the filters intersect: a table outside the series returns no alerts.
 Locked periods hide unresolved alerts except series_file_routing and late_file
 alerts. A late_file alert's period is the period_key column (--columns).
 
-Use --file-id to list the row-level alerts on one file's live quarantined rows.
+Use --file-id to list the row-level alerts with a live row from one file:
+blockers on its quarantined rows, warnings on its quarantined or clean rows.
 It sends is_row_level=true, and each count is exact for that file.
 
 Use --rule to list the alerts one table rule raised. A full UUID or r-* alias
 needs no table; an instance name or short ID needs --table or --table-id. With
 --rule the server stops hiding row-level and resolve-after-migration alerts;
---is-row-level and --resolve-after-migration still narrow explicitly.`,
+--is-row-level and --resolve-after-migration still narrow explicitly.
+
+Use --addressable with --rule to list the issues that
+'table-rule propose --also-alert' may name: the rule's unresolved blockers and
+warnings, less the warnings on a live clean row. It sends resolved=false.
+Issues another live proposal holds are still listed; add
+--has-change-proposal=false to drop them.`,
 		Annotations: catalog.For("alert"),
 		Args:        cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -136,7 +153,7 @@ func printAlertSeries(cmd *cobra.Command, series *api.TableSeriesTinySchema) {
 func printAlertFileScope(cmd *cobra.Command, fileID *int) {
 	if fileID != nil && isTableFormat(cmd) {
 		fmt.Fprintf(cmd.ErrOrStderr(),
-			"Counts are exact for file %d: each is how many of its live quarantined rows carry the alert.\n", *fileID)
+			"Counts are exact for file %d: each is how many of its live rows, quarantined or clean, carry the alert.\n", *fileID)
 	}
 }
 
@@ -194,6 +211,9 @@ func parseAlertFilters(cmd *cobra.Command, params *alerts.GetAlertsParams) error
 		resolved, _ := cmd.Flags().GetBool("resolved")
 		params.Resolved = &resolved
 	}
+	if err := parseAlertAddressable(cmd, params); err != nil {
+		return err
+	}
 	if err := parseAlertIssueTypes(cmd, params); err != nil {
 		return err
 	}
@@ -204,17 +224,13 @@ func parseAlertFilters(cmd *cobra.Command, params *alerts.GetAlertsParams) error
 	if haveDatasetID {
 		params.DatasetID = &datasetID
 	}
-	if err := rejectIsMutedWithIsRowLevel(cmd); err != nil {
+	if err := parseAlertRowLevel(cmd, params); err != nil {
 		return err
 	}
-	if cmd.Flags().Changed("is-row-level") {
-		isRowLevel, _ := cmd.Flags().GetBool("is-row-level")
-		params.IsRowLevel = &isRowLevel
-	} else if cmd.Flags().Changed("is-muted") {
-		isMuted, _ := cmd.Flags().GetBool("is-muted")
-		params.IsRowLevel = &isMuted
-	}
 	if err := applyAlertFileFilter(cmd, params); err != nil {
+		return err
+	}
+	if err := parseAlertSeverityAndSource(cmd, params); err != nil {
 		return err
 	}
 	if cmd.Flags().Changed("resolvable-by-user") {
@@ -229,6 +245,68 @@ func parseAlertFilters(cmd *cobra.Command, params *alerts.GetAlertsParams) error
 	return err
 }
 
+// parseAlertRowLevel sets IsRowLevel from --is-row-level or its hidden alias
+// --is-muted; passing both is bad usage (exit 2).
+func parseAlertRowLevel(cmd *cobra.Command, params *alerts.GetAlertsParams) error {
+	if err := rejectIsMutedWithIsRowLevel(cmd); err != nil {
+		return err
+	}
+	if cmd.Flags().Changed("is-row-level") {
+		isRowLevel, _ := cmd.Flags().GetBool("is-row-level")
+		params.IsRowLevel = &isRowLevel
+	} else if cmd.Flags().Changed("is-muted") {
+		isMuted, _ := cmd.Flags().GetBool("is-muted")
+		params.IsRowLevel = &isMuted
+	}
+	return nil
+}
+
+// parseAlertSeverityAndSource sets DataSourceModelID from --data-source-id and
+// Severity from --severity, and must run after IsRowLevel is set. A
+// non-positive id, an unknown severity, or warning with is_row_level=false is
+// bad usage (exit 2).
+func parseAlertSeverityAndSource(cmd *cobra.Command, params *alerts.GetAlertsParams) error {
+	dataSourceID, haveDataSourceID, err := cmdutil.PositiveIDFlag(cmd, "data-source-id")
+	if err != nil {
+		return err
+	}
+	if haveDataSourceID {
+		params.DataSourceModelID = &dataSourceID
+	}
+	if !cmd.Flags().Changed("severity") {
+		return nil
+	}
+	raw, _ := cmd.Flags().GetString("severity")
+	severity := api.IssueSeverity(raw)
+	if !slices.Contains(alertSeverities, severity) {
+		return qerrors.NewBadUsagef("invalid --severity %q (expected one of: %s)", raw, severityNames())
+	}
+	if severity == api.IssueSeverityWarning && params.IsRowLevel != nil && !*params.IsRowLevel {
+		return qerrors.NewBadUsage("warnings are always row level; --severity warning cannot be combined with --is-row-level=false")
+	}
+	params.Severity = &severity
+	return nil
+}
+
+// severityNames is alertSeverities joined for a message.
+func severityNames() string {
+	names := make([]string, len(alertSeverities))
+	for i, s := range alertSeverities {
+		names[i] = string(s)
+	}
+	return strings.Join(names, ", ")
+}
+
+func completeAlertSeverity(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	var out []string
+	for _, s := range alertSeverities {
+		if strings.HasPrefix(string(s), toComplete) {
+			out = append(out, string(s))
+		}
+	}
+	return out, cobra.ShellCompDirectiveNoFileComp
+}
+
 // parseAlertIssueTypes sets IssueType from --issue-type and ExcludeIssueTypes
 // from --exclude-issue-type.
 func parseAlertIssueTypes(cmd *cobra.Command, params *alerts.GetAlertsParams) error {
@@ -237,7 +315,7 @@ func parseAlertIssueTypes(cmd *cobra.Command, params *alerts.GetAlertsParams) er
 	// a generated enum that lags a spec pull must never reject an issue type
 	// the server has just started sending. `get data` sets the same precedent.
 	// Discoverability comes from completion (completeAlertIssueType), not from
-	// a local check. `get warnings --issue-type` follows the same policy.
+	// a local check.
 	if issueType, _ := cmd.Flags().GetString("issue-type"); issueType != "" {
 		alertType := api.AlertType(issueType)
 		params.IssueType = &alertType
@@ -248,9 +326,8 @@ func parseAlertIssueTypes(cmd *cobra.Command, params *alerts.GetAlertsParams) er
 }
 
 // parseChangeProposalFilters reads --has-change-proposal and
-// --change-proposal-state, the filters `get alerts` and `get warnings` share.
-// An unknown state, or a state with --has-change-proposal=false, is bad usage
-// (exit 2).
+// --change-proposal-state. An unknown state, or a state with
+// --has-change-proposal=false, is bad usage (exit 2).
 func parseChangeProposalFilters(cmd *cobra.Command) (*bool, []api.ChangeProposalState, error) {
 	var has *bool
 	if cmd.Flags().Changed("has-change-proposal") {
@@ -282,7 +359,7 @@ func heldIssueColumns(defaults string, has *bool, states []api.ChangeProposalSta
 }
 
 // addChangeProposalFilterFlags registers the change-proposal filters on a
-// listing of noun ("alerts" or "warnings").
+// listing of noun.
 func addChangeProposalFilterFlags(cmd *cobra.Command, noun string) {
 	cmd.Flags().Bool("has-change-proposal", false,
 		"Only "+noun+" a change proposal holds whole or by a row; --has-change-proposal=false for those none holds")
@@ -306,8 +383,8 @@ func completeChangeProposalState(_ *cobra.Command, _ []string, toComplete string
 
 // applyAlertFileFilter sets StoredItemID from --file-id, and IsRowLevel with
 // it: the server ANDs `is_row_level IS TRUE` into its file filter while its
-// own is_row_level defaults to false, so a file-scoped request that leaves
-// is_row_level out matches nothing.
+// own is_row_level default keeps only warnings among row-level alerts, so a
+// file-scoped request that leaves is_row_level out lists no blockers.
 func applyAlertFileFilter(cmd *cobra.Command, params *alerts.GetAlertsParams) error {
 	fileID, haveFile, err := cmdutil.PositiveIDFlag(cmd, "file-id")
 	if err != nil || !haveFile {
@@ -355,8 +432,7 @@ func applyIssueTableFilter(ctx *cmdutil.CommandContext, cmd *cobra.Command, data
 }
 
 // rejectDatasetIDWithTableSelector refuses the hidden --dataset-id alias when a
-// table selector was also given. Shared by `get alerts` and `get warnings`, the
-// two commands that carry the alias.
+// table selector was also given.
 //
 // It runs before OptionalTableID resolves anything: a name lookup on a request
 // that is already contradictory would answer "no table found with name 'x'" to
@@ -385,7 +461,7 @@ func rejectIsMutedWithIsRowLevel(cmd *cobra.Command) error {
 }
 
 // alertColumns are the default `get alerts` columns.
-const alertColumns = "id,dataset_name,issue_type,count,msg,created_at"
+const alertColumns = "id,dataset_name,severity,issue_type,count,msg,created_at"
 
 // printAlertsResults prints the alerts, with defaultColumns for table format.
 func printAlertsResults(cmd *cobra.Command, data any, defaultColumns string) error {
@@ -488,10 +564,11 @@ func proposalCell(v reflect.Value) string {
 }
 
 // completeAlertIssueType completes --issue-type from api.IssueTypeAlertActions,
-// whose keys are one per AlertType member — including the types that offer no
-// actions at all. It is the only issue-type list in the tree that regenerates
-// with the spec, which is the whole reason the flag needs no local validator
-// (D1): completion supplies the names, the server supplies the verdict.
+// the union of both severities, whose keys are one per AlertType member —
+// including the types that offer no actions at all. It is the only issue-type
+// list in the tree that regenerates with the spec, which is the whole reason
+// the flag needs no local validator (D1): completion supplies the names, the
+// server supplies the verdict.
 // TestIssueTypeKeysCoverEveryAlertType pins that key set to the enum.
 func completeAlertIssueType(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	out := make([]string, 0, len(api.IssueTypeAlertActions))
@@ -511,11 +588,15 @@ func addAlertsFlags(cmd *cobra.Command) {
 	cmd.Flags().Int("page", 1, "Page number")
 
 	// Sorting
-	cmd.Flags().String("order-by", "impact_score", "Order by field (id, dataset_name, dataset_id, data_source_model_id, data_source_model_name, issue_type, count, msg, created_at, resolved_at, resolvable_by_user, resolve_after_migration, impact_score)")
+	cmd.Flags().String("order-by", "impact_score", "Order by field ("+strings.Join(validAlertSortFields, ", ")+")")
 	cmd.Flags().Bool("reverse", false, "Reverse the sort order")
 
 	// Filtering (server-side)
 	cmd.Flags().Bool("resolved", false, "Filter by resolution status (default: false)")
+	cmd.Flags().String("severity", "", "Only alerts of this severity: "+severityNames()+" (default: both)")
+	if err := cmd.RegisterFlagCompletionFunc("severity", completeAlertSeverity); err != nil {
+		panic(err) // a completion function that is not registered is a programming error
+	}
 	cmd.Flags().String("issue-type", "", "Filter by issue type (e.g. severe_rule_bug); validated by the server")
 	if err := cmd.RegisterFlagCompletionFunc("issue-type", completeAlertIssueType); err != nil {
 		panic(err) // a completion function that is not registered is a programming error
@@ -526,8 +607,11 @@ func addAlertsFlags(cmd *cobra.Command) {
 	}
 	cmdutil.RefString(cmd.Flags(), "rule", "table-rule",
 		"Only alerts this table rule raised (full UUID or r-* alias; instance name or short ID with --table/--table-id); includes row-level and resolve-after-migration alerts")
+	cmd.Flags().Bool("addressable", false,
+		"Only the unresolved issues a 'table-rule propose --also-alert' on --rule may name (requires --rule)")
 	cmdutil.AddTableFlags(cmd, "Filter by table")
 	cmdutil.RefString(cmd.Flags(), "series", "table-series", "Filter by table-series exact name or UUID (intersects with --table/--table-id)")
+	cmdutil.RefInt(cmd.Flags(), "data-source-id", "cloud-source", "Filter by data source ID")
 	// --dataset-id was this command's only spelling; keep it working for
 	// scripts, hidden so --table-id is the one --help teaches. MarkHidden, not
 	// MarkDeprecated: a per-invocation stderr notice is noise on a filter that
@@ -536,7 +620,7 @@ func addAlertsFlags(cmd *cobra.Command) {
 	if err := cmd.Flags().MarkHidden("dataset-id"); err != nil {
 		panic(err) // a hidden flag that is not registered is a programming error
 	}
-	cmd.Flags().Bool("is-row-level", false, "Filter by row-level (muted) status; row-level alerts belong to quarantined rows and are hidden by default")
+	cmd.Flags().Bool("is-row-level", false, "Filter by row-level (muted) status; row-level blockers belong to quarantined rows and are hidden by default, warnings are always row level")
 	// --is-muted was this flag's only spelling; keep it working for scripts,
 	// hidden so --is-row-level is the one --help teaches. MarkHidden, not
 	// MarkDeprecated: a per-invocation stderr notice is noise on a filter that
@@ -545,7 +629,7 @@ func addAlertsFlags(cmd *cobra.Command) {
 	if err := cmd.Flags().MarkHidden("is-muted"); err != nil {
 		panic(err) // a hidden flag that is not registered is a programming error
 	}
-	cmdutil.RefInt(cmd.Flags(), "file-id", "file", "Only row-level alerts on this file's live quarantined rows, with counts exact for the file (implies --is-row-level)")
+	cmdutil.RefInt(cmd.Flags(), "file-id", "file", "Only row-level alerts with a live row from this file (blockers on its quarantined rows, warnings on its quarantined or clean rows), with counts exact for the file (implies --is-row-level)")
 	cmd.Flags().Bool("resolvable-by-user", false, "Filter by user resolvability")
 	cmd.Flags().Bool("resolve-after-migration", false, "Filter by migration resolution status")
 	cmd.Flags().String("search", "", "Search alerts by query")

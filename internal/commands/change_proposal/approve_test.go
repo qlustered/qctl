@@ -28,8 +28,8 @@ func detail(t *testing.T, p api.ChangeProposalSchema) map[string]interface{} {
 		"validity": "current", "reasons": []interface{}{}, "blockers": []interface{}{},
 		"impact": map[string]interface{}{
 			"bound": map[string]interface{}{
-				"issue_type": "anomaly",
-				"keys": []interface{}{map[string]interface{}{"key": "anomaly/not_anomaly", "scope": []interface{}{"issue"},
+				"issue_type": "bad_looking_firstname",
+				"keys": []interface{}{map[string]interface{}{"key": "bad_looking_firstname/ignore_issue_for_value", "scope": []interface{}{"issue"},
 					"modifies_data": false, "follow_on": []interface{}{}, "reversible": true}},
 				"target": map[string]interface{}{"kind": "alert", "id": 9},
 			},
@@ -54,7 +54,7 @@ func executed() api.ChangeProposalSchema {
 	p.ExecutionResult = &map[string]interface{}{
 		"response":     map[string]interface{}{"redirect_post_submit_to": "", "should_refresh_post_submit": true},
 		"partial":      false,
-		"target_state": map[string]interface{}{"resolved": true, "issue_type": "anomaly"},
+		"target_state": map[string]interface{}{"resolved": true, "issue_type": "bad_looking_firstname"},
 	}
 	return p
 }
@@ -68,7 +68,7 @@ func requireNonTTY(t *testing.T) {
 
 func TestApproveSendsTheVersionAndDigestItRead(t *testing.T) {
 	mock := newEnv(t)
-	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("not_anomaly")))
+	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("ignore_issue_for_value")))
 	got := captureJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, executed())
 
 	stdout, stderr, err := run(t, "change-proposal", "approve", proposalID.String(), "--yes")
@@ -104,7 +104,7 @@ func TestApproveSendsTheVersionAndDigestItRead(t *testing.T) {
 
 func TestApproveJSONKeepsStdoutForTheProposal(t *testing.T) {
 	mock := newEnv(t)
-	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("not_anomaly")))
+	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("ignore_issue_for_value")))
 	serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, executed())
 
 	stdout, stderr, err := run(t, "change-proposal", "approve", proposalID.String(), "--yes", "-o", "json")
@@ -121,7 +121,7 @@ func TestApproveJSONKeepsStdoutForTheProposal(t *testing.T) {
 func TestApproveWithoutATerminalNeedsYes(t *testing.T) {
 	requireNonTTY(t)
 	mock := newEnv(t)
-	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("not_anomaly")))
+	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("ignore_issue_for_value")))
 	serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, executed())
 
 	_, _, err := run(t, "change-proposal", "approve", proposalID.String())
@@ -135,7 +135,7 @@ func TestApprovePromptsAndHonoursTheAnswer(t *testing.T) {
 	for answer, want := range map[string]int{"y\n": 1, "n\n": 0} {
 		t.Run(strings.TrimSpace(answer), func(t *testing.T) {
 			mock := newEnv(t)
-			serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("not_anomaly")))
+			serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("ignore_issue_for_value")))
 			serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, executed())
 			prompt.SetReader(strings.NewReader(answer))
 			t.Cleanup(prompt.ResetReader)
@@ -149,7 +149,7 @@ func TestApprovePromptsAndHonoursTheAnswer(t *testing.T) {
 			} else {
 				wantExit(t, err, qerrors.ExitSuccess)
 			}
-			if !strings.Contains(stderr, "Approve change-proposal/"+proposalID.String()+" and run action not_anomaly on alert/9 as you?") {
+			if !strings.Contains(stderr, "Approve change-proposal/"+proposalID.String()+" and run action ignore_issue_for_value on alert/9 as you?") {
 				t.Errorf("prompt missing:\n%s", stderr)
 			}
 			if n := countRequests(mock, "POST"); n != want {
@@ -161,12 +161,12 @@ func TestApprovePromptsAndHonoursTheAnswer(t *testing.T) {
 
 func TestApproveExecutionFailedExitsOne(t *testing.T) {
 	mock := newEnv(t)
-	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("not_anomaly")))
+	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("ignore_issue_for_value")))
 	failed := proposal(api.ChangeProposalStateExecutionFailed, 6)
 	failed.ExecutionResult = &map[string]interface{}{
 		"error":        map[string]interface{}{"status_code": 409, "error_code": "PERIOD_LOCKED", "message": "The period is locked."},
 		"partial":      true,
-		"target_state": map[string]interface{}{"resolved": false, "issue_type": "anomaly"},
+		"target_state": map[string]interface{}{"resolved": false, "issue_type": "bad_looking_firstname"},
 	}
 	serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, failed)
 
@@ -189,8 +189,8 @@ func TestApproveExecutionFailedExitsOne(t *testing.T) {
 // says the proposal is still pending.
 func TestApproveRelaysTheResolutionsOwnError(t *testing.T) {
 	mock := newEnv(t)
-	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("not_anomaly")))
-	serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionNotAnomaly))
+	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("ignore_issue_for_value")))
+	serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionIgnoreIssueForValue))
 	serveJSON(mock, "POST", proposalURL+approveURL, http.StatusConflict,
 		apiError("PERIOD_LOCKED", "The reporting period is locked.", nil))
 
@@ -211,9 +211,10 @@ func TestApproveRelayedErrorKeepsItsExitCode(t *testing.T) {
 	for name, status := range map[string]int{"403": http.StatusForbidden, "404": http.StatusNotFound, "422": http.StatusUnprocessableEntity} {
 		t.Run(name, func(t *testing.T) {
 			mock := newEnv(t)
-			p := pending("not_anomaly")
-			p.Operation, p.AlertItemID, p.WarningItemID = api.ChangeReviewOperationWarningResolve, nil, intPtr(55)
+			p := pending("ignore_issue_for_value")
+			p.AlertItemID = intPtr(55)
 			serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, p))
+			serveJSON(mock, "GET", warningURL, http.StatusOK, warningAlert(api.AlertActionIgnoreIssueForValue))
 			serveJSON(mock, "POST", proposalURL+approveURL, status, apiError("", "refused", nil))
 
 			_, _, err := run(t, "change-proposal", "approve", proposalID.String(), "--yes")
@@ -241,9 +242,9 @@ func TestApproveReviewConflictsExplainAndDoNotRetry(t *testing.T) {
 	} {
 		t.Run(code, func(t *testing.T) {
 			mock := newEnv(t)
-			serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("not_anomaly")))
+			serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("ignore_issue_for_value")))
 			serveJSON(mock, "POST", proposalURL+approveURL, http.StatusConflict, apiError(code, "refused", map[string]interface{}{
-				"change_proposal": asJSON(t, pending("not_anomaly")), "review": review,
+				"change_proposal": asJSON(t, pending("ignore_issue_for_value")), "review": review,
 			}))
 
 			_, _, err := run(t, "change-proposal", "approve", proposalID.String(), "--yes")
@@ -359,7 +360,7 @@ func TestApproveRelayedErrorCarriesTheNoteWhenTheAlertReadFails(t *testing.T) {
 
 func TestApproveGoneTargetPromptNamesTheIssue(t *testing.T) {
 	mock := newEnv(t)
-	p := pending("not_anomaly")
+	p := pending("ignore_issue_for_value")
 	p.AlertItemID = nil
 	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, p))
 	serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, executed())
@@ -368,7 +369,7 @@ func TestApproveGoneTargetPromptNamesTheIssue(t *testing.T) {
 
 	_, stderr, err := run(t, "change-proposal", "approve", proposalID.String())
 	wantExit(t, err, qerrors.ExitGenericError)
-	if !strings.Contains(stderr, "run action not_anomaly on issue as you?") {
+	if !strings.Contains(stderr, "run action ignore_issue_for_value on issue as you?") {
 		t.Errorf("prompt does not name the issue:\n%s", stderr)
 	}
 }
@@ -398,7 +399,7 @@ func TestApproveDestructiveActionOnAProtectedContextNeedsTheContextNamed(t *test
 func TestApproveNonDestructiveActionOnAProtectedContextRuns(t *testing.T) {
 	requireNonTTY(t)
 	mock := newEnv(t)
-	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("not_anomaly")))
+	serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending("ignore_issue_for_value")))
 	serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, executed())
 	protectCurrentContext(t)
 
@@ -500,12 +501,12 @@ func TestProposeFileAndActionPrintTheSameNextLines(t *testing.T) {
 	id := proposalID.String()
 	want := "Next: qctl change-proposal submit " + id + "\nNext: qctl describe change-proposal " + id + "\n"
 	for name, args := range map[string][]string{
-		"action": {"alert", "propose", "9", "--action", "not_anomaly", "--draft"},
+		"action": {"alert", "propose", "9", "--action", "ignore_issue_for_value", "--draft"},
 		"file":   {"alert", "propose", "-f", writeFile(t, mapValueDoc), "--draft"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			mock := newEnv(t)
-			serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionNotAnomaly, api.AlertActionMapValue))
+			serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionIgnoreIssueForValue, api.AlertActionMapValue))
 			serveJSON(mock, "POST", proposalsURL, http.StatusCreated, created)
 			stdout, _, err := run(t, args...)
 			wantExit(t, err, qerrors.ExitSuccess)
@@ -534,7 +535,7 @@ func TestApproveDependencyConflictsNameTheStep(t *testing.T) {
 	} {
 		t.Run(code, func(t *testing.T) {
 			mock := newEnv(t)
-			p := pending("not_anomaly")
+			p := pending("ignore_issue_for_value")
 			serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, p))
 			stored := asJSON(t, p)
 			stored["depends_on_id"] = dep
@@ -553,7 +554,7 @@ func TestApproveDependencyConflictsNameTheStep(t *testing.T) {
 
 func TestApproveRefusesAWithheldDigestWithoutAPost(t *testing.T) {
 	mock := newEnv(t)
-	d := detail(t, pending("not_anomaly"))
+	d := detail(t, pending("ignore_issue_for_value"))
 	d["masked_fields"] = []string{"customer_email", "ssn"}
 	d["review"].(map[string]interface{})["impact_digest"] = nil
 	d["impact_diff"] = nil

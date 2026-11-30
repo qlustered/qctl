@@ -1,5 +1,5 @@
-// Package resolveexplain explains a failed alert or warning resolve, and one
-// whose keyword change was staged instead of applied. The resolve commands and
+// Package resolveexplain explains a failed alert resolve, of either severity,
+// and one whose keyword change was staged instead of applied. The resolve commands and
 // change-proposal approve, which runs a resolve as the approver, share it.
 package resolveexplain
 
@@ -16,7 +16,6 @@ import (
 	"github.com/qlustered/qctl/internal/comments"
 	"github.com/qlustered/qctl/internal/dataset_rules"
 	"github.com/qlustered/qctl/internal/profiling"
-	"github.com/qlustered/qctl/internal/warnings"
 )
 
 // explainResolveError adds next steps to a failed alert resolution.
@@ -26,7 +25,7 @@ func explainResolveError(ctx *cmdutil.CommandContext, err error, alert *alerts.A
 		return err
 	}
 	if refusedKeywordStaging(err, action) {
-		return explainKeywordStagingRefusal(err, "alert", alert.ID, action,
+		return explainKeywordStagingRefusal(err, alert.ID, action,
 			offersAction(alert, api.AlertActionValidationAddANewKeyword))
 	}
 	if explained := explainKeyChoice(err, alert, action); explained != nil {
@@ -216,8 +215,7 @@ func explainKeyChoice(err error, alert *alerts.AlertFull, action string) error {
 }
 
 // compoundKeywordActions add new_value as a keyword of the issue's rule and
-// fix the value in the same request. The values are the same in
-// api.AlertAction and api.WarningAction.
+// fix the value in the same request.
 var compoundKeywordActions = map[string]bool{
 	string(api.AlertActionValidationAddANewKeywordMapValue):                  true,
 	string(api.AlertActionValidationAddANewKeywordMapValueForField):          true,
@@ -239,22 +237,22 @@ func refusedKeywordStaging(err error, action string) bool {
 }
 
 // explainKeywordStagingRefusal appends the two-step way through a compound
-// keyword action refused with a 409 on noun issueID: the keyword on its own
-// first, then action again. offersPlain is whether the issue offers
+// keyword action refused with a 409 on alert alertID: the keyword on its own
+// first, then action again. offersPlain is whether the alert offers
 // validation_add_a_new_keyword.
-func explainKeywordStagingRefusal(err error, noun string, issueID int, action string, offersPlain bool) error {
+func explainKeywordStagingRefusal(err error, alertID int, action string, offersPlain bool) error {
 	plain := string(api.AlertActionValidationAddANewKeyword)
 	var b strings.Builder
 	if offersPlain {
 		fmt.Fprintf(&b, "Add the keyword on its own first: %s with the same spec.new_value\n", plain)
-		fmt.Fprintf(&b, "(without one it adds the %s's own value instead). Write its manifest, uncomment\n", noun)
+		b.WriteString("(without one it adds the alert's own value instead). Write its manifest, uncomment\n")
 		b.WriteString("spec.new_value and set it to the keyword, then send it:\n")
-		fmt.Fprintf(&b, "  qctl %s resolve %d --action %s --dry-run > keyword.yaml\n", noun, issueID, plain)
-		fmt.Fprintf(&b, "  qctl %s resolve -f keyword.yaml\n", noun)
+		fmt.Fprintf(&b, "  qctl alert resolve %d --action %s --dry-run > keyword.yaml\n", alertID, plain)
+		b.WriteString("  qctl alert resolve -f keyword.yaml\n")
 		b.WriteString("If that stages a rule suggestion, follow it until the keyword is live.\n")
 	} else {
-		fmt.Fprintf(&b, "This %s does not offer %s; see what it does offer:\n", noun, plain)
-		fmt.Fprintf(&b, "  qctl describe %s %d\n", noun, issueID)
+		fmt.Fprintf(&b, "This alert does not offer %s; see what it does offer:\n", plain)
+		fmt.Fprintf(&b, "  qctl describe alert %d\n", alertID)
 	}
 	fmt.Fprintf(&b, "Then send %s again; nothing it asked for was applied.", action)
 	return fmt.Errorf("%w\n\n%s", err, b.String())
@@ -376,12 +374,15 @@ func offersAction(alert *alerts.AlertFull, action api.AlertAction) bool {
 
 // Alert explains a failed alert resolve of action ("" for column mappings)
 // on alert: the code-specific next step, which needs alert and is skipped
-// when it is nil, then the action's backend note.
+// when it is nil, then the action's backend note for alert's severity
+// (blocker when alert is nil).
 func Alert(ctx *cmdutil.CommandContext, err error, alert *alerts.AlertFull, action string) error {
+	severity := api.IssueSeverityBlocker
 	if alert != nil {
 		err = explainResolveError(ctx, err, alert, action)
+		severity = alert.Severity
 	}
-	return alertActionNote(err, action)
+	return alertActionNote(err, severity, action)
 }
 
 // alertActionNote appends the action's backend note to a failure.
@@ -403,89 +404,37 @@ func Alert(ctx *cmdutil.CommandContext, err error, alert *alerts.AlertFull, acti
 //
 // fmt.Errorf with %w, never %v: qerrors.GetExitCode walks the Unwrap chain, and
 // reformatting here would silently degrade every 404 and 403 to exit 1.
-func alertActionNote(err error, action string) error {
+func alertActionNote(err error, severity api.IssueSeverity, action string) error {
 	if err == nil {
 		return nil
 	}
-	note := api.AlertActionFields[action].Note
+	note := api.ActionFieldsFor(severity, action).Note
 	if note == "" {
 		return err
 	}
 	return fmt.Errorf("%w\n\nnote for action %s (from the backend): %s", err, action, note)
 }
 
-// issueRef names the alert or warning a refused resolve acted on.
-type issueRef struct {
-	noun         string // "alert" or "warning"
-	operation    string // the resolve's change review operation
-	manifestKind string // the resolution manifest's kind
-	id           int
-	datasetID    int
-}
-
-// explainChangeReview appends the propose command or the policy command for
-// a change review 403 on a resolve of issue with action. It returns err
-// unchanged when the refusal is about another operation. needsFile is true
-// when the resolution can be proposed only from a manifest.
-func explainChangeReview(err error, issue issueRef, action string, needsFile bool) error {
+// explainAlertChangeReview appends the propose command or the policy command
+// for a change review 403 on a resolve of alert with action. It returns err
+// unchanged when the refusal is about another operation.
+func explainAlertChangeReview(err error, alert *alerts.AlertFull, action string) error {
 	refusal, ok := apierror.ChangeReviewRefusalOf(err)
-	if !ok || refusal.Operation != issue.operation {
+	if !ok || refusal.Operation != apierror.OperationAlertResolve {
 		return err
 	}
 	if refusal.Code == apierror.CodeChangeReviewPolicyDenied {
 		return fmt.Errorf("%w\n\nNext: `qctl get change-review-policy --table-id %d` shows the roles this table's policy lists for each %s key",
-			err, issue.datasetID, issue.operation)
+			err, alert.DatasetID, apierror.OperationAlertResolve)
 	}
-	if !needsFile {
-		return fmt.Errorf("%w\n\nInstead: propose it for review with `qctl %s propose %d --action %s`; it runs when an approver approves it",
-			err, issue.noun, issue.id, action)
+	if action != "" && !alerts.NeedsManifest(alert.Severity, alerts.VerbPropose, action) {
+		return fmt.Errorf("%w\n\nInstead: propose it for review with `qctl alert propose %d --action %s%s`; it runs when an approver approves it",
+			err, alert.ID, action, alerts.RequiredFlagArgs(alert.Severity, alerts.VerbPropose, action))
 	}
-	line := fmt.Sprintf("Instead: propose it for review with `qctl %s propose -f <file>`, which takes the same %s manifest; "+
-		"it runs when an approver approves it", issue.noun, issue.manifestKind)
+	line := fmt.Sprintf("Instead: propose it for review with `qctl alert propose -f <file>`, which takes the same %s manifest; "+
+		"it runs when an approver approves it", alerts.AlertResolutionKind)
 	if action != "" {
-		line += fmt.Sprintf(". `qctl %s propose %d --action %s --dry-run` writes one", issue.noun, issue.id, action)
+		line += fmt.Sprintf(". `qctl alert propose %d --action %s --dry-run` writes one", alert.ID, action)
 	}
 	return fmt.Errorf("%w\n\n%s", err, line)
-}
-
-// Warning explains a failed warning resolve of action on warning: the next
-// step for a refused compound keyword action or a change review refusal, which
-// needs warning and is skipped when it is nil, then the action's backend note. See alertActionNote for why the note is
-// printed rather than enforced.
-//
-// It carried a second line until atlas #1059 corrected x-warning-action-fields:
-// the eight map_value notes had been telling a warning's caller that
-// map_value_once was REQUIRED to map a blank value, which is alert-only advice,
-// and qctl printed its own correction under them. The notes now say so
-// themselves, so there is nothing left to correct.
-func Warning(err error, warning *warnings.WarningFull, action string) error {
-	if err == nil {
-		return nil
-	}
-	if warning != nil && refusedKeywordStaging(err, action) {
-		err = explainKeywordStagingRefusal(err, "warning", warning.ID, action,
-			warnings.ValidateOffered(warning, string(api.ValidationAddANewKeyword)) == nil)
-	} else if warning != nil {
-		err = explainChangeReview(err, issueRef{
-			noun: "warning", operation: apierror.OperationWarningResolve, manifestKind: warnings.WarningResolutionKind,
-			id: warning.ID, datasetID: warning.DatasetID,
-		}, action, action == "" || warnings.NeedsInput(action))
-	}
-	note := api.WarningActionFields[action].Note
-	if note == "" {
-		return err
-	}
-	return fmt.Errorf("%w\n\nnote for action %s (from the backend): %s", err, action, note)
-}
-
-// explainAlertChangeReview explains a change-review 403 on an alert resolve.
-func explainAlertChangeReview(err error, alert *alerts.AlertFull, action string) error {
-	issue := issueRef{
-		noun: "alert", operation: apierror.OperationAlertResolve, manifestKind: alerts.AlertResolutionKind,
-		id: alert.ID, datasetID: alert.DatasetID,
-	}
-	if action == "" || alerts.NeedsManifest(action) {
-		return explainChangeReview(err, issue, action, true)
-	}
-	return explainChangeReview(err, issue, action+alerts.RequiredFlagArgs(action), false)
 }

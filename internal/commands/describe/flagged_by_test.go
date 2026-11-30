@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/alerts"
 	"github.com/qlustered/qctl/internal/api"
-	"github.com/qlustered/qctl/internal/warnings"
 	"gopkg.in/yaml.v3"
 )
 
@@ -57,13 +56,13 @@ func flaggedByIssues() *[]api.UserSubmittedIssueReadSchema {
 	}
 }
 
-// flaggedByFooter is the plain FLAGGED BY section for flaggedByIssues on a
-// dataset with the given id.
-func flaggedByFooter(datasetID string) string {
+// flaggedByFooter is the plain FLAGGED BY section for flaggedByIssues on
+// dataset 10.
+func flaggedByFooter() string {
 	return "\nFLAGGED BY\n" +
 		"  Dana Ray <dana@x.io>: rows 1042, 1043 (price) — comment-thread/" + flaggedByThread.String() + "\n" +
 		"  Dana Ray <dana@x.io>: row 1050 (qty) [retracted 2026-10-14]\n" +
-		"Next: qctl describe comment-thread " + flaggedByThread.String() + " --table-id " + datasetID + "\n"
+		"Next: qctl describe comment-thread " + flaggedByThread.String() + " --table-id 10\n"
 }
 
 func commented(block string) string {
@@ -124,12 +123,12 @@ func TestDescribeAlertOmitsUserSubmittedIssuesWhenThereAreNone(t *testing.T) {
 
 func TestDescribeAlertFlaggedByFooter(t *testing.T) {
 	yamlOut := runDescribeAlert(t, flaggedAlert(), "describe", "alert", "1")
-	if !strings.HasSuffix(yamlOut, commented(flaggedByFooter("10"))) {
+	if !strings.HasSuffix(yamlOut, commented(flaggedByFooter())) {
 		t.Errorf("default view should end in the commented FLAGGED BY footer, got:\n%s", yamlOut)
 	}
 
 	tableOut := runDescribeAlert(t, flaggedAlert(), "describe", "alert", "1", "-o", "table")
-	if !strings.HasSuffix(tableOut, flaggedByFooter("10")) {
+	if !strings.HasSuffix(tableOut, flaggedByFooter()) {
 		t.Errorf("-o table should end in the plain FLAGGED BY footer, got:\n%s", tableOut)
 	}
 }
@@ -207,21 +206,21 @@ func TestDescribeAlertPreservesFlagsInStructuredAndRawViews(t *testing.T) {
 	}
 }
 
-func TestDescribeWarningFlaggedByFooter(t *testing.T) {
-	w := describeWarningFixture(true)
-	w.UserSubmittedIssues = flaggedByIssues()
+func TestDescribeAlertFlaggedByFooterOnAWarning(t *testing.T) {
+	w := flaggedAlert()
+	w.Severity = api.IssueSeverityWarning
 
-	yamlOut := runDescribeWarning(t, w, "describe", "warning", "55")
-	if !strings.HasSuffix(yamlOut, commented(flaggedByFooter("42"))) {
+	yamlOut := runDescribeAlert(t, w, "describe", "alert", "1")
+	if !strings.HasSuffix(yamlOut, commented(flaggedByFooter())) {
 		t.Errorf("default view should end in the commented FLAGGED BY footer, got:\n%s", yamlOut)
 	}
 
-	tableOut := runDescribeWarning(t, w, "describe", "warning", "55", "-o", "table")
-	if !strings.HasSuffix(tableOut, flaggedByFooter("42")) {
+	tableOut := runDescribeAlert(t, w, "describe", "alert", "1", "-o", "table")
+	if !strings.HasSuffix(tableOut, flaggedByFooter()) {
 		t.Errorf("-o table should end in the plain FLAGGED BY footer, got:\n%s", tableOut)
 	}
 
-	jsonOut := runDescribeWarning(t, w, "describe", "warning", "55", "-o", "json")
+	jsonOut := runDescribeAlert(t, w, "describe", "alert", "1", "-o", "json")
 	if strings.Contains(jsonOut, "FLAGGED BY") {
 		t.Errorf("-o json must carry no footer, got:\n%s", jsonOut)
 	}
@@ -230,12 +229,9 @@ func TestDescribeWarningFlaggedByFooter(t *testing.T) {
 	}
 }
 
-// Both wrappers render nothing for a nil resource.
-func TestFlaggedByWrappersTolerateNil(t *testing.T) {
+// The wrapper renders nothing for a nil resource.
+func TestFlaggedByWrapperToleratesNil(t *testing.T) {
 	if got := alerts.RenderFlaggedBy(nil); got != "" {
 		t.Errorf("alerts.RenderFlaggedBy(nil) = %q", got)
-	}
-	if got := warnings.RenderFlaggedBy(nil); got != "" {
-		t.Errorf("warnings.RenderFlaggedBy(nil) = %q", got)
 	}
 }

@@ -97,10 +97,7 @@ func FormatPreview(result *PreviewResult) string {
 	if len(cells) > 0 {
 		fmt.Fprintln(&b, "Cells:")
 		for _, cell := range cells {
-			var value interface{}
-			if cell.Value != nil {
-				value = *cell.Value
-			}
+			value := cell.Value
 			suffix := ""
 			if fields := maskedFieldsText(cell.MaskedFields); fields != "" {
 				suffix = " (masked: " + fields + ")"

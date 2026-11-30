@@ -83,7 +83,7 @@ func TestTableSeriesPeriodColumnPatchFollowsMembershipWrites(t *testing.T) {
 						}})
 						return
 					}
-					column, kind := "report_date", api.Date
+					column, kind := "report_date", api.PeriodColumnKindDate
 					series.PeriodColumn, series.PeriodColumnKind = &column, &kind
 					testutil.RespondJSON(w, http.StatusOK, series)
 				})

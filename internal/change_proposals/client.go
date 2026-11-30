@@ -91,6 +91,7 @@ func (c *Client) newAPIClient(accessToken string) (*client.Client, error) {
 type ListParams struct {
 	States         []State
 	DatasetID      *int
+	SeriesID       *uuid.UUID
 	Operation      *Operation
 	ReviewableByMe bool
 	AuthoredByMe   bool
@@ -101,6 +102,7 @@ type ListParams struct {
 func (p ListParams) apiParams() *api.ListChangeProposalsParams {
 	out := &api.ListChangeProposalsParams{
 		DatasetID: p.DatasetID,
+		SeriesID:  p.SeriesID,
 		Operation: p.Operation,
 	}
 	if len(p.States) > 0 {

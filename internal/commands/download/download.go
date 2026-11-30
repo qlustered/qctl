@@ -22,6 +22,7 @@ func NewCommand() *cobra.Command {
 	cmd.AddCommand(NewAlertReportCommand())
 	cmd.AddCommand(NewIssuesReportCommand())
 	cmd.AddCommand(NewDeliverableRunCommand())
+	cmd.AddCommand(NewInboundEmailCommand())
 
 	return cmd
 }

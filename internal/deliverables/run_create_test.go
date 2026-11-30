@@ -37,8 +37,8 @@ func TestCreateRunSendsTypedParamsAndOnlyTheFlagsGiven(t *testing.T) {
 		{name: "empty params", req: CreateRunRequest{Params: map[string]api.RunParameterValue{}}, want: `{"run_params_typed":{}}`},
 		{name: "params and flags", req: CreateRunRequest{
 			Params: map[string]api.RunParameterValue{
-				"period": {Type: api.String, Text: &text},
-				"note":   {Type: api.Null},
+				"period": {Type: api.RunParameterValueTypeString, Text: &text},
+				"note":   {Type: api.RunParameterValueTypeNull},
 			},
 			AllowEmpty: true, UseEnabledRevision: true,
 		}, want: `{"allow_empty":true,"run_params_typed":{"note":{"text":null,"type":"null"},"period":{"text":"2026-09","type":"string"}},"use_enabled_revision":true}`},
@@ -94,7 +94,7 @@ func TestCreateRunDecodesTheRunAndKeepsTheBody(t *testing.T) {
 	if run.RunParamsTyped == nil {
 		t.Fatal("run_params_typed missing")
 	}
-	if year := (*run.RunParamsTyped)["year"]; year.Text == nil || *year.Text != "2026.0" || year.Type != api.Float {
+	if year := (*run.RunParamsTyped)["year"]; year.Text == nil || *year.Text != "2026.0" || year.Type != api.RunParameterValueTypeFloat {
 		t.Errorf("run_params_typed = %#v", *run.RunParamsTyped)
 	}
 	if !strings.Contains(string(result.Body), `"extra":"kept"`) {

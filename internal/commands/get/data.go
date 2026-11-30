@@ -16,7 +16,6 @@ import (
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/output"
 	"github.com/qlustered/qctl/internal/paramflags"
-	"github.com/qlustered/qctl/internal/warnings"
 	"github.com/spf13/cobra"
 )
 
@@ -29,9 +28,9 @@ func NewDataCommand() *cobra.Command {
 
 By default (and for any output format other than json/yaml) the data is rendered as a compact,
 self-describing Markdown payload designed for agents: a summary, an aligned result table with
-optional [H] history and [T] truncation markers, [A<id>]/[W<id>] markers naming the alerts and
-warnings that flagged each cell, an optional Triggered Rules column using r-* aliases, and an
-optional Source Files provenance section.
+optional [H] history and [T] truncation markers, [A<id>]/[W<id>] markers naming the alert that
+flagged each cell as a blocker or a warning, an optional Triggered Rules column using r-* aliases,
+and an optional Source Files provenance section.
 
 The table can be a positional ID or name, or the unambiguous --table <name> / --table-id <id>
 pair. Use --table for a name that looks numeric; positional numeric values are IDs.
@@ -99,6 +98,7 @@ Examples:
   qctl get data orders --include-comment-threads
   qctl get data 42 --is-bad-data --include-issues
   qctl get data 42 --is-bad-data --alert-item-id 8817
+  qctl get data 42 --alert-item-id 55
   qctl get data 42 --is-bad-data --held-for-approval --approval-hold-reason possible_duplicate
   qctl get data 42 --fields email,row_number_
   qctl get data 42 --show-row-logs --filter-by-field-name id --filter-by-field-value 1042
@@ -113,12 +113,12 @@ Examples:
 	cmdutil.AddTableFlags(cmd, "Table (dataset)")
 	// Hand-registered, not derived from GetDataParams: each of these is a
 	// qctl-side extra request folded into the payload — the comment-thread
-	// by-rows overlay, and the two issue message batches — rather than a
+	// by-rows overlay, and the issue message batch — rather than a
 	// get_data query parameter.
 	cmd.Flags().Bool("include-comment-threads", false,
 		"Show the unresolved comment threads on these rows (adds a Comment Threads column; needs comment:read)")
 	cmd.Flags().Bool("include-issues", false,
-		"Fetch the message of every alert/warning on these rows (adds an ISSUES dictionary; needs alert:list and warning:list)")
+		"Fetch the message of every alert on these rows, blockers and warnings (adds an ISSUES dictionary; needs alert:list)")
 	return cmd
 }
 
@@ -146,6 +146,9 @@ func runGetData(cmd *cobra.Command, args []string) error {
 
 	ctx, err := cmdutil.Bootstrap(cmd)
 	if err != nil {
+		return err
+	}
+	if err := paramflags.CheckAlertItemOnCleanRows(cmd, alertSeverity(ctx)); err != nil {
 		return err
 	}
 	datasetID, err := cmdutil.ResolveDataTableID(ctx, cmd, tableArg, thirdParty)
@@ -178,10 +181,9 @@ func dataRequestOptions(cmd *cobra.Command) (*api.GetDataParams, []datasets.Data
 		return nil, nil, err
 	}
 	// Also before ResolveID: a value outside an enum parameter's
-	// declared set, any quarantine-only option without --is-bad-data,
-	// and --alert-item-id without it are all refused outright -- so a bad
-	// command line costs neither the get_data request nor the
-	// name-resolution request below it.
+	// declared set and any quarantine-only option without --is-bad-data
+	// are refused outright -- so a bad command line costs neither the
+	// get_data request nor the name-resolution request below it.
 	if err := paramflags.ValidateDataFilterFlags(cmd, dataFlags()); err != nil {
 		return nil, nil, err
 	}
@@ -355,39 +357,39 @@ func attachCommentThreads(ctx *cmdutil.CommandContext, datasetID int, resp *api.
 	return dataview.AttachCommentThreads(page, resp, overlays)
 }
 
-// attachIssueMessages hydrates the alert and warning ids this page carries into
-// their messages: one batch request per kind, over the deduped ids.
-//
-// Two requests, never one: alerts-msgs-list and warnings-msgs-list are separate
-// routes over separate id spaces, so alert 12 and warning 12 are different
-// objects and their messages must not be merged. A kind with no ids on the page
-// makes no request.
+// attachIssueMessages hydrates the alert ids this page carries, from both
+// token columns, into their messages with one batch request that sends no
+// severity. A page with no ids makes no request.
 //
 // Any failure fails the command, the way the comment overlay does — the flag was
 // explicitly asked for, and a page rendered without the dictionary would read as
-// "these issues have no messages". A 403 is the likely one: the two routes need
-// alert:list / warning:list, which get_data itself does not.
+// "these issues have no messages". A 403 is the likely one: the route needs
+// alert:list, which get_data itself does not.
 func attachIssueMessages(ctx *cmdutil.CommandContext, datasetID int, page *dataview.Page) error {
-	alertMsgs, err := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).
-		MsgsList(ctx.Credential.AccessToken, datasetID, page.IssueIDs(dataview.IssueAlert))
+	msgs, err := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).
+		MsgsList(ctx.Credential.AccessToken, datasetID, page.IssueIDs(), nil)
 	if err != nil {
 		return err
 	}
-	warningMsgs, err := warnings.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).
-		MsgsList(ctx.Credential.AccessToken, datasetID, page.IssueIDs(dataview.IssueWarning))
-	if err != nil {
-		return err
+	issues := make(map[int]dataview.IssueMsg, len(msgs))
+	for id, item := range msgs {
+		issues[id] = dataview.IssueMsg{Msg: item.Msg, Flags: derefFlags(item.UserSubmittedIssues)}
 	}
-	alertIssues := make(map[int]dataview.IssueMsg, len(alertMsgs))
-	for id, item := range alertMsgs {
-		alertIssues[id] = dataview.IssueMsg{Msg: item.Msg, Flags: derefFlags(item.UserSubmittedIssues)}
-	}
-	warningIssues := make(map[int]dataview.IssueMsg, len(warningMsgs))
-	for id, item := range warningMsgs {
-		warningIssues[id] = dataview.IssueMsg{Msg: item.Msg, Flags: derefFlags(item.UserSubmittedIssues)}
-	}
-	dataview.AttachIssueMessages(page, alertIssues, warningIssues)
+	dataview.AttachIssueMessages(page, issues)
 	return nil
+}
+
+// alertSeverity returns a lookup of an alert's severity by id, for
+// paramflags.CheckAlertItemOnCleanRows.
+func alertSeverity(ctx *cmdutil.CommandContext) func(int) (api.IssueSeverity, error) {
+	return func(id int) (api.IssueSeverity, error) {
+		alert, err := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).
+			GetAlert(ctx.Credential.AccessToken, id)
+		if err != nil {
+			return "", fmt.Errorf("failed to look up alert %d: %w", id, err)
+		}
+		return alert.Severity, nil
+	}
 }
 
 // derefFlags returns *flags, or nil when flags is nil.

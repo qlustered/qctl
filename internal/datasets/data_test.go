@@ -15,8 +15,8 @@ func sampleDataSchema() api.DataWithCellHistorySchema {
 	return api.DataWithCellHistorySchema{
 		DatasetName:    "users_quarantine_data",
 		Fields:         []string{"id", "email"},
-		Labels:         []string{"User ID", "Email"},
-		FieldTypes:     []api.FieldType{"integer", "text"},
+		Labels:         testutil.Ptrs("User ID", "Email"),
+		FieldTypes:     testutil.Ptrs[api.FieldType]("integer", "text"),
 		Results:        [][]interface{}{{float64(8943), "a@b.com"}},
 		TotalPageCount: 2,
 		TotalRows:      24,

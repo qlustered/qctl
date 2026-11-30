@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -35,6 +36,10 @@ func Normalize(schema *api.DataWithCellHistorySchema, opts NormalizeOptions) (*P
 	if waiting := schema.WaitingForApproval; waiting != nil && len(*waiting) != len(schema.Results) {
 		return nil, fmt.Errorf("data response has %d waiting_for_approval entries for %d result rows",
 			len(*waiting), len(schema.Results))
+	}
+	if placeholders := schema.Placeholders; placeholders != nil && len(*placeholders) != len(schema.Results) {
+		return nil, fmt.Errorf("data response has %d entries in placeholders for %d result rows",
+			len(*placeholders), len(schema.Results))
 	}
 	if err := ValidateSelfExclusion(schema); err != nil {
 		return nil, err
@@ -260,12 +265,12 @@ func unlockedColumns(opts NormalizeOptions) map[string]bool {
 	return unlocked
 }
 
-func buildHeaders(layout columnLayout, labels []string) []string {
+func buildHeaders(layout columnLayout, labels []*string) []string {
 	headers := make([]string, len(layout.fields))
 	for i, name := range layout.fields {
 		label := ""
-		if origIdx := layout.origIndex[i]; origIdx < len(labels) {
-			label = labels[origIdx]
+		if origIdx := layout.origIndex[i]; origIdx < len(labels) && labels[origIdx] != nil {
+			label = *labels[origIdx]
 		}
 		if strings.TrimSpace(label) == "" {
 			label = name
@@ -283,30 +288,37 @@ func newPage(schema *api.DataWithCellHistorySchema, opts NormalizeOptions, heade
 	quarantineState := layout.hasState() || schema.ApprovalHoldReasons != nil ||
 		schema.WaitingForApproval != nil || schema.SentOrChangedByMe != nil
 	anyDeleted := anyDeletedRow(layout, schema)
+	anyPlaceholder := schema.Placeholders != nil && slices.ContainsFunc(*schema.Placeholders, func(info *api.PlaceholderRowInfo) bool {
+		return info != nil
+	})
+	showState := quarantineState || anyDeleted || anyPlaceholder
 	deletedRows := derefInt(schema.DeletedRowsCount)
 	folded, hidden := layout.foldedGroups(), layout.hidden
-	if !quarantineState && !anyDeleted {
+	if !showState {
 		folded, hidden = withoutStateFold(folded, hidden)
 	}
 	return &Page{
-		DatasetName:  schema.DatasetName,
-		CleanRows:    derefInt(schema.CleanRowsCount),
-		BadRows:      derefInt(schema.BadRowsCount),
-		Page:         page,
-		Anchored:     schema.Page != nil,
-		TotalPages:   schema.TotalPageCount,
-		MatchingRows: schema.TotalRows,
-		LiveRows:     derefInt(schema.LiveRowsCount),
-		DeletedRows:  deletedRows,
+		DatasetName:          schema.DatasetName,
+		CleanRows:            derefInt(schema.CleanRowsCount),
+		BadRows:              derefInt(schema.BadRowsCount),
+		Page:                 page,
+		Anchored:             schema.Page != nil,
+		TotalPages:           schema.TotalPageCount,
+		MatchingRows:         schema.TotalRows,
+		LiveRows:             derefInt(schema.LiveRowsCount),
+		DeletedRows:          deletedRows,
+		PlaceholderRows:      derefInt(schema.PlaceholderRowsCount),
+		ScopePlaceholderRows: derefInt(schema.ScopePlaceholderRowsCount),
 		ShowDeletedCounts: schema.LiveRowsCount != nil && schema.DeletedRowsCount != nil &&
 			(deletedRows > 0 || (opts.DeletedRows != "" && opts.DeletedRows != api.DeletedRowsLive)),
 		Headers:         headers,
 		ShowRuleColumn:  opts.IncludeRuleIDs && schema.DatasetRuleIds != nil,
 		ShowSourceCol:   layout.metadata >= 0,
 		ShowIssueCol:    layout.alerts >= 0 || layout.warnings >= 0,
-		ShowStateCol:    quarantineState || anyDeleted,
+		ShowStateCol:    showState,
 		QuarantineState: quarantineState,
 		AnyDeleted:      anyDeleted,
+		AnyPlaceholder:  anyPlaceholder,
 		RowDeletes:      rowDeleteLines(schema.RowDeletes),
 		ShowSignatures:  layout.signature >= 0,
 		Folded:          folded,
@@ -377,6 +389,11 @@ func normalizeRow(
 			row.State = append(row.State, "cannot-approve=self")
 			page.AnySelfExcluded = true
 		}
+		if schema.Placeholders != nil {
+			if info := (*schema.Placeholders)[rowIdx]; info != nil {
+				row.State = append(row.State, placeholderToken(info))
+			}
+		}
 	}
 	if layout.id >= 0 {
 		// Escaped like the provenance keys and thread field names: it is a
@@ -388,6 +405,13 @@ func normalizeRow(
 		row.Signature = escapeCell(formatValue(origRow[layout.signature]))
 	}
 	return row
+}
+
+func placeholderToken(info *api.PlaceholderRowInfo) string {
+	if info.SourcePeriod == nil || *info.SourcePeriod == "" {
+		return "placeholder"
+	}
+	return "placeholder=" + escapeCell(*info.SourcePeriod)
 }
 
 // rowState folds the quarantine-lifecycle columns, and the row's
@@ -470,11 +494,11 @@ func decisionToken(layout columnLayout, folded bool, origRow []interface{}, reas
 
 // approvalHoldReasonAt returns row i's approval_hold_reasons entry: "" for a
 // null entry, an absent list or an index past its end.
-func approvalHoldReasonAt(reasons *[]api.ApprovalHoldReason, i int) string {
-	if reasons == nil || i < 0 || i >= len(*reasons) {
+func approvalHoldReasonAt(reasons *[]*api.ApprovalHoldReason, i int) string {
+	if reasons == nil || i < 0 || i >= len(*reasons) || (*reasons)[i] == nil {
 		return ""
 	}
-	return string((*reasons)[i])
+	return string(*(*reasons)[i])
 }
 
 // waitingForApprovalAt returns row i's waiting_for_approval entry: false for a
@@ -545,7 +569,7 @@ func validationToken(v interface{}) string {
 	}
 }
 
-// rowIssues parses one row's alert and warning tokens, alerts first.
+// rowIssues parses one row's blocker and warning tokens, blockers first.
 func rowIssues(page *Page, layout columnLayout, origRow []interface{}) []IssueRef {
 	var refs []IssueRef
 	if layout.alerts >= 0 {
@@ -640,11 +664,11 @@ func cellNotConverted(rows *[][]int, rowIdx, fieldIdx int) bool {
 	return false
 }
 
-func displayFormatAt(formats []api.DisplayFormat, index int) api.DisplayFormat {
-	if index < 0 || index >= len(formats) {
+func displayFormatAt(formats []*api.DisplayFormat, index int) api.DisplayFormat {
+	if index < 0 || index >= len(formats) || formats[index] == nil {
 		return api.DisplayFormat{}
 	}
-	return formats[index]
+	return *formats[index]
 }
 
 func addSourceFiles(page *Page, refs []SourceFileRef) {

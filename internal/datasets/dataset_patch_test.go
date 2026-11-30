@@ -9,13 +9,12 @@ import (
 
 	"github.com/qlustered/qctl/internal/api"
 	qerrors "github.com/qlustered/qctl/internal/errors"
-	"github.com/qlustered/qctl/internal/pkg/jsonnum"
 )
 
 // TestPatchBaseCarriesEveryField is the tripwire behind patchRequestFromExisting's
 // JSON round trip, and the outer half of what TestSettingsPatchBaseCarriesEveryField
 // does for the nested settings block. Every key the read returns must reach the
-// patch: 23 of the patch schema's 27 keys carry no omitempty, so a key left
+// patch: 20 of the patch schema's 24 keys carry no omitempty, so a key left
 // behind is serialised as null and the backend applies every key the raw body
 // carries. It fills api.DataSetSchemaFull exhaustively by reflection rather than
 // by name, so a column a later spec adds is covered the day it appears.
@@ -107,32 +106,6 @@ func TestPatchBaseDropsTheReadOnlyKeys(t *testing.T) {
 		if _, ok := body[key]; ok {
 			t.Errorf("%s is on the wire; the patch must not carry a read-only key", key)
 		}
-	}
-}
-
-// TestPatchBasePreservesLargeNumbers guards the outer round trip's lossy spot,
-// the same one settingsPatchBase has: not_anomalies_per_column is a
-// map[string]any, so a plain json.Unmarshal decodes every number to float64 and
-// re-encoding a value past 2^53 hands the server back a different one. The hand
-// copy this replaced was immune because it copied the map pointer.
-func TestPatchBasePreservesLargeNumbers(t *testing.T) {
-	// 12345678901234567 > 2^53, so float64 cannot hold it exactly. The seed is
-	// decoded as GetDataset decodes the read.
-	var read DatasetFull
-	if err := jsonnum.Unmarshal([]byte(`{"id":3,"not_anomalies_per_column":{"account_id":12345678901234567}}`), &read); err != nil {
-		t.Fatalf("decode the read: %v", err)
-	}
-	base, err := patchRequestFromExisting(&read)
-	if err != nil {
-		t.Fatalf("patchRequestFromExisting: %v", err)
-	}
-
-	raw, err := json.Marshal(base.NotAnomaliesPerColumn)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	if want := `{"account_id":12345678901234567}`; string(raw) != want {
-		t.Errorf("not_anomalies_per_column = %s, want %s", raw, want)
 	}
 }
 

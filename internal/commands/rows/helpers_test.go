@@ -121,7 +121,7 @@ func record(mock *testutil.MockAPIServer, method, path, resp string) *recorded {
 	got := &recorded{}
 	mock.RegisterHandler(method, path, func(w http.ResponseWriter, r *http.Request) {
 		got.hits++
-		got.query = r.URL.RawQuery
+		got.query = r.URL.Query().Encode()
 		got.queries = append(got.queries, got.query)
 		// A bodiless route sends no body at all, and http.Request.Body is
 		// nil there rather than an empty reader. The append is outside the

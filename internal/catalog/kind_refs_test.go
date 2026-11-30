@@ -201,6 +201,7 @@ var idFlagKinds = map[string]string{
 	"alert-item-id":            "alert",
 	"cloud-source-id":          "cloud-source",
 	"comment-thread-id":        "comment-thread",
+	"composite-run-job-id":     "composite-run-job",
 	"data-source-id":           "cloud-source",
 	"data-source-model-id":     "cloud-source",
 	"dataset-id":               "table",
@@ -215,6 +216,7 @@ var idFlagKinds = map[string]string{
 	"group":                    "data-review-group",
 	"history-id":               "history",
 	"history-ids":              "history",
+	"ingestion-job-id":         "ingestion-job",
 	"problem-dataset-rule-id":  "table-rule",
 	"replaces":                 "file",
 	"request-id":               "privilege-request",
@@ -226,7 +228,6 @@ var idFlagKinds = map[string]string{
 	"table-kind":               "table-kind",
 	"template-id":              "deliverable-template",
 	"to-table-id":              "table",
-	"warning-item-id":          "warning",
 }
 
 // idFlagKindsByCommand overrides idFlagKinds where one flag name takes a

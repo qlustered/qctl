@@ -22,9 +22,9 @@ func registerCarriedSuggestions(mock *testutil.MockAPIServer) api.MigrationDetai
 	registerResolvingGetAlert(mock, migrationAlert())
 	registerEmptySuggestions(mock)
 	fit := suggestionDetail(carriedFitID, api.SuggestionActionCreate, "Carried fit")
-	fit.Source = api.RecreatedPeriod
+	fit.Source = api.SuggestionSourceRecreatedPeriod
 	misfit := suggestionDetail(carriedMisfitID, api.SuggestionActionCreate, "Carried misfit")
-	misfit.Source = api.RecreatedPeriod
+	misfit.Source = api.SuggestionSourceRecreatedPeriod
 	registerPendingSuggestions(mock, fit, misfit)
 	draft := deletionDraft()
 	draft.Fields = nil

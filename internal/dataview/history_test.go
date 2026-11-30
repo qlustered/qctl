@@ -45,14 +45,14 @@ func TestCellHistoryAlignmentAndRendering(t *testing.T) {
 		"Sent for approval: October fixes · 2026-10-20T10:30:00Z · by Ada (external)",
 		"review-group dddddddd-1111-2222-3333-444444444444 · data-review eeeeeeee-1111-2222-3333-444444444444",
 		"Sent for approval: Resubmitted fixes · 2026-10-20T10:45:00Z · by (unattributed)",
-		"Flag alert raised · 2026-10-20T10:05:00Z · by Ada (external)",
-		"Flag alert cleared · 2026-10-20T10:10:00Z · by (unattributed)",
+		"Flag blocker raised · 2026-10-20T10:05:00Z · by Ada (external)",
+		"Flag blocker cleared · 2026-10-20T10:10:00Z · by (unattributed)",
 		"detach_reason=value_changed · thread 22222222-1111-2222-3333-444444444444",
 		`observed="old@example.com"`,
 		"Flag warning resolved · 2026-10-20T11:10:00Z · by Bea (admin)",
 		"observed=null — Confirmed",
 		"### Row 11 · email\n- Flag warning retracted",
-		"### Row 11 · hidden_field\n- Flag alert raised",
+		"### Row 11 · hidden_field\n- Flag blocker raised",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q:\n%s", want, out)

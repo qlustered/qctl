@@ -29,9 +29,11 @@ Table rules are rule revisions that have been instantiated onto a table.
 Each table rule has an instance name, position, and configuration.
 The RULE column shows its family's display name. --state filters lifecycle
 state across every server page; --page and --limit then page the matches.
+NEWER-RELEASE shows a newer enabled release when one is available.
+See qctl guide instantiate-rule for the upgrade workflow.
 Use --columns instance_name,filter to show row-filter descriptions.
-Use --columns instance_name,validation_state,pending_migration_model_id,schema_change_blocks_enable
-to inspect validation and schema readiness. Describe a rule for its recorded-validation blocker.
+Use --columns instance_name,validation_state,schema_change_blocks_enable,validation_blocks_enable
+to inspect validation and both enable blockers.
 
 The table can be given as a positional argument (ID or name), or via
 --table <name> or --table-id <id>.
@@ -158,9 +160,9 @@ func parseTableRulesParams(cmd *cobra.Command) (dataset_rules.GetDatasetRulesPar
 // printTableRulesResults prints table rules through their display projection,
 // and a List of them as the API sent them. verbosity picks the default columns.
 func printTableRulesResults(cmd *cobra.Command, data any, verbosity int) error {
-	defaultCols := "instance_name,rule,release,position,state,severity,author,short_id"
+	defaultCols := "instance_name,rule,release,position,state,severity,author,short_id,newer_release"
 	if verbosity >= 1 {
-		defaultCols = "instance_name,rule,release,position,state,severity,author,id,dataset_columns,created_at,updated_at"
+		defaultCols = "instance_name,rule,release,position,state,severity,author,id,dataset_columns,created_at,updated_at,newer_release"
 	}
 
 	if results, ok := data.([]dataset_rules.DatasetRuleTiny); ok {

@@ -44,8 +44,7 @@ func TestTableManifestChangesReportsOnlyAuthoredChangedPaths(t *testing.T) {
 		BackupSettingsID:   2,
 		MigrationPolicy:    api.ApplyAsap,
 		DataLoadingProcess: api.DataLoadingProcessAppend,
-		AnomalyThreshold:   10,
-		DetectAnomalies:    boolPtr(true),
+		MaxRetryCount:      10,
 		SettingsModel: api.SettingsSchema{
 			ID:              7,
 			VersionID:       9,
@@ -65,8 +64,7 @@ func TestTableManifestChangesReportsOnlyAuthoredChangedPaths(t *testing.T) {
 			BackupSettingsID:   2,
 			MigrationPolicy:    api.ApplyAsap,
 			DataLoadingProcess: api.DataLoadingProcessAppend,
-			AnomalyThreshold:   intPointer(12),
-			DetectAnomalies:    boolPtr(true),
+			MaxRetryCount:      intPointer(12),
 			SettingsModel: &SettingsModel{
 				DatetimeFormats: &newFormats,
 				ValueMapping:    &emptyMapping,
@@ -88,7 +86,7 @@ func TestTableManifestChangesReportsOnlyAuthoredChangedPaths(t *testing.T) {
 		gotPaths = append(gotPaths, change.Path)
 	}
 	wantPaths := []string{
-		"spec.anomaly_threshold",
+		"spec.max_retry_count",
 		"spec.settings_model.datetime_formats",
 		"spec.settings_model.value_mapping",
 	}
@@ -96,7 +94,7 @@ func TestTableManifestChangesReportsOnlyAuthoredChangedPaths(t *testing.T) {
 		t.Fatalf("changed paths = %#v, want %#v", gotPaths, wantPaths)
 	}
 
-	want := "spec.anomaly_threshold: 10 → 12\n" +
+	want := "spec.max_retry_count: 10 → 12\n" +
 		"spec.settings_model.datetime_formats: [\"%Y-%m-%d\"] → [\"%Y-%m-%d\",\"%d/%m/%Y\"]\n" +
 		"spec.settings_model.value_mapping: {\"N\":\"no\"} → {}\n"
 	if got := FormatTableFieldChanges(changes, ""); got != want {
@@ -117,7 +115,7 @@ func TestTableManifestChangesMarksCreateValuesAbsent(t *testing.T) {
 			BackupSettingsID:   2,
 			MigrationPolicy:    api.ApplyAsap,
 			DataLoadingProcess: api.DataLoadingProcessAppend,
-			AnomalyThreshold:   intPointer(12),
+			MaxRetryCount:      intPointer(12),
 		},
 	}
 	body, err := manifestToPostRequest(manifest)
@@ -130,11 +128,11 @@ func TestTableManifestChangesMarksCreateValuesAbsent(t *testing.T) {
 	}
 
 	want := "metadata.name: <absent> → \"orders\"\n" +
-		"spec.anomaly_threshold: <absent> → 12\n" +
 		"spec.backup_settings_id: <absent> → 2\n" +
 		"spec.data_loading_process: <absent> → \"append\"\n" +
 		"spec.database_name: <absent> → \"analytics\"\n" +
 		"spec.destination_id: <absent> → 4\n" +
+		"spec.max_retry_count: <absent> → 12\n" +
 		"spec.migration_policy: <absent> → \"apply_asap\"\n" +
 		"spec.schema_name: <absent> → \"public\"\n" +
 		"spec.table_name: <absent> → \"orders\"\n"

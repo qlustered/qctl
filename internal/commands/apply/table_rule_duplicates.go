@@ -32,8 +32,8 @@ func checkTableRuleDuplicates(warnOut io.Writer, rules *dataset_rules.Client, su
 }
 
 // checkAttachedTableRuleDuplicates compares a create against the rules already on the
-// table. It returns an exit-2 error when spec.instance_name is taken and
-// spec.force is not set, and when a nameless create has the same revision,
+// table. It returns an exit-2 error when spec.instance_name is taken by a rule
+// other than the upgradedFromID one and spec.force is not set, and when a nameless create has the same revision,
 // params, severity, row filter and column mapping as a live rule. Otherwise it warns on
 // warnOut about a forced name collision, or about the live rules of the same
 // family. It returns the forced update's target id or a duplicate or read error.
@@ -50,9 +50,9 @@ func checkAttachedTableRuleDuplicates(warnOut io.Writer, client *dataset_rules.C
 
 	name, named := explicitInstanceName(manifest)
 	if named {
-		if taken := ruleNamed(rules, name); taken != nil {
+		if taken := ruleNamed(rules, name); taken != nil && !isUpgradedFrom(taken, upgradedFromID) {
 			if manifest.Spec.Force == nil || !*manifest.Spec.Force {
-				return nil, instanceNameTakenError(doc, datasetID, taken, upgradedFromID)
+				return nil, instanceNameTakenError(doc, datasetID, taken)
 			}
 			warnForcedNameCollision(warnOut, doc, datasetID, taken)
 			return &taken.ID, nil
@@ -99,6 +99,11 @@ func ruleNamed(rules []dataset_rules.DatasetRuleTiny, name string) *dataset_rule
 	return nil
 }
 
+// isUpgradedFrom reports whether rule is the one upgradedFromID names.
+func isUpgradedFrom(rule *dataset_rules.DatasetRuleTiny, upgradedFromID *uuid.UUID) bool {
+	return upgradedFromID != nil && rule.ID == *upgradedFromID
+}
+
 // isRetiredRuleState reports the states in which a rule no longer counts as an
 // instance on the table: deleted, and validation_failed.
 func isRetiredRuleState(state api.DatasetRuleState) bool {
@@ -113,7 +118,7 @@ func liveFamilyInstances(rules []dataset_rules.DatasetRuleTiny, familyID uuid.UU
 		if rule.FamilyID != familyID || isRetiredRuleState(rule.State) {
 			continue
 		}
-		if upgradedFromID != nil && rule.ID == *upgradedFromID {
+		if isUpgradedFrom(&rule, upgradedFromID) {
 			continue
 		}
 		siblings = append(siblings, rule)
@@ -270,20 +275,18 @@ func formatColumnList(columns []string) string {
 
 // instanceNameTakenError is the refusal for a create whose spec.instance_name
 // another rule on the table already holds.
-func instanceNameTakenError(doc manifestDoc, datasetID int, taken *dataset_rules.DatasetRuleTiny, upgradedFromID *uuid.UUID) error {
+func instanceNameTakenError(doc manifestDoc, datasetID int, taken *dataset_rules.DatasetRuleTiny) error {
 	prefix := fmt.Sprintf("spec.instance_name in %s is taken: table %d already has a rule named %s, and an instance name is unique per table",
 		doc.Source, datasetID, describeListedRule(taken))
-	switch {
-	case taken.State == api.DatasetRuleStateDeleted:
+	switch taken.State {
+	case api.DatasetRuleStateDeleted:
 		return qerrors.NewBadUsagef("%s; a deleted rule keeps its name and accepts no change, so the name stays taken: choose another spec.instance_name, or omit it for a generated one", prefix)
-	case taken.State == api.DatasetRuleStateValidationFailed:
+	case api.DatasetRuleStateValidationFailed:
 		return qerrors.NewBadUsagef("%s; a rule that failed validation keeps its name, so the name stays taken: give the retry another spec.instance_name, or omit it for a generated one", prefix)
-	case upgradedFromID != nil && taken.ID == *upgradedFromID:
-		return qerrors.NewBadUsagef("%s; spec.upgradedFrom names that rule, and its replacement cannot reuse the name: choose another spec.instance_name, or omit it for a generated one", prefix)
-	case taken.State == api.DatasetRuleStateError:
+	case api.DatasetRuleStateError:
 		return qerrors.NewBadUsagef("%s; to repair that rule, apply configuration changes with metadata.id: %s and omit spec.state so the repair is validated; to unblock the table, apply metadata.id: %s with spec.state: disabled or deleted. To create another rule, choose another spec.instance_name, or omit it for a generated one", prefix, taken.ID, taken.ID)
 	}
-	return qerrors.NewBadUsagef("%s. To change that rule, apply it with metadata.id: %s; to replace it, set spec.upgradedFrom: %s and give the replacement another spec.instance_name (or omit it); to add another rule, choose another spec.instance_name",
+	return qerrors.NewBadUsagef("%s. To change that rule, apply it with metadata.id: %s; to replace it under the same name, set spec.upgradedFrom: %s; to add another rule, choose another spec.instance_name",
 		prefix, taken.ID, taken.ID)
 }
 

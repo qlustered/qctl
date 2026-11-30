@@ -10,18 +10,17 @@ import (
 
 // excludedDatasetWriteKeys names every key on the dataset write schemas that
 // TableSpec deliberately cannot say, with the reason. TableSpec's doc comment
-// carries the long form of the two judgement calls; the rest are mechanical.
+// carries the long form of the one judgement call; the rest are mechanical.
 var excludedDatasetWriteKeys = map[string]string{
-	"name":                     "the manifest's identity, carried as metadata.name rather than a spec key",
-	"organization_id":          "context -- the org comes from -O/--org, the current context or QCTL_ORG, never from a file",
-	"whodunit_id":              "server-owned -- who last changed the table",
-	"clean_rows_count":         "read-only counter, projected onto TableStatus",
-	"bad_rows_count":           "read-only counter, projected onto TableStatus",
-	"excluded_row_signatures":  "internal -- signatures of deleted rows, a ledger the row operations keep",
-	"destinations_list":        "an options list the web UI's destination picker renders, not a property of the table",
-	"disabled_fields":          "server-computed: DATASET_PATCH_REQUEST_IGNORE_FIELDS plus settings_model.key_columns while the keys are locked, and PATCH ignores the key",
-	"not_anomalies_per_column": "deliberate (qctl-r4h): an append-only ledger alert and warning resolution write, so a manifest snapshot would revert other people's judgements on the next apply -- see TableSpec's doc comment, and qctl-njt for reading it back",
-	"redirect_post_submit_to":  "deliberate (qctl-r4h): not a dataset column at all -- CAPI stamps it onto the response, and a value sent back is setattr'd onto an ORM instance where no column persists it, so a spec key would accept a value and change nothing",
+	"name":                    "the manifest's identity, carried as metadata.name rather than a spec key",
+	"organization_id":         "context -- the org comes from -O/--org, the current context or QCTL_ORG, never from a file",
+	"whodunit_id":             "server-owned -- who last changed the table",
+	"clean_rows_count":        "read-only counter, projected onto TableStatus",
+	"bad_rows_count":          "read-only counter, projected onto TableStatus",
+	"excluded_row_signatures": "internal -- signatures of deleted rows, a ledger the row operations keep",
+	"destinations_list":       "an options list the web UI's destination picker renders, not a property of the table",
+	"disabled_fields":         "server-computed: DATASET_PATCH_REQUEST_IGNORE_FIELDS plus settings_model.key_columns while the keys are locked, and PATCH ignores the key",
+	"redirect_post_submit_to": "deliberate (qctl-r4h): not a dataset column at all -- CAPI stamps it onto the response, and a value sent back is setattr'd onto an ORM instance where no column persists it, so a spec key would accept a value and change nothing",
 }
 
 // patchOnlyDatasetWriteKeys are the two keys the update schema has and the

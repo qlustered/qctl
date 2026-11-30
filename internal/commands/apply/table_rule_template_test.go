@@ -56,6 +56,7 @@ type rtItem struct {
 	action, reason, key string // "" reason is null
 	target, note        string // "" is null
 	revision, targetRev string // targetRev "" is a null target_snapshot
+	baseRev             string // "" is a null base_snapshot
 	choice              string // "" is null
 	bindings, effects   string // JSON arrays; "" is []
 	produced            string // the rule snapshot's produced_fields, a JSON array; "" is []
@@ -81,16 +82,19 @@ func (it rtItem) json() string {
 		return fmt.Sprintf(`{"rule_revision_id":%q,"params":{},"severity":"warning","state":"enabled",`+
 			`"column_mapping":{},"produced_fields":%s}`, rev, rtArray(produced))
 	}
-	target := "null"
+	target, base := "null", "null"
 	if it.targetRev != "" {
 		target = snapshot(it.targetRev, "")
 	}
+	if it.baseRev != "" {
+		base = snapshot(it.baseRev, "")
+	}
 	return fmt.Sprintf(`{"id":%d,"action":%q,"reason":%s,"template_key":%s,"source_object_id":null,`+
-		`"target_object_id":%s,"conflict_choice":%s,"note":%s,"rule_snapshot":%s,"base_snapshot":null,`+
+		`"target_object_id":%s,"conflict_choice":%s,"note":%s,"rule_snapshot":%s,"base_snapshot":%s,`+
 		`"target_snapshot":%s,"source_changes":null,"target_changes":null,"candidate_object_ids":[],`+
 		`"added_field_names":[],"field_bindings":%s,"effects":%s}`,
 		it.id, it.action, rtNullable(it.reason), rtNullable(it.key), rtNullable(it.target), rtNullable(it.choice),
-		rtNullable(it.note), snapshot(it.revision, it.produced), target, rtArray(it.bindings), rtArray(it.effects))
+		rtNullable(it.note), snapshot(it.revision, it.produced), base, target, rtArray(it.bindings), rtArray(it.effects))
 }
 
 // rtBody is template merge 61 in state, with summary (a JSON literal),
@@ -259,7 +263,11 @@ func TestApplyTemplateNothingToDoSendsNoApply(t *testing.T) {
 // rtEditedKept is a kept item whose table rule was edited since the merge
 // that recorded its lineage.
 var rtEditedKept = rtItem{id: 304, action: "kept", reason: "edited_on_table", key: "Customer Split",
-	target: rtRuleNew2, note: "Edited on the table.", revision: rtRevSplit, targetRev: rtRevSplit}
+	target: rtRuleNew2, note: "Edited on the table.", revision: rtRevSplit, targetRev: rtRevSplit, baseRev: rtRevSplit}
+
+// rtLineageKept is a kept item paired with its table rule by lineage.
+var rtLineageKept = rtItem{id: 305, action: "kept", key: "Order Date Check", target: rtRuleNew,
+	revision: rtRevNew, targetRev: rtRevNew, baseRev: rtRevNew}
 
 // A nothing-to-do run holding a kept entry paired with a table rule applies
 // the preview, which records the entry's lineage; the 202 is already
@@ -316,20 +324,24 @@ func TestApplyTemplateLineageApplyOutputIsTheAppliedMerge(t *testing.T) {
 	rtWantContains(t, "stderr", stderr, "Recorded the template's lineage for Order Total Check")
 }
 
-// A kept entry edited on the table would have its edit recorded as the
-// template's base, so no lineage apply is sent while one is in the merge.
-func TestApplyTemplateLineageSkippedWhileAKeptEntryWasEditedOnTheTable(t *testing.T) {
+// A kept entry edited on the table does not hold back the lineage apply of
+// another kept entry, and the note names only the entry it records.
+func TestApplyTemplateLineageAppliedAlongsideAKeptEntryEditedOnTheTable(t *testing.T) {
 	e := newRTEnv(t, rtBody("previewed", "null", "", rtKept, rtEditedKept))
+	e.applyBody = rtBody("applied", `"Rules: 2 kept."`, "", rtKept, rtEditedKept)
 	stdout, _, err := e.run(t, "--table-id", "42", "--yes")
 	if err != nil {
 		t.Fatalf("apply: %v", err)
 	}
-	if n := e.count("POST", rtApplyPath); n != 0 {
-		t.Errorf("%d apply requests, want none", n)
+	if len(e.applySent) != 1 || strings.TrimSpace(e.applySent[0]) != "{}" {
+		t.Errorf("apply requests = %q, want one with no resolutions", e.applySent)
 	}
 	rtWantContains(t, "stdout", stdout, "Nothing to do: 2 kept (rule merge 61).",
-		"Lineage not recorded: Customer Split was edited on the table, and applying this merge would record "+
-			"the edit as the template's base", "plans conflict adopted_differs")
+		"Recorded the template's lineage for Order Total Check (rule merge 61: applied): "+
+			"a later change to its entry plans replaced")
+	if strings.Contains(stdout, "Lineage not recorded") || strings.Contains(stdout, "lineage for Order Total Check, Customer Split") {
+		t.Errorf("stdout skips the apply or names the edited entry:\n%s", stdout)
+	}
 }
 
 // A kept entry of reason edited_on_table already has lineage: with no other
@@ -345,6 +357,45 @@ func TestApplyTemplateNoLineageApplyWhenEveryKeptEntryHasLineage(t *testing.T) {
 	}
 	if strings.Contains(stdout, "ineage") {
 		t.Errorf("stdout mentions lineage:\n%s", stdout)
+	}
+}
+
+// A kept entry whose base_snapshot is set already has lineage: an
+// interactive re-run sends no apply, asks nothing and mentions no lineage.
+func TestApplyTemplateNoLineageApplyWhenEveryKeptEntryHasABase(t *testing.T) {
+	cmdutil.SetReader(strings.NewReader(""))
+	t.Cleanup(cmdutil.ResetReader)
+	e := newRTEnv(t, rtBody("previewed", "null", "", rtLineageKept, rtNotInTemplate))
+	stdout, stderr, err := e.run(t, "--table-id", "42")
+	if err != nil {
+		t.Fatalf("interactive apply: %v (exit %d)", err, qerrors.GetExitCode(err))
+	}
+	if n := e.count("POST", rtApplyPath); n != 0 {
+		t.Errorf("%d apply requests, want none", n)
+	}
+	rtWantContains(t, "stdout", stdout, "Nothing to do: 1 kept (rule merge 61).")
+	if strings.Contains(stdout+stderr, "ineage") {
+		t.Errorf("output mentions lineage:\n%s\n%s", stdout, stderr)
+	}
+}
+
+// Beside a kept entry with lineage, an adopted one is still applied, and the
+// note names only the adopted entry.
+func TestApplyTemplateLineageAppliedOnlyForTheAdoptedKeptEntry(t *testing.T) {
+	e := newRTEnv(t, rtBody("previewed", "null", "", rtKept, rtLineageKept))
+	e.applyBody = rtBody("applied", `"Rules: 2 kept."`, "", rtKept, rtLineageKept)
+	stdout, _, err := e.run(t, "--table-id", "42", "--yes")
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if len(e.applySent) != 1 || strings.TrimSpace(e.applySent[0]) != "{}" {
+		t.Errorf("apply requests = %q, want one with no resolutions", e.applySent)
+	}
+	rtWantContains(t, "stdout", stdout, "Nothing to do: 2 kept (rule merge 61).",
+		"Recorded the template's lineage for Order Total Check (rule merge 61: applied): "+
+			"a later change to its entry plans replaced")
+	if strings.Contains(stdout, "Order Date Check") {
+		t.Errorf("stdout names the entry that already has lineage:\n%s", stdout)
 	}
 }
 

@@ -28,7 +28,7 @@ func ready(id openapi_types.UUID, datasetID int, at time.Time, fileName string) 
 	fn := fileName
 	return Notification{
 		ID:               id,
-		NotificationType: api.FileReadyToDownload,
+		NotificationType: api.NotificationTypeFileReadyToDownload,
 		DatasetID:        &ds,
 		LastNotifiedAt:   at,
 		FileName:         &fn,
@@ -91,7 +91,7 @@ func TestMatchReadyFile(t *testing.T) {
 		},
 		{
 			name:    "a row with no dataset_id is never ours",
-			rows:    []Notification{{ID: idB, NotificationType: api.FileReadyToDownload, LastNotifiedAt: t0}},
+			rows:    []Notification{{ID: idB, NotificationType: api.NotificationTypeFileReadyToDownload, LastNotifiedAt: t0}},
 			opts:    WaitOptions{DatasetID: 42, Snapshot: FileReadySnapshot{}},
 			wantID:  nil,
 			wantWhy: "DatasetID is *int and a nil deref here would panic in the poll loop",
@@ -237,7 +237,7 @@ func TestMatchReadyFile(t *testing.T) {
 		{
 			name: "a non-file-ready row is ignored even on the right table",
 			rows: []Notification{{
-				ID: idB, NotificationType: api.SevereRuleBug,
+				ID: idB, NotificationType: api.NotificationTypeSevereRuleBug,
 				DatasetID: func() *int { d := 42; return &d }(), LastNotifiedAt: t0.Add(time.Hour),
 			}},
 			opts:   WaitOptions{DatasetID: 42, Snapshot: FileReadySnapshot{}},
@@ -262,7 +262,7 @@ func TestMatchReadyFile(t *testing.T) {
 
 func TestDownloadHandleMatchesAcrossTables(t *testing.T) {
 	sameTable, movedTable := 42, 99
-	for _, typ := range []Type{api.FileReadyToDownload, api.FileDownloadFailed} {
+	for _, typ := range []Type{api.NotificationTypeFileReadyToDownload, api.NotificationTypeFileDownloadFailed} {
 		t.Run(string(typ), func(t *testing.T) {
 			for _, tc := range []struct {
 				name       string
@@ -678,9 +678,9 @@ func TestWaitLoopEndsOnOurFailedRow(t *testing.T) {
 		wantCode    int
 		wantRefusal api.BrokerReportRefusal
 	}{
-		{"refused", refused(brokerRow(idB, t0, api.FileDownloadFailed), api.BrokerReportRefusalWaiting),
+		{"refused", refused(brokerRow(idB, t0, api.NotificationTypeFileDownloadFailed), api.BrokerReportRefusalWaiting),
 			qerrors.ExitBadUsage, api.BrokerReportRefusalWaiting},
-		{"failed", brokerRow(idB, t0, api.FileDownloadFailed), qerrors.ExitGenericError, ""},
+		{"failed", brokerRow(idB, t0, api.NotificationTypeFileDownloadFailed), qerrors.ExitGenericError, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			script := &scriptedRows{pages: [][]Notification{{tc.row}}}
@@ -712,9 +712,9 @@ func TestWaitLoopEndsOnOurFailedRow(t *testing.T) {
 // A failure row waits for its bump and rejects another request's handle or
 // a handle-less row on another table.
 func TestWaitLoopIgnoresAFailedRowThatIsNotOurs(t *testing.T) {
-	stale := refused(brokerRow(idA, t0, api.FileDownloadFailed), api.BrokerReportRefusalNothingNew)
-	other := withHandle(refused(brokerRow(idB, t0, api.FileDownloadFailed), api.BrokerReportRefusalWaiting), otherHandle)
-	elsewhere := refused(brokerRow(idC, t0, api.FileDownloadFailed), api.BrokerReportRefusalWaiting)
+	stale := refused(brokerRow(idA, t0, api.NotificationTypeFileDownloadFailed), api.BrokerReportRefusalNothingNew)
+	other := withHandle(refused(brokerRow(idB, t0, api.NotificationTypeFileDownloadFailed), api.BrokerReportRefusalWaiting), otherHandle)
+	elsewhere := refused(brokerRow(idC, t0, api.NotificationTypeFileDownloadFailed), api.BrokerReportRefusalWaiting)
 	ds := 99
 	elsewhere.DatasetID = &ds
 	elsewhere.DownloadHandle = nil
@@ -743,8 +743,8 @@ func TestWaitLoopIgnoresAFailedRowThatIsNotOurs(t *testing.T) {
 // what the command asked for, and it is there to collect.
 func TestWaitLoopPrefersAReadyFileOverAFailureInOnePoll(t *testing.T) {
 	script := &scriptedRows{pages: [][]Notification{{
-		refused(brokerRow(idB, t0.Add(time.Minute), api.FileDownloadFailed), api.BrokerReportRefusalWaiting),
-		brokerRow(idC, t0, api.FileReadyToDownload),
+		refused(brokerRow(idB, t0.Add(time.Minute), api.NotificationTypeFileDownloadFailed), api.BrokerReportRefusalWaiting),
+		brokerRow(idC, t0, api.NotificationTypeFileReadyToDownload),
 	}}}
 
 	got, err := runWaitLoop(context.Background(), script.next, brokerOpts())
@@ -768,7 +768,7 @@ func TestOnlyTheBrokerReportWaitEndsOnAFailedRow(t *testing.T) {
 		opts.DownloadHandle = ourHandle
 		opts.Timeout = 20 * time.Millisecond
 		row := withHandle(ready(idB, 42, t0, "orders - Clean rows 2026-09-18.csv.zip"), ourHandle)
-		row.NotificationType = api.FileDownloadFailed
+		row.NotificationType = api.NotificationTypeFileDownloadFailed
 		script := &scriptedRows{pages: [][]Notification{{row}}}
 
 		if _, err := runWaitLoop(context.Background(), script.next, opts); !errors.Is(err, ErrWaitTimeout) {
@@ -799,7 +799,7 @@ func TestSnapshotAsksForTheFailureTypeOnlyForTheBrokerReport(t *testing.T) {
 				testutil.RespondJSON(w, http.StatusOK, api.NotificationListSchema{
 					Results: []api.NotificationSchema{
 						ready(idA, 42, t0, "export.csv"),
-						refused(brokerRow(idB, t0.Add(time.Hour), api.FileDownloadFailed), api.BrokerReportRefusalWaiting),
+						refused(brokerRow(idB, t0.Add(time.Hour), api.NotificationTypeFileDownloadFailed), api.BrokerReportRefusalWaiting),
 					},
 				})
 			})
@@ -828,14 +828,14 @@ func TestSnapshotAsksForTheFailureTypeOnlyForTheBrokerReport(t *testing.T) {
 
 func TestDownloadFailedErrorNamesTheRefusal(t *testing.T) {
 	err := newDownloadFailedError(func() *Notification {
-		n := refused(brokerRow(idB, t0, api.FileDownloadFailed), api.BrokerReportRefusalNotLoaded)
+		n := refused(brokerRow(idB, t0, api.NotificationTypeFileDownloadFailed), api.BrokerReportRefusalNotLoaded)
 		return &n
 	}())
 	want := `the server refused to prepare "` + brokerReportName + `" (broker_report_refusal: not_loaded)`
 	if err.Error() != want {
 		t.Errorf("err = %q, want %q", err, want)
 	}
-	failed := brokerRow(idB, t0, api.FileDownloadFailed)
+	failed := brokerRow(idB, t0, api.NotificationTypeFileDownloadFailed)
 	failed.FileName = nil
 	if got := newDownloadFailedError(&failed).Error(); got != "the server could not prepare the file for download" {
 		t.Errorf("err = %q", got)

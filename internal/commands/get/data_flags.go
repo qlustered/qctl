@@ -15,12 +15,8 @@ import (
 var dataFlagDenylist = map[string]bool{
 	"full_values":   true, // narrow-request-only; backend-gated (see spec Backend Contract)
 	"oauth_session": true, // internal
-	// Not "unsupported" but UNSENDABLE. The spec's `int | str` union becomes an
-	// inline anonymous struct with an unexported field, so the value is
-	// unconstructible outside package api AND panics the generated request
-	// builder even from inside it. --alert-item-id is hand-registered by
-	// RegisterDataFlags and reaches the wire through datasets.WithAlertItemID;
-	// see internal/datasets/alert_item_filter.go.
+	// --alert-item-id is hand-registered by RegisterDataFlags and reaches the
+	// wire through datasets.WithAlertItemID.
 	"alert_item_id": true,
 }
 
@@ -117,20 +113,18 @@ func validateDataRequestState(params *api.GetDataParams) error {
 	return qerrors.NewBadUsagef("--request-state %s is not valid for --request-view %s: approver accepts to_review, flagged_by_me, approved, on_hold; sender accepts waiting, flagged, approved, on_hold", state, view)
 }
 
-// validateDataProblemGroup checks that the problem-group flags name one whole
-// group: --problem-kind and --problem-issue-type, plus exactly one of
-// --problem-dataset-rule-id and --problem-field-names.
+// validateDataProblemGroup requires severity and issue type for a problem group.
 func validateDataProblemGroup(params *api.GetDataParams) error {
 	hasRule := params.ProblemDatasetRuleID != nil
 	hasFields := params.ProblemFieldNames != nil && len(*params.ProblemFieldNames) > 0
-	if params.ProblemKind == nil && params.ProblemIssueType == nil && !hasRule && !hasFields {
+	if params.Severity == nil && params.ProblemIssueType == nil && !hasRule && !hasFields {
 		return nil
 	}
 	if hasRule && hasFields {
 		return qerrors.NewBadUsage("--problem-dataset-rule-id and --problem-field-names cannot be used together: a rule's problem group is named by its rule alone")
 	}
-	if params.ProblemKind == nil || params.ProblemIssueType == nil || (!hasRule && !hasFields) {
-		return qerrors.NewBadUsage("a problem group needs --problem-kind, --problem-issue-type and either --problem-dataset-rule-id or --problem-field-names")
+	if params.Severity == nil || params.ProblemIssueType == nil {
+		return qerrors.NewBadUsage("a problem group needs --severity and --problem-issue-type")
 	}
 	return nil
 }

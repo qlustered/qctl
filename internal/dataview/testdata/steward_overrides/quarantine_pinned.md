@@ -2,7 +2,7 @@
 Dataset: work_orders
 Clean Rows: 3 | Bad Rows: 3
 Page: 1 of 1 | Matching Rows: 3 | Showing: 3 | Steward-Pinned Cells: 3
-Legend: [A<id>] = alert <id> flagged that cell, or the whole row in the Issues column | [S] = value pinned by a steward overwrite; what it displaced is under STEWARD OVERRIDES | Row State = valid|invalid|unvalidated (passes_validation_) + quarantine-hold=hold|release (blank = undecided) / waiting-for-approval / held-for-approval=<reason> / suspected-duplicate / awaiting-processing / processing-alert=<id>
+Legend: [A<id>] = alert <id> flagged that cell as a blocker, or the whole row in the Issues column | [S] = value pinned by a steward overwrite; what it displaced is under STEWARD OVERRIDES | Row State = valid|invalid|unvalidated (passes_validation_) + quarantine-hold=hold|release (blank = undecided) / waiting-for-approval / held-for-approval=<reason> / suspected-duplicate / awaiting-processing / processing-alert=<id>
 Add --include-issues for the message behind each [A<id>]/[W<id>].
 Reserved columns — alert_item_ids_, warning_item_ids_ -> the [A<id>]/[W<id>] markers and the Issues column; passes_validation_ -> the Row State column; initial_signature_ -> the ROW SIGNATURES section; hidden: row_number_. Show one with --fields <name>; -o json has them all.
 

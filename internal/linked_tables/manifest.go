@@ -685,10 +685,7 @@ func (c JoinClause) toAPI() api.CompositeJoinClause {
 		sf := append([]string(nil), c.SpineFields...)
 		out.SpineFields = &sf
 	}
-	if c.Constant != nil {
-		v := c.Constant
-		out.Constant = &v
-	}
+	out.Constant = c.Constant
 	return out
 }
 

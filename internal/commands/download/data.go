@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/qlustered/qctl/internal/alerts"
+	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/apierror"
 	"github.com/qlustered/qctl/internal/catalog"
 	"github.com/qlustered/qctl/internal/cmdutil"
@@ -127,7 +129,8 @@ func (o *exportOptions) runExport(cmd *cobra.Command, target string) error {
 	// without --is-bad-data is exit 2 with nothing enqueued. Atlas now guards
 	// the generated options too; validating here names CLI flags and avoids
 	// enqueuing a request the server can only refuse. --alert-item-id remains
-	// the load-bearing exception: Atlas silently drops it on clean rows.
+	// the load-bearing exception: Atlas silently drops a blocker's id on clean
+	// rows, which CheckAlertItemOnCleanRows refuses after one alert lookup.
 	if err := paramflags.ValidateDataFilterFlags(cmd, exportFlags()); err != nil {
 		return err
 	}
@@ -145,6 +148,15 @@ func (o *exportOptions) runExport(cmd *cobra.Command, target string) error {
 		return err
 	}
 	token := ctx.Credential.AccessToken
+	if err := paramflags.CheckAlertItemOnCleanRows(cmd, func(id int) (api.IssueSeverity, error) {
+		alert, err := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).GetAlert(token, id)
+		if err != nil {
+			return "", fmt.Errorf("failed to look up alert %d: %w", id, err)
+		}
+		return alert.Severity, nil
+	}); err != nil {
+		return err
+	}
 	dsClient := datasets.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).WithThirdParty(thirdParty)
 
 	datasetID, err := dsClient.ResolveID(token, target)

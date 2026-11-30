@@ -5,12 +5,14 @@ package launcher
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/qlustered/qctl/internal/config"
 	"github.com/qlustered/qctl/internal/releases"
@@ -20,6 +22,12 @@ import (
 // DispatchedEnv names the environment variable a dispatched release runs
 // with, set to its tag. A launcher that sees it runs the command in-process.
 const DispatchedEnv = "QCTL_DISPATCHED"
+
+// warnInterval is how long warnDaily keeps a repeated warning quiet.
+const warnInterval = 24 * time.Hour
+
+// errShownRecently stops warnDaily's index update when the warning is quiet.
+var errShownRecently = errors.New("warning shown recently")
 
 // lockFDEnv names the environment variable that carries the descriptor of
 // the in-use lock a dispatched release inherits.
@@ -111,11 +119,13 @@ func (l *Launcher) prepare(ctx context.Context, p *Preparer, server string) (Rea
 	case releases.OutcomeUnreachable:
 		return Ready{}, false, nil
 	case releases.OutcomeUnknown:
-		l.warn("compatibility unknown: %s did not report a release version (%s); running qctl %s. Set %s=1 to skip this check.",
+		l.warnDaily(p, server, "unknown "+d.AtlasVersion,
+			"compatibility unknown: %s did not report a release version (%s); running qctl %s. Set %s=1 to skip this check.",
 			server, oneLine(d.FetchErr.Error()), version.Version, releases.SkipEnv)
 		return Ready{}, false, nil
 	case releases.OutcomeNoRelease:
-		l.warn("no qctl release for atlas %s (%s reports %s)%s; running qctl %s, which may not be compatible. Set %s=1 to skip this check.",
+		l.warnDaily(p, server, "no-release "+d.AtlasVersion,
+			"no qctl release for atlas %s (%s reports %s)%s; running qctl %s, which may not be compatible. Set %s=1 to skip this check.",
 			d.Minor, server, d.AtlasVersion, listNote(d), version.Version, releases.SkipEnv)
 		return Ready{}, false, nil
 	}
@@ -127,7 +137,8 @@ func (l *Launcher) prepare(ctx context.Context, p *Preparer, server string) (Rea
 		return Ready{}, false, nil
 	}
 	if l.Exec == nil {
-		l.warn("release dispatch is unsupported on %s; running qctl %s, not release %s for atlas %s. Set %s=1 to skip this check.",
+		l.warnDaily(p, server, "dispatch-unsupported "+d.Selected+" "+d.AtlasVersion,
+			"release dispatch is unsupported on %s; running qctl %s, not release %s for atlas %s. Set %s=1 to skip this check.",
 			runtime.GOOS, version.Version, d.Selected, d.AtlasVersion, releases.SkipEnv)
 		return Ready{}, false, nil
 	}
@@ -158,6 +169,30 @@ func (l *Launcher) dispatch(ready Ready) error {
 
 func (l *Launcher) warn(format string, args ...any) {
 	_, _ = fmt.Fprintf(l.Stderr, "qctl: warning: "+format+"\n", args...)
+}
+
+// warnDaily warns unless the index records the same key, for server and the
+// running qctl, shown less than warnInterval ago. It records the warning it
+// shows; when the index cannot be updated it warns anyway.
+func (l *Launcher) warnDaily(p *Preparer, server, key, format string, args ...any) {
+	key += " qctl " + version.Version
+	serverKey, err := config.NormalizeEndpointKey(server)
+	if err == nil {
+		now := p.Now()
+		err = p.Layout.UpdateIndex(func(ix *releases.Index) error {
+			if w := ix.Warnings[serverKey]; w != nil && w.Key == key {
+				if age := now.Sub(w.ShownAt); age >= 0 && age < warnInterval {
+					return errShownRecently
+				}
+			}
+			ix.Warnings[serverKey] = &releases.ShownWarning{Key: key, ShownAt: now}
+			return nil
+		})
+	}
+	if errors.Is(err, errShownRecently) {
+		return
+	}
+	l.warn(format, args...)
 }
 
 // listNote says why the tags came from the installed releases, if they did.

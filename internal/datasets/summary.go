@@ -339,6 +339,11 @@ type TableSummary struct {
 	// QuarantineByHold buckets.
 	QuarantineNotLoaded *int `json:"quarantine_not_loaded,omitempty" yaml:"quarantine_not_loaded,omitempty"`
 
+	// QuarantinePlaceholderRows is the count of live placeholder rows, or nil
+	// when the counter was unavailable, not worth a request, or answered
+	// without it. BadRowsCount and the other quarantine counts leave them out.
+	QuarantinePlaceholderRows *int `json:"quarantine_placeholder_rows,omitempty" yaml:"quarantine_placeholder_rows,omitempty"`
+
 	Schema            SchemaSection          `json:"schema" yaml:"schema"`
 	Columns           []ColumnRow            `json:"columns" yaml:"columns"`
 	UnboundRules      []string               `json:"unbound_rules,omitempty" yaml:"unbound_rules,omitempty"`
@@ -717,8 +722,9 @@ func formatRulesCell(c ColumnRow) string {
 	return strings.Join(entries, ", ")
 }
 
-// writeQuarantineLines writes the Quarantine line when s has a hold breakdown
-// and the Not loaded line when s counts a not-loaded copy.
+// writeQuarantineLines writes the Quarantine line when s has a hold breakdown,
+// the Not loaded line when s counts a not-loaded copy, and the Placeholders
+// line when s counts a placeholder row.
 func writeQuarantineLines(out io.Writer, s *TableSummary) {
 	if h := s.QuarantineByHold; h != nil {
 		fmt.Fprintf(out, "%-13s %s\n", "Quarantine:", terminal.Sanitize(FormatQuarantineHolds(*h)))
@@ -726,6 +732,18 @@ func writeQuarantineLines(out io.Writer, s *TableSummary) {
 	if n := s.QuarantineNotLoaded; n != nil && *n > 0 {
 		fmt.Fprintf(out, "%-13s %s\n", "Not loaded:", FormatQuarantineNotLoaded(*n))
 	}
+	if n := s.QuarantinePlaceholderRows; n != nil && *n > 0 {
+		fmt.Fprintf(out, "%-13s %s\n", "Placeholders:", FormatQuarantinePlaceholderRows(*n))
+	}
+}
+
+// FormatQuarantinePlaceholderRows renders the count of placeholder rows.
+func FormatQuarantinePlaceholderRows(n int) string {
+	noun := "records"
+	if n == 1 {
+		noun = "record"
+	}
+	return fmt.Sprintf("%d %s an earlier period had that the file is missing (placeholder rows, not in the counts above)", n, noun)
 }
 
 // FormatQuarantineNotLoaded renders the count of quarantined duplicate copies

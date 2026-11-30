@@ -72,21 +72,25 @@ type PreloadCheckFindingInfo struct {
 	ReplacedLoadedAt     string   `yaml:"replaced_loaded_at,omitempty" json:"replaced_loaded_at,omitempty"`
 	ReplacedRowCount     *int     `yaml:"replaced_row_count,omitempty" json:"replaced_row_count,omitempty"`
 	PeriodLabel          string   `yaml:"period_label,omitempty" json:"period_label,omitempty"`
+	KeyDropShare         *float64 `yaml:"key_drop_share,omitempty" json:"key_drop_share,omitempty"`
+	KeyColumns           []string `yaml:"key_columns,omitempty" json:"key_columns,omitempty"`
+	BaselinePeriodKey    *string  `yaml:"baseline_period_key,omitempty" json:"baseline_period_key,omitempty"`
+	BaselinePeriodLabel  string   `yaml:"baseline_period_label,omitempty" json:"baseline_period_label,omitempty"`
+	BaselineKeyCount     *int     `yaml:"baseline_key_count,omitempty" json:"baseline_key_count,omitempty"`
+	PresentKeyCount      *int     `yaml:"present_key_count,omitempty" json:"present_key_count,omitempty"`
 }
 
 // AlertBodyInfo holds selected alert body fields.
 type AlertBodyInfo struct {
-	// DeclaredSeverity is the severity the RULE gave this issue, not this
-	// alert's own — the backend records it only when the rule instance's
-	// spec.severity policy overrode it. Its bare value misreads in this
-	// position (on an alert it can only say `warning`), which is what the
-	// footer's DECLARED SEVERITY note (RenderDeclaredSeverity) is for; the
-	// value is here so `-o json` carries it without the prose. Declaration
-	// order buys nothing — describe renders the manifest through a map, so
-	// both encoders sort these keys alphabetically.
+	// DeclaredSeverity is the severity the RULE gave this issue, not its own
+	// (AlertSpec.Severity) — the backend records it only when the rule
+	// instance's spec.severity policy overrode it. The footer's DECLARED
+	// SEVERITY note (RenderDeclaredSeverity) explains it; the value is here so
+	// `-o json` carries it without the prose. Declaration order buys nothing —
+	// describe renders the manifest through a map, so both encoders sort these
+	// keys alphabetically.
 	DeclaredSeverity             string                `yaml:"declared_severity,omitempty" json:"declared_severity,omitempty"`
 	FileName                     string                `yaml:"file_name,omitempty" json:"file_name,omitempty"`
-	AnomalyScore                 *int                  `yaml:"anomaly_score,omitempty" json:"anomaly_score,omitempty"`
 	AllowedValues                []string              `yaml:"allowed_values,omitempty" json:"allowed_values,omitempty"`
 	TopSuggestedValues           []ValueRecommendation `yaml:"top_suggested_values,omitempty" json:"top_suggested_values,omitempty"`
 	RulePath                     []string              `yaml:"rule_path,omitempty" json:"rule_path,omitempty"`
@@ -144,6 +148,9 @@ type AlertSpec struct {
 	// IssueType is the type/category of alert (many alerts can share the same type)
 	IssueType string `yaml:"issue_type" json:"issue_type"`
 
+	// Severity is blocker or warning.
+	Severity string `yaml:"severity,omitempty" json:"severity,omitempty"`
+
 	// Message is what we show to the user
 	Message string `yaml:"message,omitempty" json:"message,omitempty"`
 
@@ -160,6 +167,11 @@ type AlertSpec struct {
 	// tripped on, and it is the field the whole alert is about.
 	DatasetRuleID   string `yaml:"dataset_rule_id,omitempty" json:"dataset_rule_id,omitempty"`
 	DatasetRuleName string `yaml:"dataset_rule_name,omitempty" json:"dataset_rule_name,omitempty"`
+	// RuleInputColumns and RuleOutputColumns are the columns the issue's rule
+	// reads and writes; RuleOutputColumns are the keys overwrite_rule_outputs
+	// takes.
+	RuleInputColumns  []string `yaml:"rule_input_columns,omitempty" json:"rule_input_columns,omitempty"`
+	RuleOutputColumns []string `yaml:"rule_output_columns,omitempty" json:"rule_output_columns,omitempty"`
 
 	// Data source information
 	DataSourceModelID   int32  `yaml:"data_source_model_id,omitempty" json:"data_source_model_id,omitempty"`
@@ -340,6 +352,7 @@ func APIResponseToManifest(resp *AlertFull, stats *IssueStats, verbosity int) *A
 func buildAlertSpec(resp *AlertFull, verbosity int) *AlertSpec {
 	spec := &AlertSpec{
 		IssueType:                    string(resp.IssueType),
+		Severity:                     string(resp.Severity),
 		Message:                      resp.Msg,
 		DatasetID:                    int32(resp.DatasetID),
 		DatasetName:                  resp.DatasetName,
@@ -376,6 +389,12 @@ func populateBaseAlertSpec(spec *AlertSpec, resp *AlertFull) {
 	}
 	if resp.DatasetRuleName != nil {
 		spec.DatasetRuleName = *resp.DatasetRuleName
+	}
+	if resp.RuleInputColumns != nil {
+		spec.RuleInputColumns = append([]string(nil), *resp.RuleInputColumns...)
+	}
+	if resp.RuleOutputColumns != nil {
+		spec.RuleOutputColumns = append([]string(nil), *resp.RuleOutputColumns...)
 	}
 
 	// Related alerts are not diagnostic body detail: they are the other alert
@@ -652,10 +671,6 @@ func populateBodyScalars(info *AlertBodyInfo, body *api.AlertBodySchema) bool {
 		info.FileName = *body.FileName
 		hasContent = true
 	}
-	if body.AnomalyScore != nil {
-		info.AnomalyScore = body.AnomalyScore
-		hasContent = true
-	}
 	if body.DetectedHeaderLineNo != nil {
 		info.DetectedHeaderLineNo = body.DetectedHeaderLineNo
 		hasContent = true
@@ -792,6 +807,11 @@ func preloadCheckFindingInfo(f api.PreloadCheckFinding) PreloadCheckFindingInfo 
 		ReplacedStoredItemID: f.ReplacedStoredItemID,
 		ReplacedLoadedAt:     formatTime(f.ReplacedLoadedAt),
 		ReplacedRowCount:     f.ReplacedRowCount,
+
+		KeyDropShare:      f.KeyDropShare,
+		BaselinePeriodKey: f.BaselinePeriodKey,
+		BaselineKeyCount:  f.BaselineKeyCount,
+		PresentKeyCount:   f.PresentKeyCount,
 	}
 	if f.ReplacedFileName != nil {
 		info.ReplacedFileName = *f.ReplacedFileName
@@ -801,6 +821,12 @@ func preloadCheckFindingInfo(f api.PreloadCheckFinding) PreloadCheckFindingInfo 
 	}
 	if f.MissingColumns != nil {
 		info.MissingColumns = append([]string(nil), (*f.MissingColumns)...)
+	}
+	if f.KeyColumns != nil {
+		info.KeyColumns = append([]string(nil), (*f.KeyColumns)...)
+	}
+	if f.BaselinePeriodLabel != nil {
+		info.BaselinePeriodLabel = *f.BaselinePeriodLabel
 	}
 	if f.LargestBucket != nil {
 		info.LargestBucket = string(*f.LargestBucket)
@@ -842,7 +868,7 @@ func populateBodyRecommendation(info *AlertBodyInfo, body *api.AlertBodySchema) 
 		hasContent = true
 	}
 	if body.RecommendedSettingsValue != nil {
-		info.RecommendedSettingsValue = *body.RecommendedSettingsValue
+		info.RecommendedSettingsValue = body.RecommendedSettingsValue
 		hasContent = true
 	}
 	if body.RecommendedSettingsModuleToUpdate != nil && *body.RecommendedSettingsModuleToUpdate != "" {

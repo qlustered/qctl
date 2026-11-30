@@ -1,6 +1,7 @@
 package duplicate_groups //nolint:revive // Matches the backend resource name.
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qlustered/qctl/internal/api"
@@ -125,6 +126,106 @@ func TestSourceNextActionsFollowTheCaller(t *testing.T) {
 			assertLacks(t, out, tc.not...)
 		})
 	}
+}
+
+// deleteMember marks g's member i deleted by Ann Lee.
+func deleteMember(g *SourceGroup, i int) {
+	g.Members[i].DeletedAt = &testTime
+	g.Members[i].DeletedBy = &api.UserInfoTinySchema{FirstName: "Ann", LastName: "Lee", Email: "ann@x"}
+	g.Members[i].Outcome = nil
+	g.Members[i].Location = "missing"
+}
+
+func TestRenderSourceDetailListsDeletedCopiesApart(t *testing.T) {
+	g := testSourceGroup()
+	deleteMember(g, 1)
+	out := RenderSourceDetail(42, g)
+	assertContains(t, out, "YOUR COPIES (1)\n", "YOUR DELETED COPIES (1)\n")
+	assertMemberRow(t, out, "YOUR COPIES", "812", "812 1042 5 file/311 17 quarantine held")
+	assertLacks(t, section(out, "YOUR COPIES"), "813", "missing")
+	assertMemberRow(t, out, "YOUR DELETED COPIES", "MEMBER", "MEMBER ROW SOURCE FILE FILE-ROW DELETED-BY DELETED")
+	assertMemberRow(t, out, "YOUR DELETED COPIES", "813",
+		"813 1043 5 file/311 18 Ann Lee 2026-11-10T10:00:00Z (")
+	assertLacks(t, section(out, "YOUR DELETED COPIES"), "812", "missing")
+
+	g.Members[1].DeletedBy = nil
+	assertMemberRow(t, RenderSourceDetail(42, g), "YOUR DELETED COPIES", "813",
+		"813 1043 5 file/311 18 - 2026-11-10T10:00:00Z (")
+
+	assertLacks(t, RenderSourceDetail(42, testSourceGroup()), "DELETED")
+}
+
+// section is the block of out headed by title, up to the next blank line.
+func section(out, title string) string {
+	i := strings.Index(out, "\n"+title+" (")
+	if i < 0 {
+		return ""
+	}
+	s := out[i+1:]
+	if j := strings.Index(s, "\n\n"); j >= 0 {
+		s = s[:j]
+	}
+	return s
+}
+
+// assertMemberRow checks that the row of section title whose first field is
+// first starts with want, compared field by field.
+func assertMemberRow(t *testing.T, out, title, first, want string) {
+	t.Helper()
+	for _, line := range strings.Split(section(out, title), "\n") {
+		if f := strings.Fields(line); len(f) > 0 && f[0] == first {
+			if got := strings.Join(f, " "); !strings.HasPrefix(got, want) {
+				t.Errorf("%s row %s = %q, want prefix %q", title, first, got, want)
+			}
+			return
+		}
+	}
+	t.Errorf("%s has no row %s:\n%s", title, first, out)
+}
+
+func TestSourceNextActionsSkipDeletedCopies(t *testing.T) {
+	gid := "0190aaaa-1111-4222-8333-444444444444"
+	t.Run("a source with only deleted copies is not offered", func(t *testing.T) {
+		g := testSourceGroup()
+		g.Members[1].DataSourceModelID = 7
+		deleteMember(g, 1)
+		other := testSourceResponse(ResponseSeparateRows)
+		other.DataSourceModelID = 7
+		g.Responses = []SourceResponse{other}
+		out := SourceNextActions(42, g)
+		assertContains(t, out,
+			"respond "+gid+" --kind separate-rows --comment <text> --table-id 42",
+			"# cloud-source/7 has no undeleted copy of yours in the group: "+
+				"its live separate_rows can be neither replaced nor withdrawn")
+		assertLacks(t, out, "--cloud-source-id", "cloud sources 5, 7", "withdraw-response", "replaces")
+	})
+	t.Run("a source with a live copy keeps its withdraw", func(t *testing.T) {
+		g := testSourceGroup()
+		g.Members[1].DataSourceModelID = 7
+		deleteMember(g, 1)
+		g.Responses = []SourceResponse{testSourceResponse(ResponseSeparateRows)}
+		out := SourceNextActions(42, g)
+		assertContains(t, out, "a new response replaces its cloud source's live one",
+			"withdraw-response "+gid+" "+testRespIDStr+" --table-id 42")
+		assertLacks(t, out, "can be neither")
+	})
+	t.Run("every copy deleted reads not_permitted as deleted", func(t *testing.T) {
+		g := testSourceGroup()
+		deleteMember(g, 0)
+		deleteMember(g, 1)
+		g.Caller = SourceCaller{Reason: ptr(RespondRefusal("not_permitted"))}
+		out := SourceNextActions(42, g)
+		assertContains(t, out, "every copy of yours in the group is deleted, so it takes no response from you")
+		assertLacks(t, out, "DATASET_INGEST_UPLOAD", "duplicate-group respond")
+	})
+	t.Run("one live copy reads not_permitted as the permission", func(t *testing.T) {
+		g := testSourceGroup()
+		deleteMember(g, 1)
+		g.Caller = SourceCaller{Reason: ptr(RespondRefusal("not_permitted"))}
+		out := SourceNextActions(42, g)
+		assertContains(t, out, "DATASET_INGEST_UPLOAD")
+		assertLacks(t, out, "is deleted")
+	})
 }
 
 func TestSourceColumns(t *testing.T) {

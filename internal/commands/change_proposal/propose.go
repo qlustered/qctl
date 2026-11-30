@@ -8,24 +8,22 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/alerts"
-	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/change_proposals"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
 	"github.com/qlustered/qctl/internal/terminal"
-	"github.com/qlustered/qctl/internal/warnings"
 	"github.com/spf13/cobra"
 )
 
-// AddAddressedFlags registers --also-alert and --also-warning.
+// AddAddressedFlags registers --also-alert.
 func AddAddressedFlags(cmd *cobra.Command) {
-	cmd.Flags().IntSlice("also-alert", nil, "Another alert of the same table the resolution also resolves (repeatable)")
-	cmd.Flags().IntSlice("also-warning", nil, "Another warning of the same table the resolution also resolves (repeatable)")
+	cmd.Flags().IntSlice("also-alert", nil,
+		"Another alert (blocker or warning) of the same table the resolution also resolves (repeatable)")
 }
 
-// AddProposeFlags registers the flags `alert propose` and `warning propose`
-// add to the resolve flag matrix.
+// AddProposeFlags registers the flags `alert propose` adds to the resolve
+// flag matrix.
 func AddProposeFlags(cmd *cobra.Command) {
 	cmd.Flags().Bool("draft", false, "Save a draft instead of submitting the proposal for review")
 	AddAddressedFlags(cmd)
@@ -34,13 +32,11 @@ func AddProposeFlags(cmd *cobra.Command) {
 }
 
 // AddRuleProposeFlags registers the flags `table-rule propose` shares with
-// `alert propose` and `warning propose`: --draft, --also-alert,
-// --also-warning, --depends-on and --note.
+// `alert propose`: --draft, --also-alert, --depends-on and --note.
 func AddRuleProposeFlags(cmd *cobra.Command) {
 	cmd.Flags().Bool("draft", false, "Save a draft instead of submitting the proposal for review")
-	cmd.Flags().IntSlice("also-alert", nil, "An alert this rule raised that the params change also addresses (repeatable)")
-	cmd.Flags().IntSlice("also-warning", nil,
-		"A warning this rule raised on a quarantined row that the params change also addresses (repeatable)")
+	cmd.Flags().IntSlice("also-alert", nil,
+		"An alert (blocker or warning) this rule raised that the params change also addresses (repeatable; list them with 'qctl get alerts --rule <rule> --addressable')")
 	addDependsOnFlag(cmd)
 	addNoteFlag(cmd)
 }
@@ -84,36 +80,28 @@ func readDependsOn(cmd *cobra.Command) (*uuid.UUID, error) {
 	return &id, nil
 }
 
-// Addressed is the --also-alert and --also-warning lists.
+// Addressed is the --also-alert list.
 type Addressed struct {
-	Alerts   []int
-	Warnings []int
-	// Set reports whether either list is being changed.
+	Alerts []int
+	// Set reports whether the list is being changed.
 	Set bool
 }
 
-// ReadAddressed reads and checks --also-alert and --also-warning; a
-// non-positive id is bad usage (exit 2).
+// ReadAddressed reads and checks --also-alert; a non-positive id is bad
+// usage (exit 2).
 func ReadAddressed(cmd *cobra.Command) (Addressed, error) {
 	var a Addressed
 	a.Alerts, _ = cmd.Flags().GetIntSlice("also-alert")
-	a.Warnings, _ = cmd.Flags().GetIntSlice("also-warning")
-	a.Set = cmd.Flags().Changed("also-alert") || cmd.Flags().Changed("also-warning")
-	for _, f := range []struct {
-		name string
-		ids  []int
-	}{{"--also-alert", a.Alerts}, {"--also-warning", a.Warnings}} {
-		for _, id := range f.ids {
-			if id <= 0 {
-				return a, qerrors.NewBadUsagef("invalid %s %d: expected a positive id", f.name, id)
-			}
+	a.Set = cmd.Flags().Changed("also-alert")
+	for _, id := range a.Alerts {
+		if id <= 0 {
+			return a, qerrors.NewBadUsagef("invalid --also-alert %d: expected a positive id", id)
 		}
 	}
 	return a, nil
 }
 
-// ProposeOptions is what `alert propose` and `warning propose` send besides
-// the payload.
+// ProposeOptions is what `alert propose` sends besides the payload.
 type ProposeOptions struct {
 	Draft     bool
 	Addressed Addressed
@@ -121,9 +109,8 @@ type ProposeOptions struct {
 	Note      *string
 }
 
-// ReadProposeOptions reads --draft, --also-alert, --also-warning,
-// --depends-on and --note. Under --dry-run, which sends nothing, any of them
-// is bad usage (exit 2).
+// ReadProposeOptions reads --draft, --also-alert, --depends-on and --note.
+// Under --dry-run, which sends nothing, any of them is bad usage (exit 2).
 func ReadProposeOptions(cmd *cobra.Command, dryRun bool) (ProposeOptions, error) {
 	var o ProposeOptions
 	o.Draft, _ = cmd.Flags().GetBool("draft")
@@ -139,59 +126,50 @@ func ReadProposeOptions(cmd *cobra.Command, dryRun bool) (ProposeOptions, error)
 		return o, err
 	}
 	if dryRun && (o.Draft || o.Addressed.Set || o.DependsOn != nil || o.Note != nil) {
-		return o, qerrors.NewBadUsage("--dry-run prints a manifest and sends nothing; --draft, --also-alert, --also-warning, --depends-on and --note apply when you propose it with -f")
+		return o, qerrors.NewBadUsage("--dry-run prints a manifest and sends nothing; --draft, --also-alert, --depends-on and --note apply when you propose it with -f")
 	}
 	return o, nil
 }
 
-// ActionDocument builds the document for --action on target and checks it
-// against the action's field contract: an action that needs request fields is
-// bad usage (exit 2) naming them.
-func ActionDocument(op change_proposals.Operation, targetID int, action string) (*change_proposals.Document, error) {
-	var doc *change_proposals.Document
-	var err error
-	if op == api.ChangeReviewOperationAlertResolve {
-		spec := alerts.AlertResolutionSpec{Action: action}
-		doc, err = change_proposals.AlertDocument(targetID, spec), spec.Validate()
-	} else {
-		spec := warnings.WarningResolutionSpec{Action: action}
-		doc, err = change_proposals.WarningDocument(targetID, spec), spec.Validate()
-	}
-	if err != nil {
+// ActionDocument builds the document for --action on alert targetID and
+// checks it against the action's field contract: an action that needs
+// request fields is bad usage (exit 2) naming them.
+func ActionDocument(targetID int, action string) (*change_proposals.Document, error) {
+	spec := alerts.AlertResolutionSpec{Action: action}
+	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
-	return doc, nil
+	return change_proposals.AlertDocument(targetID, spec), nil
 }
 
-// CheckTarget reads the document's target issue and checks that it offers
-// the document's action (for an alert's column mappings, that it awaits
-// them), then an apply_migration's key choice against the table's key step
-// (alerts.KeyChoicePreflight, warning on warn and naming the key fields as
-// keyForm). fromFlag is true when the action came from --action, which
-// refuses a warning action that needs input.
+// CheckTarget reads the document's target alert and checks that it offers
+// the document's action (for column mappings, that it awaits them) and the
+// spec against the alert's severity (alerts.CheckFlagAction when fromFlag,
+// the action having come from --action; AlertResolutionSpec.ValidateFor
+// otherwise), then an apply_migration's key choice against the table's key
+// step (alerts.KeyChoicePreflight, warning on warn and naming the key fields
+// as keyForm).
 func CheckTarget(ctx *cmdutil.CommandContext, warn io.Writer, doc *change_proposals.Document, fromFlag bool,
 	keyForm alerts.KeyChoiceForm,
 ) error {
-	token := ctx.Credential.AccessToken
-	if doc.Alert != nil {
-		alert, err := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).GetAlert(token, doc.TargetID)
-		if err != nil {
-			return fmt.Errorf("failed to get alert %d: %w", doc.TargetID, err)
-		}
-		if err := doc.Alert.ValidateAlert(alert); err != nil {
-			return err
-		}
-		_, err = alerts.KeyChoicePreflight(ctx, warn, alert.DatasetID, *doc.Alert, keyForm)
+	alert, err := alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).
+		GetAlert(ctx.Credential.AccessToken, doc.TargetID)
+	if err != nil {
+		return fmt.Errorf("failed to get alert %d: %w", doc.TargetID, err)
+	}
+	if err := doc.Alert.ValidateAlert(alert); err != nil {
 		return err
 	}
-	warning, err := warnings.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).GetWarning(token, doc.TargetID)
-	if err != nil {
-		return fmt.Errorf("failed to get warning %d: %w", doc.TargetID, err)
-	}
 	if fromFlag {
-		return warnings.ValidateAction(warning, doc.Warning.Action)
+		err = alerts.CheckFlagAction(alert, alerts.VerbPropose, *doc.Alert)
+	} else {
+		err = doc.Alert.ValidateFor(alert)
 	}
-	return warnings.ValidateOffered(warning, doc.Warning.Action)
+	if err != nil {
+		return err
+	}
+	_, err = alerts.KeyChoicePreflight(ctx, warn, alert.DatasetID, *doc.Alert, keyForm)
+	return err
 }
 
 // Create checks doc against its target and creates the proposal.
@@ -203,7 +181,7 @@ func (o ProposeOptions) Create(cmd *cobra.Command, ctx *cmdutil.CommandContext, 
 	if err := CheckTarget(ctx, cmd.ErrOrStderr(), doc, fromFlag, keyForm); err != nil {
 		return nil, err
 	}
-	body, err := doc.CreateRequest(o.Addressed.Alerts, o.Addressed.Warnings, !o.Draft)
+	body, err := doc.CreateRequest(o.Addressed.Alerts, !o.Draft)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +197,7 @@ func (o ProposeOptions) Create(cmd *cobra.Command, ctx *cmdutil.CommandContext, 
 // CreateRuleParams creates a dataset_rule_patch proposal that replaces
 // ruleID's params with params.
 func (o ProposeOptions) CreateRuleParams(cmd *cobra.Command, ctx *cmdutil.CommandContext, ruleID uuid.UUID, params map[string]interface{}) (*change_proposals.Proposal, error) {
-	body := change_proposals.RuleParamsRequest(ruleID, params, o.Addressed.Alerts, o.Addressed.Warnings, !o.Draft)
+	body := change_proposals.RuleParamsRequest(ruleID, params, o.Addressed.Alerts, !o.Draft)
 	body.DependsOnID = o.DependsOn
 	body.Note = o.Note
 	proposal, err := newClient(ctx).Create(cmd.Context(), ctx.Credential.AccessToken, body)
@@ -227,15 +205,6 @@ func (o ProposeOptions) CreateRuleParams(cmd *cobra.Command, ctx *cmdutil.Comman
 		return nil, change_proposals.Explain(err)
 	}
 	return proposal, nil
-}
-
-// ProposeAction proposes --action on one target and writes the result.
-func (o ProposeOptions) ProposeAction(cmd *cobra.Command, op change_proposals.Operation, targetID int, action string) error {
-	doc, err := ActionDocument(op, targetID, action)
-	if err != nil {
-		return err
-	}
-	return o.ProposeDocument(cmd, doc)
 }
 
 // ProposeDocument proposes a validated document and writes the result.
@@ -252,8 +221,8 @@ func (o ProposeOptions) ProposeDocument(cmd *cobra.Command, doc *change_proposal
 }
 
 // ProposeFile creates one proposal per document of path, in file order. Each
-// document must be of kind; the --also-* lists name the issues of a single
-// proposal, so they are bad usage (exit 2) with a file of several documents.
+// document must be of kind; --also-alert names the issues of a single
+// proposal, so it is bad usage (exit 2) with a file of several documents.
 func (o ProposeOptions) ProposeFile(cmd *cobra.Command, path, kind string) error {
 	docs, err := readDocuments(path)
 	if err != nil {
@@ -261,7 +230,7 @@ func (o ProposeOptions) ProposeFile(cmd *cobra.Command, path, kind string) error
 	}
 	if len(docs) > 1 && o.Addressed.Set {
 		return qerrors.NewBadUsagef(
-			"--also-alert and --also-warning name the issues of one proposal; %s holds %d documents", path, len(docs))
+			"--also-alert names the issues of one proposal; %s holds %d documents", path, len(docs))
 	}
 	ctx, err := cmdutil.Bootstrap(cmd)
 	if err != nil {
@@ -278,8 +247,8 @@ func (o ProposeOptions) ProposeFile(cmd *cobra.Command, path, kind string) error
 			return "", err
 		}
 		if doc.Kind() != kind {
-			return "", qerrors.NewBadUsagef("kind %s belongs to '%s', not to '%s -f'",
-				doc.Kind(), proposeCommandFor(doc.Kind()), cmd.CommandPath())
+			return "", qerrors.NewBadUsagef("kind %s belongs to 'qctl alert propose -f', not to '%s -f'",
+				doc.Kind(), cmd.CommandPath())
 		}
 		proposal, err := o.Create(cmd, ctx, doc, false)
 		if err != nil {
@@ -299,13 +268,6 @@ func (o ProposeOptions) ProposeFile(cmd *cobra.Command, path, kind string) error
 		return runErr
 	}
 	return writeErr
-}
-
-func proposeCommandFor(kind string) string {
-	if kind == alerts.AlertResolutionKind {
-		return "qctl alert propose -f"
-	}
-	return "qctl warning propose -f"
 }
 
 // readDocuments reads and splits a manifest file. An unreadable file exits 1;

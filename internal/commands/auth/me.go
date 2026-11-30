@@ -23,8 +23,10 @@ func NewMeCommand() *cobra.Command {
 		Long: `Display information about the currently authenticated user, including their active organization.
 
 A Withheld Permissions line lists the permissions your role grants that your
-organization has turned off, such as dataset:data:write and source:data:write
-when it turns off data editing; it is left out when there are none.`,
+organization or the deployment has turned off, such as dataset:data:write and
+source:data:write when the organization turns off data editing, or rule:create
+on a deployment without the WebAssembly rule sandbox; it is left out when there
+are none.`,
 		Annotations: cmdutil.WithFormats(catalog.For("session"), "table", "json", "yaml"),
 		Args:        cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -87,7 +89,7 @@ func printMeTable(out io.Writer, cfg *config.Config, userInfo *auth.UserMeRespon
 	fmt.Fprintf(out, "Is Active:              %v\n", userInfo.IsActive)
 
 	if len(userInfo.WithheldPermissions) > 0 {
-		fmt.Fprintf(out, "Withheld Permissions:   %s (your role grants them; the organization turned them off)\n",
+		fmt.Fprintf(out, "Withheld Permissions:   %s (your role grants them; the organization or this deployment turned them off)\n",
 			terminal.Sanitize(strings.Join(userInfo.WithheldPermissions, ", ")))
 	}
 }

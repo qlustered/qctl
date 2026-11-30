@@ -49,9 +49,13 @@ type AlertsListResponse = AlertsPage
 // GetAlertsParams holds parameters for listing alerts
 type GetAlertsParams struct {
 	// Filtering (pointers first for alignment)
-	Resolved              *bool
-	DatasetID             *int
-	SeriesID              *openapi_types.UUID
+	Resolved  *bool
+	DatasetID *int
+	// DataSourceModelID narrows to the issues of one cloud source.
+	DataSourceModelID *int
+	SeriesID          *openapi_types.UUID
+	// Severity narrows to blockers or warnings; nil lists both.
+	Severity              *api.IssueSeverity
 	IsRowLevel            *bool
 	ResolvableByUser      *bool
 	ResolveAfterMigration *bool
@@ -67,8 +71,12 @@ type GetAlertsParams struct {
 	// then drops its is_row_level=false and resolve_after_migration=false
 	// defaults.
 	DatasetRuleID *openapi_types.UUID
-	// StoredItemID narrows to the row-level alerts holding live quarantined
-	// rows of one file, and makes each Count that file's exact row count.
+	// DatasetRulePatchAddressable narrows to the issues a dataset_rule_patch
+	// proposal on DatasetRuleID may address.
+	DatasetRulePatchAddressable *bool
+	// StoredItemID narrows to the row-level alerts with a live row of one
+	// file: blockers on its quarantined rows, warnings on its quarantined or
+	// clean rows. Each Count becomes that file's exact row count.
 	StoredItemID *int
 	// HasChangeProposal narrows to issues held (true) or not held (false) by
 	// a change proposal.
@@ -98,17 +106,20 @@ func (c *Client) GetAlerts(accessToken string, params GetAlertsParams) (*AlertsP
 
 	// Convert params to generated type
 	apiParams := &api.GetAlertsParams{
-		Resolved:              params.Resolved,
-		DatasetID:             params.DatasetID,
-		SeriesID:              params.SeriesID,
-		IsRowLevel:            params.IsRowLevel,
-		ResolvableByUser:      params.ResolvableByUser,
-		ResolveAfterMigration: params.ResolveAfterMigration,
-		SearchQuery:           params.SearchQuery,
-		IssueType:             params.IssueType,
-		StoredItemID:          params.StoredItemID,
-		HasChangeProposal:     params.HasChangeProposal,
-		DatasetRuleID:         params.DatasetRuleID,
+		Resolved:                    params.Resolved,
+		DatasetID:                   params.DatasetID,
+		DataSourceModelID:           params.DataSourceModelID,
+		SeriesID:                    params.SeriesID,
+		Severity:                    params.Severity,
+		IsRowLevel:                  params.IsRowLevel,
+		ResolvableByUser:            params.ResolvableByUser,
+		ResolveAfterMigration:       params.ResolveAfterMigration,
+		SearchQuery:                 params.SearchQuery,
+		IssueType:                   params.IssueType,
+		StoredItemID:                params.StoredItemID,
+		HasChangeProposal:           params.HasChangeProposal,
+		DatasetRuleID:               params.DatasetRuleID,
+		DatasetRulePatchAddressable: params.DatasetRulePatchAddressable,
 	}
 	if len(params.ChangeProposalStates) > 0 {
 		apiParams.ChangeProposalState = &params.ChangeProposalStates
@@ -148,7 +159,8 @@ func (c *Client) GetAlerts(accessToken string, params GetAlertsParams) (*AlertsP
 	return resp.JSON200, nil
 }
 
-// GetAlert retrieves a single alert by ID using the generated client
+// GetAlert retrieves a single issue of either severity by ID. It sends no
+// severity: the route answers 404 when one is sent and does not match.
 func (c *Client) GetAlert(accessToken string, alertID int) (*AlertFull, error) {
 	apiClient, err := client.New(client.Config{
 		BaseURL:     c.baseURL,
@@ -177,7 +189,8 @@ func (c *Client) GetAlert(accessToken string, alertID int) (*AlertFull, error) {
 	return resp.JSON200, nil
 }
 
-// GetAlertStats retrieves the row statistics of a single alert.
+// GetAlertStats retrieves the row statistics of a single issue of either
+// severity. Like GetAlert, it sends no severity.
 func (c *Client) GetAlertStats(accessToken string, alertID int) (*IssueStats, error) {
 	apiClient, err := client.New(client.Config{
 		BaseURL:     c.baseURL,

@@ -1,15 +1,11 @@
 // Package actionfields validates the request fields a manifest supplies for one
-// alert or warning resolve action against the backend's published contract.
+// alert resolve action against the backend's published contract.
 //
-// The contract is api.AlertActionFields / api.WarningActionFields, generated
-// from the spec's x-alert-action-fields / x-warning-action-fields extensions,
-// which atlas builds from ACTION_REQUEST_FIELDS
-// (capi/capi/controllers/alert_action_fields.py). Nothing here is written down
-// per action: a regenerated spec changes what qctl accepts with no code change.
-//
-// This package exists so the alert and warning sides share ONE implementation
-// of the refusal, the way internal/comments is the one implementation of the
-// object-shaped-422 handling both domains need.
+// The contract is the one api.ActionFieldsFor returns for the issue's
+// severity: api.AlertActionFields for a blocker and api.WarningActionFields
+// for a warning, generated from AlertResolveSchema's x-alert-action-fields and
+// x-warning-action-fields extensions. Nothing here is written down per action:
+// a regenerated spec changes what qctl accepts with no code change.
 package actionfields
 
 import (

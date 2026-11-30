@@ -62,7 +62,7 @@ func sampleInboxNotification() api.NotificationSchema {
 		ID:               notifTestUUID,
 		UserID:           uuid.MustParse("0190aaaa-1111-2222-3333-444444444444"),
 		OrganizationID:   uuid.MustParse(notificationsTestOrgID),
-		NotificationType: api.ReviewRequested,
+		NotificationType: api.NotificationTypeReviewRequested,
 		Msg:              testutil.StringPtr("please review dedupe-emails@2.1.0"),
 		Actor: &api.UserInfoTinyDictSchema{
 			ID: uuid.MustParse("0190cccc-1111-2222-3333-444444444444"), FirstName: "Ada", LastName: "Lovelace",
@@ -128,7 +128,7 @@ func TestGetNotificationsRendersAMachineNotification(t *testing.T) {
 			n.DatasetID = nil
 			n.DatasetName = nil
 			n.Msg = nil
-			n.NotificationType = api.ValidationFailed
+			n.NotificationType = api.NotificationTypeValidationFailed
 			testutil.RespondJSON(w, http.StatusOK, api.NotificationListSchema{
 				Results: []api.NotificationSchema{n}, Page: testutil.IntPtr(1), TotalRows: testutil.IntPtr(1),
 			})
@@ -191,23 +191,23 @@ func TestGetNotificationsContextColumns(t *testing.T) {
 		n    api.NotificationSchema
 		want []string
 	}{
-		{"job", api.NotificationSchema{NotificationType: api.CorrectionsNotCarried, JobID: &jobID, JobType: &jobType},
+		{"job", api.NotificationSchema{NotificationType: api.NotificationTypeCorrectionsNotCarried, JobID: &jobID, JobType: &jobType},
 			[]string{"123", "IngestionJob"}},
-		{"quarantine", api.NotificationSchema{NotificationType: api.QuarantinedRows, QuarantinedRowsCount: &count},
+		{"quarantine", api.NotificationSchema{NotificationType: api.NotificationTypeQuarantinedRows, QuarantinedRowsCount: &count},
 			[]string{"1204"}},
-		{"cleared quarantine", api.NotificationSchema{NotificationType: api.QuarantinedRows, QuarantinedRowsCount: &zero},
+		{"cleared quarantine", api.NotificationSchema{NotificationType: api.NotificationTypeQuarantinedRows, QuarantinedRowsCount: &zero},
 			[]string{"0"}},
-		{"cell", api.NotificationSchema{NotificationType: api.ExternalIssueComment, RowID: &rowID, FieldName: &fieldName},
+		{"cell", api.NotificationSchema{NotificationType: api.NotificationTypeExternalIssueComment, RowID: &rowID, FieldName: &fieldName},
 			[]string{"456", "email"}},
-		{"submitted proposal", api.NotificationSchema{NotificationType: api.ChangeProposalSubmitted, ChangeProposalID: &notifTestUUID, AlertItemID: &jobID},
+		{"submitted proposal", api.NotificationSchema{NotificationType: api.NotificationTypeChangeProposalSubmitted, ChangeProposalID: &notifTestUUID, AlertItemID: &jobID},
 			[]string{notifTestUUID.String(), "123"}},
-		{"decided proposal", api.NotificationSchema{NotificationType: api.ChangeProposalDecided, ChangeProposalID: &notifTestUUID, WarningItemID: &rowID},
+		{"decided proposal", api.NotificationSchema{NotificationType: api.NotificationTypeChangeProposalDecided, ChangeProposalID: &notifTestUUID, AlertItemID: &rowID},
 			[]string{notifTestUUID.String(), "456"}},
-		{"failed proposal", api.NotificationSchema{NotificationType: api.ChangeProposalExecutionFailed, ChangeProposalID: &notifTestUUID, WarningItemID: &rowID},
+		{"failed proposal", api.NotificationSchema{NotificationType: api.NotificationTypeChangeProposalExecutionFailed, ChangeProposalID: &notifTestUUID, AlertItemID: &rowID},
 			[]string{notifTestUUID.String(), "456"}},
-		{"issues report sent", api.NotificationSchema{NotificationType: api.IssuesReportSent, StoredItemID: &rowID},
+		{"issues report sent", api.NotificationSchema{NotificationType: api.NotificationTypeIssuesReportSent, StoredItemID: &rowID},
 			[]string{"456"}},
-		{"absent context", api.NotificationSchema{NotificationType: api.ReviewRequested}, nil},
+		{"absent context", api.NotificationSchema{NotificationType: api.NotificationTypeReviewRequested}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mock := newNotificationsTestEnv(t)
@@ -218,7 +218,7 @@ func TestGetNotificationsContextColumns(t *testing.T) {
 					})
 				})
 			out, _, err := runNotificationsCmd(t, "--no-headers",
-				"--columns", "job_id,job_type,quarantined_rows_count,row_id,field_name,change_proposal_id,alert_item_id,warning_item_id,stored_item_id")
+				"--columns", "job_id,job_type,quarantined_rows_count,row_id,field_name,change_proposal_id,alert_item_id,stored_item_id")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -231,9 +231,9 @@ func TestGetNotificationsContextColumns(t *testing.T) {
 
 func TestGetNotificationsNewTypesAndPayloads(t *testing.T) {
 	for _, tp := range []api.NotificationType{
-		api.CorrectionsNotCarried, api.QuarantinedRows, api.ExternalIssueComment, api.EmailUndeliverable, api.FileNeedsDecision,
-		api.ChangeProposalSubmitted, api.ChangeProposalDecided, api.ChangeProposalExecutionFailed,
-		api.IssuesReportSent, api.PiiAccessRequested, api.PiiAccessRequestDecided,
+		api.NotificationTypeCorrectionsNotCarried, api.NotificationTypeQuarantinedRows, api.NotificationTypeExternalIssueComment, api.NotificationTypeEmailUndeliverable, api.NotificationTypeFileNeedsDecision,
+		api.NotificationTypeChangeProposalSubmitted, api.NotificationTypeChangeProposalDecided, api.NotificationTypeChangeProposalExecutionFailed,
+		api.NotificationTypeIssuesReportSent, api.NotificationTypePiiAccessRequested, api.NotificationTypePiiAccessRequestDecided,
 	} {
 		t.Run(string(tp), func(t *testing.T) {
 			mock := newNotificationsTestEnv(t)
@@ -249,7 +249,6 @@ func TestGetNotificationsNewTypesAndPayloads(t *testing.T) {
 			n.SubjectUserID = &subjectUserID
 			n.ChangeProposalID = &notifTestUUID
 			n.AlertItemID = testutil.IntPtr(321)
-			n.WarningItemID = testutil.IntPtr(654)
 			mock.RegisterHandler("GET", "/api/orgs/"+notificationsTestOrgID+"/notifications",
 				func(w http.ResponseWriter, r *http.Request) {
 					if got := r.URL.Query()["notification_type"]; !slices.Equal(got, []string{string(tp)}) {
@@ -278,7 +277,7 @@ func TestGetNotificationsNewTypesAndPayloads(t *testing.T) {
 				row.RowID == nil || *row.RowID != 456 || row.FieldName == nil || *row.FieldName != "email" ||
 				row.SubjectUserID == nil || *row.SubjectUserID != subjectUserID ||
 				row.ChangeProposalID == nil || *row.ChangeProposalID != notifTestUUID ||
-				row.AlertItemID == nil || *row.AlertItemID != 321 || row.WarningItemID == nil || *row.WarningItemID != 654 {
+				row.AlertItemID == nil || *row.AlertItemID != 321 {
 				t.Errorf("notification context missing from JSON:\n%s", jsonOut)
 			}
 			yamlOut, yamlErr, err := runNotificationsCmd(t, "--type", string(tp), "-o", "yaml")
@@ -300,10 +299,10 @@ func TestGetNotificationsProposalHints(t *testing.T) {
 		func(w http.ResponseWriter, r *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, api.NotificationListSchema{
 				Results: []api.NotificationSchema{
-					{ID: notifTestUUID, NotificationType: api.ChangeProposalSubmitted, ChangeProposalID: &notifTestUUID},
-					{ID: notifTestUUID, NotificationType: api.ChangeProposalDecided, ChangeProposalID: &notifTestUUID},
-					{ID: otherID, NotificationType: api.ChangeProposalExecutionFailed, ChangeProposalID: &otherID},
-					{ID: notifTestUUID, NotificationType: api.ChangeProposalSubmitted},
+					{ID: notifTestUUID, NotificationType: api.NotificationTypeChangeProposalSubmitted, ChangeProposalID: &notifTestUUID},
+					{ID: notifTestUUID, NotificationType: api.NotificationTypeChangeProposalDecided, ChangeProposalID: &notifTestUUID},
+					{ID: otherID, NotificationType: api.NotificationTypeChangeProposalExecutionFailed, ChangeProposalID: &otherID},
+					{ID: notifTestUUID, NotificationType: api.NotificationTypeChangeProposalSubmitted},
 					sampleInboxNotification(),
 				}, TotalRows: testutil.IntPtr(5),
 			})
@@ -351,20 +350,20 @@ func TestGetNotificationsEscalationThreadAndSupportColumns(t *testing.T) {
 		n    api.NotificationSchema
 		want []string
 	}{
-		{"series escalation", api.NotificationSchema{NotificationType: api.SeriesEscalation,
-			SeriesEscalation: &api.SeriesEscalationTinySchema{DataSourceModelID: 42, PeriodKey: "2026-09", SeriesID: &seriesID, Trigger: api.StillFailing}},
+		{"series escalation", api.NotificationSchema{NotificationType: api.NotificationTypeSeriesEscalation,
+			SeriesEscalation: &api.SeriesEscalationTinySchema{DataSourceModelID: 42, PeriodKey: "2026-09", SeriesID: &seriesID, Trigger: api.SeriesEscalationTriggerStillFailing}},
 			[]string{"still_failing", "2026-09", "42", seriesID.String()}},
-		{"series escalation without a series", api.NotificationSchema{NotificationType: api.SeriesEscalation,
-			SeriesEscalation: &api.SeriesEscalationTinySchema{DataSourceModelID: 42, PeriodKey: "2026-09", Trigger: api.NotLoaded}},
+		{"series escalation without a series", api.NotificationSchema{NotificationType: api.NotificationTypeSeriesEscalation,
+			SeriesEscalation: &api.SeriesEscalationTinySchema{DataSourceModelID: 42, PeriodKey: "2026-09", Trigger: api.SeriesEscalationTriggerNotLoaded}},
 			[]string{"not_loaded", "2026-09", "42"}},
-		{"comment reply", api.NotificationSchema{NotificationType: api.CommentReply, ThreadID: &threadID, CommentID: &commentID},
+		{"comment reply", api.NotificationSchema{NotificationType: api.NotificationTypeCommentReply, ThreadID: &threadID, CommentID: &commentID},
 			[]string{threadID.String(), commentID.String()}},
-		{"support request", api.NotificationSchema{NotificationType: api.SupportRequest, SupportStep: &step},
+		{"support request", api.NotificationSchema{NotificationType: api.NotificationTypeSupportRequest, SupportStep: &step},
 			[]string{step}},
-		{"refused issues report", api.NotificationSchema{NotificationType: api.FileDownloadFailed, BrokerReportRefusal: &refusal},
+		{"refused issues report", api.NotificationSchema{NotificationType: api.NotificationTypeFileDownloadFailed, BrokerReportRefusal: &refusal},
 			[]string{"nothing_new"}},
-		{"failed issues report", api.NotificationSchema{NotificationType: api.FileDownloadFailed}, nil},
-		{"absent context", api.NotificationSchema{NotificationType: api.ProblemOnOurSide}, nil},
+		{"failed issues report", api.NotificationSchema{NotificationType: api.NotificationTypeFileDownloadFailed}, nil},
+		{"absent context", api.NotificationSchema{NotificationType: api.NotificationTypeProblemOnOurSide}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mock := newNotificationsTestEnv(t)
@@ -392,8 +391,8 @@ func TestGetNotificationsDefaultColumnsOmitTheContextColumns(t *testing.T) {
 	mock.RegisterHandler("GET", "/api/orgs/"+notificationsTestOrgID+"/notifications",
 		func(w http.ResponseWriter, r *http.Request) {
 			n := sampleInboxNotification()
-			n.NotificationType = api.SeriesEscalation
-			n.SeriesEscalation = &api.SeriesEscalationTinySchema{DataSourceModelID: 42, PeriodKey: "2026-09", Trigger: api.NotLoaded}
+			n.NotificationType = api.NotificationTypeSeriesEscalation
+			n.SeriesEscalation = &api.SeriesEscalationTinySchema{DataSourceModelID: 42, PeriodKey: "2026-09", Trigger: api.SeriesEscalationTriggerNotLoaded}
 			testutil.RespondJSON(w, http.StatusOK, api.NotificationListSchema{
 				Results: []api.NotificationSchema{n}, TotalRows: testutil.IntPtr(1),
 			})
@@ -418,8 +417,8 @@ func TestGetNotificationsNextStepHints(t *testing.T) {
 	ingestion, training := api.IngestionJob, api.TrainingJob
 	seriesID := uuid.MustParse("0190abab-1111-2222-3333-444444444444")
 	escalation := func(sourceID int, series *uuid.UUID, period string, datasetID *int) api.NotificationSchema {
-		return api.NotificationSchema{ID: notifTestUUID, NotificationType: api.SeriesEscalation, DatasetID: datasetID,
-			SeriesEscalation: &api.SeriesEscalationTinySchema{DataSourceModelID: sourceID, SeriesID: series, PeriodKey: period, Trigger: api.FailingShare}}
+		return api.NotificationSchema{ID: notifTestUUID, NotificationType: api.NotificationTypeSeriesEscalation, DatasetID: datasetID,
+			SeriesEscalation: &api.SeriesEscalationTinySchema{DataSourceModelID: sourceID, SeriesID: series, PeriodKey: period, Trigger: api.SeriesEscalationTriggerFailingShare}}
 	}
 	for _, tc := range []struct {
 		name string
@@ -437,7 +436,7 @@ func TestGetNotificationsNextStepHints(t *testing.T) {
 			"Inspect submission statuses: qctl get submission-statuses --cloud-source-id 42",
 		}},
 		{"series escalation naming nothing", []api.NotificationSchema{
-			{NotificationType: api.SeriesEscalation, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeSeriesEscalation, DatasetID: testutil.IntPtr(7)},
 		}, []string{"Inspect table: qctl describe table 7"}},
 		{"series escalations dedupe per target", []api.NotificationSchema{
 			escalation(42, &seriesID, "2026-09", testutil.IntPtr(7)), escalation(43, &seriesID, "2026-09", testutil.IntPtr(8)),
@@ -458,53 +457,53 @@ func TestGetNotificationsNextStepHints(t *testing.T) {
 			"Inspect submission statuses: qctl get submission-statuses --cloud-source-id 43",
 		}},
 		{"problem on our side", []api.NotificationSchema{
-			{NotificationType: api.ProblemOnOurSide, JobID: testutil.IntPtr(123), JobType: &ingestion, DatasetID: testutil.IntPtr(7)},
-			{NotificationType: api.ProblemOnOurSide, JobID: testutil.IntPtr(123), JobType: &ingestion},
+			{NotificationType: api.NotificationTypeProblemOnOurSide, JobID: testutil.IntPtr(123), JobType: &ingestion, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeProblemOnOurSide, JobID: testutil.IntPtr(123), JobType: &ingestion},
 		}, []string{"Inspect ingestion job: qctl describe ingestion-job 123"}},
 		{"problem on our side naming another job type", []api.NotificationSchema{
-			{NotificationType: api.ProblemOnOurSide, JobID: testutil.IntPtr(123), JobType: &training},
+			{NotificationType: api.NotificationTypeProblemOnOurSide, JobID: testutil.IntPtr(123), JobType: &training},
 		}, nil},
 		{"comment reply", []api.NotificationSchema{
-			{NotificationType: api.CommentReply, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},
-			{NotificationType: api.CommentReply, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeCommentReply, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeCommentReply, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},
 		}, []string{"Inspect comment thread: qctl describe comment-thread " + threadID.String() + " --table-id 7"}},
 		{"comment reply without a table", []api.NotificationSchema{
-			{NotificationType: api.CommentReply, ThreadID: &threadID},
+			{NotificationType: api.NotificationTypeCommentReply, ThreadID: &threadID},
 		}, nil},
 		{"duplicate group rows changed and response", []api.NotificationSchema{
-			{NotificationType: api.DuplicateGroupRowsChanged, DuplicateGroupID: &threadID, DatasetID: testutil.IntPtr(7),
+			{NotificationType: api.NotificationTypeDuplicateGroupRowsChanged, DuplicateGroupID: &threadID, DatasetID: testutil.IntPtr(7),
 				JobID: testutil.IntPtr(123), JobType: &ingestion},
-			{NotificationType: api.DuplicateGroupResponse, DuplicateGroupID: &threadID, DatasetID: testutil.IntPtr(7)},
-			{NotificationType: api.DuplicateGroupResponse, DuplicateGroupID: &threadID},
+			{NotificationType: api.NotificationTypeDuplicateGroupResponse, DuplicateGroupID: &threadID, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeDuplicateGroupResponse, DuplicateGroupID: &threadID},
 		}, []string{"Inspect duplicate group: qctl describe duplicate-group " + threadID.String() + " --table-id 7"}},
 		{"duplicate thread shared", []api.NotificationSchema{
-			{NotificationType: api.DuplicateThreadShared, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeDuplicateThreadShared, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},
 		}, []string{"Inspect comment thread: qctl describe comment-thread " + threadID.String() + " --table-id 7"}},
 		// The recipients are external, whom the reviewer routes refuse, so
 		// the hint is the sender view; the row names no group.
 		{"duplicate group decision changed", []api.NotificationSchema{
-			{NotificationType: api.DuplicateGroupDecisionChanged, DatasetID: testutil.IntPtr(7)},
-			{NotificationType: api.DuplicateGroupDecisionChanged, DatasetID: testutil.IntPtr(7)},
-			{NotificationType: api.DuplicateGroupDecisionChanged},
+			{NotificationType: api.NotificationTypeDuplicateGroupDecisionChanged, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeDuplicateGroupDecisionChanged, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeDuplicateGroupDecisionChanged},
 		}, []string{"Inspect duplicate groups: qctl get duplicate-groups --sender --table-id 7"}},
 		{"support request", []api.NotificationSchema{
-			{NotificationType: api.SupportRequest, AlertItemID: testutil.IntPtr(321), StoredItemID: testutil.IntPtr(456)},
-			{NotificationType: api.SupportRequest, AlertItemID: testutil.IntPtr(321)},
+			{NotificationType: api.NotificationTypeSupportRequest, AlertItemID: testutil.IntPtr(321), StoredItemID: testutil.IntPtr(456)},
+			{NotificationType: api.NotificationTypeSupportRequest, AlertItemID: testutil.IntPtr(321)},
 		}, []string{
 			"Inspect alert: qctl describe alert 321",
 			"Inspect file: qctl describe file 456",
 		}},
 		{"file needs decision", []api.NotificationSchema{
-			{NotificationType: api.FileNeedsDecision, AlertItemID: testutil.IntPtr(321), StoredItemID: testutil.IntPtr(456)},
+			{NotificationType: api.NotificationTypeFileNeedsDecision, AlertItemID: testutil.IntPtr(321), StoredItemID: testutil.IntPtr(456)},
 		}, []string{
 			"Inspect alert: qctl describe alert 321",
 			"Inspect file: qctl describe file 456",
 		}},
 		// Context fields alone do not make a hint: the type decides it.
 		{"other types carrying the same fields", []api.NotificationSchema{
-			{NotificationType: api.CorrectionsNotCarried, JobID: testutil.IntPtr(123), JobType: &ingestion},
-			{NotificationType: api.CommentMentioned, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},
-			{NotificationType: api.IssuesReportSent, StoredItemID: testutil.IntPtr(456), AlertItemID: testutil.IntPtr(321)},
+			{NotificationType: api.NotificationTypeCorrectionsNotCarried, JobID: testutil.IntPtr(123), JobType: &ingestion},
+			{NotificationType: api.NotificationTypeCommentMentioned, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},
+			{NotificationType: api.NotificationTypeIssuesReportSent, StoredItemID: testutil.IntPtr(456), AlertItemID: testutil.IntPtr(321)},
 		}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

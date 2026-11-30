@@ -198,18 +198,18 @@ string: "  2026.0  "
 	}
 	str := func(s string) *string { return &s }
 	want := map[string]api.RunParameterValue{
-		"float":         {Type: api.Float, Text: str("2026.0")},
-		"million":       {Type: api.Float, Text: str("1000000.0")},
-		"sci":           {Type: api.Float, Text: str("1e+16")},
-		"tiny":          {Type: api.Float, Text: str("1.5e-05")},
-		"negative_zero": {Type: api.Float, Text: str("-0.0")},
-		"max":           {Type: api.Integer, Text: str("18446744073709551615")},
-		"min":           {Type: api.Integer, Text: str("-9223372036854775808")},
-		"hex":           {Type: api.Integer, Text: str("31")},
-		"yes":           {Type: api.Boolean, Text: str("True")},
-		"no":            {Type: api.Boolean, Text: str("False")},
-		"null":          {Type: api.Null},
-		"string":        {Type: api.String, Text: str("  2026.0  ")},
+		"float":         {Type: api.RunParameterValueTypeFloat, Text: str("2026.0")},
+		"million":       {Type: api.RunParameterValueTypeFloat, Text: str("1000000.0")},
+		"sci":           {Type: api.RunParameterValueTypeFloat, Text: str("1e+16")},
+		"tiny":          {Type: api.RunParameterValueTypeFloat, Text: str("1.5e-05")},
+		"negative_zero": {Type: api.RunParameterValueTypeFloat, Text: str("-0.0")},
+		"max":           {Type: api.RunParameterValueTypeInteger, Text: str("18446744073709551615")},
+		"min":           {Type: api.RunParameterValueTypeInteger, Text: str("-9223372036854775808")},
+		"hex":           {Type: api.RunParameterValueTypeInteger, Text: str("31")},
+		"yes":           {Type: api.RunParameterValueTypeBoolean, Text: str("True")},
+		"no":            {Type: api.RunParameterValueTypeBoolean, Text: str("False")},
+		"null":          {Type: api.RunParameterValueTypeNull},
+		"string":        {Type: api.RunParameterValueTypeString, Text: str("  2026.0  ")},
 	}
 	if !reflect.DeepEqual(typed, want) {
 		got, _ := json.Marshal(typed)
@@ -228,19 +228,19 @@ func TestSameRunParamTextsIgnoresTypeButKeepsNull(t *testing.T) {
 		return api.RunParameterValue{Type: kind, Text: text}
 	}
 	str := func(s string) *string { return &s }
-	floatYear := map[string]api.RunParameterValue{"year": value(api.Float, str("2026.0"))}
+	floatYear := map[string]api.RunParameterValue{"year": value(api.RunParameterValueTypeFloat, str("2026.0"))}
 	for name, tc := range map[string]struct {
 		a, b map[string]api.RunParameterValue
 		want bool
 	}{
-		"type ignored":      {floatYear, map[string]api.RunParameterValue{"year": value(api.String, str("2026.0"))}, true},
-		"integer differs":   {floatYear, map[string]api.RunParameterValue{"year": value(api.Integer, str("2026"))}, false},
-		"null vs empty":     {map[string]api.RunParameterValue{"x": value(api.Null, nil)}, map[string]api.RunParameterValue{"x": value(api.String, str(""))}, false},
-		"both null":         {map[string]api.RunParameterValue{"x": value(api.Null, nil)}, map[string]api.RunParameterValue{"x": value(api.Null, nil)}, true},
-		"extra key":         {floatYear, map[string]api.RunParameterValue{"year": value(api.Float, str("2026.0")), "x": value(api.Null, nil)}, false},
-		"different key":     {floatYear, map[string]api.RunParameterValue{"Year": value(api.Float, str("2026.0"))}, false},
+		"type ignored":      {floatYear, map[string]api.RunParameterValue{"year": value(api.RunParameterValueTypeString, str("2026.0"))}, true},
+		"integer differs":   {floatYear, map[string]api.RunParameterValue{"year": value(api.RunParameterValueTypeInteger, str("2026"))}, false},
+		"null vs empty":     {map[string]api.RunParameterValue{"x": value(api.RunParameterValueTypeNull, nil)}, map[string]api.RunParameterValue{"x": value(api.RunParameterValueTypeString, str(""))}, false},
+		"both null":         {map[string]api.RunParameterValue{"x": value(api.RunParameterValueTypeNull, nil)}, map[string]api.RunParameterValue{"x": value(api.RunParameterValueTypeNull, nil)}, true},
+		"extra key":         {floatYear, map[string]api.RunParameterValue{"year": value(api.RunParameterValueTypeFloat, str("2026.0")), "x": value(api.RunParameterValueTypeNull, nil)}, false},
+		"different key":     {floatYear, map[string]api.RunParameterValue{"Year": value(api.RunParameterValueTypeFloat, str("2026.0"))}, false},
 		"both empty":        {map[string]api.RunParameterValue{}, nil, true},
-		"whitespace counts": {map[string]api.RunParameterValue{"x": value(api.String, str("a"))}, map[string]api.RunParameterValue{"x": value(api.String, str(" a"))}, false},
+		"whitespace counts": {map[string]api.RunParameterValue{"x": value(api.RunParameterValueTypeString, str("a"))}, map[string]api.RunParameterValue{"x": value(api.RunParameterValueTypeString, str(" a"))}, false},
 	} {
 		if got := SameRunParamTexts(tc.a, tc.b); got != tc.want {
 			t.Errorf("%s: SameRunParamTexts = %v, want %v", name, got, tc.want)

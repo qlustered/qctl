@@ -3,6 +3,42 @@
 User-facing changes in each qctl release. A release `X.Y.Z` supports the
 Qluster server minor `X.Y`.
 
+## 2.141.0
+
+For Qluster server 2.141.
+
+- Regen at atlas 6a8ebd76b: decimal separator, placeholder rows, gotchas sweep
+- get rule-runs / describe rule-run: surface the rule runs atlas records
+- Mark placeholder rows in get data Markdown
+- table-rule validate --wait: follow a requested validation run to its verdict
+- Add table-series rule approval requests and review
+- Regenerate the capped key-column preview description
+- Preview key-column counts for a table-series period
+- Run oapi-codegen at the go.mod version (v2.9.0) and regenerate the client
+- TableRuleTemplate entries take unmapped_fields
+- let a TableRule upgrade keep its predecessor's instance_name
+- snapshot masking and the edit_source mask guard
+- Drop table/3838's vestigial anomaly-action dependency
+- Escape unprintables in inbound-email JSON; refuse leftover quarantine data before download
+- Show newer releases in table-rule reads
+- Regen at atlas 4b272d8cc (2.140.0): cross-period rules, key_drop pre-load check, placeholder rows
+- queue a table rule's validation dry run without an edit
+- upload file --period: internal users on any series source, its history periods included
+- get change-proposals --series; the series board's proposal hint uses it
+- Spec regen at atlas 1952e8314: re-verify 45 flagged backend claims, fix the change-proposal JSON fixture
+- send the lineage-only template apply only for a kept entry whose base_snapshot is null
+- Inbound emails for ops: get, describe, quarantined download
+- Document placeholder row handling
+- Allow whole-row problem groups in get data
+- Support deliverable due days in qctl
+- get submission-statuses: waiting_on, sender and issues-report columns; files needing you, proposals and deliverables
+- kept edited_on_table entry no longer skips the template lineage apply
+- --sender marks deleted copies and offers only sources with an undeleted copy
+- rule-approval counts only enabled rules
+- Issue merge: fold warning commands into alert --severity; get alerts --addressable
+- Semiannual table series frequency
+- Launcher: show a release-compatibility warning at most once a day per server
+
 ## 2.140.0
 
 For Qluster server 2.140.

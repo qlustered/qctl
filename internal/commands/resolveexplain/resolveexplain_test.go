@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/qlustered/qctl/internal/alerts"
+	"github.com/qlustered/qctl/internal/api"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 )
 
@@ -32,5 +33,27 @@ func TestNotPendingAdviceMatchesOnlyItsMigrationRefusal(t *testing.T) {
 				t.Errorf("lost error cause or exit code: %v", err)
 			}
 		})
+	}
+}
+
+// The note appended to a failed resolve is the fetched alert's severity's.
+func TestAlertAppendsTheNoteOfTheAlertsSeverity(t *testing.T) {
+	cause := &alerts.APIError{StatusCode: http.StatusUnprocessableEntity, Err: qerrors.NewBadUsage("cannot map")}
+	for _, severity := range []api.IssueSeverity{api.IssueSeverityBlocker, api.IssueSeverityWarning} {
+		err := Alert(nil, cause, &alerts.AlertFull{ID: 9, DatasetID: 42, Severity: severity}, "map_value")
+		want := api.ActionFieldsFor(severity, "map_value").Note
+		other := api.ActionFieldsFor(api.IssueSeverityWarning, "map_value").Note
+		if severity == api.IssueSeverityWarning {
+			other = api.ActionFieldsFor(api.IssueSeverityBlocker, "map_value").Note
+		}
+		if want == "" || want == other {
+			t.Fatalf("the two severities' map_value notes must differ for this test to mean anything")
+		}
+		if !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), other) {
+			t.Errorf("%s: want only its own note, got %v", severity, err)
+		}
+		if !errors.Is(err, cause) || qerrors.GetExitCode(err) != qerrors.ExitBadUsage {
+			t.Errorf("%s: lost error cause or exit code: %v", severity, err)
+		}
 	}
 }

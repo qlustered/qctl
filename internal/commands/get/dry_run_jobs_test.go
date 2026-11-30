@@ -171,7 +171,7 @@ func TestGetDryRunJobsSendsPageAndLimit(t *testing.T) {
 
 	var query string
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42/dry-runs", func(w http.ResponseWriter, r *http.Request) {
-		query = r.URL.RawQuery
+		query = r.URL.Query().Encode()
 		testutil.RespondJSON(w, http.StatusOK, map[string]interface{}{
 			"total_rows": 45, "page": 2,
 			"results": []interface{}{map[string]interface{}{"id": 7, "dataset_id": 42, "state": "finished"}},

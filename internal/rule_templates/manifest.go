@@ -64,6 +64,7 @@ type Entry struct {
 	RowFilter      *row_filters.Filter     `yaml:"row_filter,omitempty" json:"row_filter,omitempty"`
 	ColumnMapping  *map[string]string      `yaml:"column_mapping,omitempty" json:"column_mapping,omitempty"`
 	ProducedFields *[]ProducedField        `yaml:"produced_fields,omitempty" json:"produced_fields,omitempty"`
+	UnmappedFields *[]string               `yaml:"unmapped_fields,omitempty" json:"unmapped_fields,omitempty"`
 	RowFilterSet   bool                    `yaml:"-" json:"-"`
 }
 
@@ -200,7 +201,8 @@ func resolveAlias(node *yaml.Node) *yaml.Node {
 // one entry, each with a rule and a release, a non-blank instance_name when
 // set, a severity from the generated RuleSeverity enum, params that encode to
 // JSON and hold no masked text, a row filter as a saved one, no empty
-// column_mapping value, a rule_field_name on every produced field, an
+// column_mapping value, a rule_field_name on every produced field, no blank
+// unmapped_fields name and none also in column_mapping or produced_fields, an
 // instance_name on every entry of a rule listed twice, and unique entry keys.
 // source names the file in error messages. Every failure exits 2.
 func (t *TableRuleTemplate) Validate(source string) error {
@@ -275,8 +277,9 @@ func (e Entry) validateParams(i int, label string) error {
 	return nil
 }
 
-// validateFields refuses an empty column_mapping value and a produced field
-// without a rule_field_name; label names the entry.
+// validateFields refuses an empty column_mapping value, a produced field
+// without a rule_field_name, and an unmapped_fields name that is blank or also
+// in column_mapping or produced_fields; label names the entry.
 func (e Entry) validateFields(label string) error {
 	if e.ColumnMapping != nil {
 		for _, field := range slices.Sorted(maps.Keys(*e.ColumnMapping)) {
@@ -291,6 +294,39 @@ func (e Entry) validateFields(label string) error {
 			if produced.RuleFieldName == "" {
 				return qerrors.NewBadUsagef("%s: produced_fields[%d].rule_field_name is required", label, k)
 			}
+		}
+	}
+	return e.validateUnmappedFields(label)
+}
+
+// validateUnmappedFields refuses an unmapped_fields name that is blank or
+// also in column_mapping or produced_fields; label names the entry.
+func (e Entry) validateUnmappedFields(label string) error {
+	if e.UnmappedFields == nil {
+		return nil
+	}
+	mapped, produced := map[string]bool{}, map[string]bool{}
+	if e.ColumnMapping != nil {
+		for field := range *e.ColumnMapping {
+			mapped[field] = true
+		}
+	}
+	if e.ProducedFields != nil {
+		for _, field := range *e.ProducedFields {
+			produced[field.RuleFieldName] = true
+		}
+	}
+	for k, field := range *e.UnmappedFields {
+		if strings.TrimSpace(field) == "" {
+			return qerrors.NewBadUsagef("%s: unmapped_fields[%d] is blank: name an optional rule field", label, k)
+		}
+		if mapped[field] {
+			return qerrors.NewBadUsagef("%s: unmapped_fields[%d] %q is also in column_mapping: "+
+				"a field is mapped or left unmapped, not both", label, k, field)
+		}
+		if produced[field] {
+			return qerrors.NewBadUsagef("%s: unmapped_fields[%d] %q is also in produced_fields: "+
+				"a field is produced or left unmapped, not both", label, k, field)
 		}
 	}
 	return nil
@@ -345,8 +381,8 @@ func (t *TableRuleTemplate) checkUniqueKeys(source string) error {
 }
 
 // ToRequest builds the template PreviewTemplate sends from t as written,
-// without validating it. params and column_mapping are copied one level
-// deep.
+// without validating it. params, column_mapping and unmapped_fields are
+// copied one level deep.
 func (t *TableRuleTemplate) ToRequest() rule_merges.Template {
 	out := rule_merges.Template{Name: t.Metadata.Name, Entries: make([]rule_merges.TemplateEntry, len(t.Spec.Rules))}
 	for i, e := range t.Spec.Rules {
@@ -383,6 +419,13 @@ func (t *TableRuleTemplate) ToRequest() rule_merges.Template {
 				}
 			}
 			entry.ProducedFields = &produced
+		}
+		if e.UnmappedFields != nil {
+			unmapped := slices.Clone(*e.UnmappedFields)
+			if unmapped == nil {
+				unmapped = []string{}
+			}
+			entry.UnmappedFields = &unmapped
 		}
 		rowFilterSet := e.RowFilterSet || e.RowFilter != nil
 		if rowFilterSet {

@@ -27,7 +27,7 @@ const (
 	// whose uploader names the period.
 	routingUploaderChooses = "uploader_chooses"
 	// routingLatestUnlocked is the routing mode of a series cloud source that
-	// routes each file to the latest unlocked period.
+	// picks each file's period itself after upload.
 	routingLatestUnlocked = "latest_unlocked"
 )
 
@@ -57,8 +57,7 @@ type uploadContext struct {
 
 	// delta marks a partial CDC delivery, sent with deltaCursor.
 	// appliedCursor is the applied cursor deltaCursor must beat: the cloud
-	// source's, or its period's for an uploader_chooses source; nil when none
-	// is known.
+	// source's, or its period's when periodKey is sent; nil when none is known.
 	delta         bool
 	deltaCursor   int
 	appliedCursor *int
@@ -98,9 +97,12 @@ The upload key is PATH's bare file name, with no directory or added timestamp.
 The file is uploaded to backup storage and then published for ingestion into
 the cloud source's table. A series cloud source whose routing_mode is
 uploader_chooses takes it into the period of --table, or --period; any other
-series source routes it to a period after upload.
+series source routes it to a period after upload, unless an internal user
+names one with --period.
 With --cloud-source-id and --period, a listed creatable period needs no table
-yet: the server creates its table when it accepts the upload request.
+yet: the server creates its table when it accepts the upload request. For an
+internal user, --period may also name a period that is not listed, such as a
+sender's history period; the server creates its table or refuses the key.
 
 --table-id or --table (dataset) is required unless --cloud-source-id and
 --period choose a period directly. With --cloud-source-id naming an
@@ -111,16 +113,17 @@ exits 2. --cloud-source-id or --cloud-source
 (data source) is required only when the table has more than one cloud source;
 with one, qctl uses it.
 
-External uploaders use --table-id, or --cloud-source-id with --period.
+External uploaders use --table-id, or --cloud-source-id with --period, and
+only an uploader_chooses series source takes their --period.
 Their assigned source and accessible submission periods identify the target;
 table names require table-list permission. The server checks delta settings
 before issuing an upload URL.
 
 --delta delivers a partial CDC file whose --delta-cursor must beat
-the applied cursor of the cloud source, or of the period for an
-uploader_chooses series source. A latest_unlocked series source refuses it;
-a file_name or column one checks the cursor at ingestion, against the period
-the file is routed to.
+the applied cursor of the cloud source, or of the period when the upload
+names one. A latest_unlocked series source refuses it; a file_name or column
+one given no --period checks the cursor at ingestion, against the period the
+file is routed to.
 
 Before confirmation, qctl checks how many manually fixed rows this upload may
 drop and warns on stderr when the count is positive, including with --yes.
@@ -158,6 +161,9 @@ Examples:
 
   # Choose a period directly, without naming its table
   qctl upload file q3.csv --cloud-source-id 456 --period 2026-Q3
+
+  # Staff: load a sender's past period on a latest_unlocked series source
+  qctl upload file jan.csv --cloud-source-id 456 --period 2025-01
 
   # Take the period from the file name (here 2026-10 for a monthly series)
   qctl upload file Premium_Bordereau_Oct26.csv --cloud-source-id 456
@@ -236,7 +242,7 @@ Examples:
 	cmd.Flags().BoolVar(&opts.delta, "delta", false, "Deliver the file as a partial CDC delivery to a keyed mirror table (requires --delta-cursor)")
 	cmd.Flags().Int64Var(&opts.deltaCursor, "delta-cursor", 0, "Source cursor of a --delta delivery; must be greater than the applied cursor of the cloud source, or of the period for a series cloud source")
 	cmdutil.RefIntVar(cmd.Flags(), &opts.replaces, "replaces", "file", "Loaded file the upload replaces in its period; confirms that replacement without a prompt, and refuses the upload when it replaces another file")
-	cmd.Flags().StringVar(&opts.period, "period", "", "Period of the series to upload to (uploader_chooses series cloud sources only); defaults to the --table's own period, else the period the file name names")
+	cmd.Flags().StringVar(&opts.period, "period", "", "Period of the series to upload to: any series cloud source for an internal user, uploader_chooses ones only for an external user; defaults to the --table's own period, else, on an uploader_chooses source, the period the file name names")
 
 	return cmd
 }
@@ -265,17 +271,15 @@ func resolveUpload(cmd *cobra.Command, ctx *cmdutil.CommandContext, tableID int,
 	var periodSource *api.PeriodSource
 	inferred := table.ID == 0 && !periodSet
 	if inferred {
-		if cs.TableSeriesID == nil || cs.RoutingMode != routingUploaderChooses {
-			return nil, qerrors.NewBadUsagef(
-				"table is required: pass --table <name> or --table-id <id>; cloud source %d is not a series cloud source whose routing_mode is %s, the only kind that can take its period from --period or the file name",
-				cs.ID, routingUploaderChooses)
+		if err = refuseUninferablePeriod(cs, external); err != nil {
+			return nil, err
 		}
 		if opts.period, periodSource, err = inferPeriod(ctx, cs, fileName); err != nil {
 			return nil, err
 		}
 		periodSet = true
 	}
-	target, err := decideUploadTarget(table, cs, opts.period, periodSet)
+	target, err := decideUploadTarget(table, cs, opts.period, periodSet, !external)
 	if err != nil {
 		return nil, err
 	}
@@ -331,7 +335,28 @@ func resolveReaderTarget(ctx *cmdutil.CommandContext, tableID int, tableName str
 	return table, cs, err
 }
 
-// resolvePeriodTable resolves an accessible submission period's table.
+// refuseUninferablePeriod refuses, with exit 2, an upload with no table and
+// no --period to a cloud source that does not take its period from the file
+// name: any but an uploader_chooses series source.
+func refuseUninferablePeriod(cs cmdutil.ResolvedCloudSource, external bool) error {
+	switch {
+	case cs.TableSeriesID != nil && cs.RoutingMode == routingUploaderChooses:
+		return nil
+	case cs.TableSeriesID != nil && !external:
+		return qerrors.NewBadUsagef(
+			"table is required: pass --table <name>, --table-id <id> or --period <key>; cloud source %d has routing_mode %s, and only a series cloud source whose routing_mode is %s takes its period from the file name",
+			cs.ID, displayRoutingMode(cs.RoutingMode), routingUploaderChooses)
+	default:
+		return qerrors.NewBadUsagef(
+			"table is required: pass --table <name> or --table-id <id>; cloud source %d is not a series cloud source whose routing_mode is %s, the only kind that can take its period from --period or the file name",
+			cs.ID, routingUploaderChooses)
+	}
+}
+
+// resolvePeriodTable resolves the table of period in cs's series from its
+// accessible submission periods. For an internal caller, a period that is not
+// listed or has no table resolves to no table, leaving the period to the
+// upload request.
 func resolvePeriodTable(ctx *cmdutil.CommandContext, cs cmdutil.ResolvedCloudSource, period string, external bool) (cmdutil.ResolvedTable, error) {
 	client := table_series.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
 	periods, err := client.ListSubmissionPeriods(ctx.Credential.AccessToken, *cs.TableSeriesID)
@@ -341,7 +366,7 @@ func resolvePeriodTable(ctx *cmdutil.CommandContext, cs cmdutil.ResolvedCloudSou
 	for _, p := range periods {
 		if p.PeriodKey == period {
 			if p.DatasetID == nil {
-				if p.Creatable {
+				if p.Creatable || !external {
 					return cmdutil.ResolvedTable{}, nil
 				}
 				return cmdutil.ResolvedTable{}, qerrors.NewBadUsagef(
@@ -361,6 +386,9 @@ func resolvePeriodTable(ctx *cmdutil.CommandContext, cs cmdutil.ResolvedCloudSou
 			return table, nil
 		}
 	}
+	if !external {
+		return cmdutil.ResolvedTable{}, nil
+	}
 	return cmdutil.ResolvedTable{}, qerrors.NewBadUsagef(
 		"--period '%s' is not an accessible submission period of cloud source %d's series", period, cs.ID)
 }
@@ -378,9 +406,10 @@ type uploadTarget struct {
 
 // decideUploadTarget picks the upload's target from the resolved table and
 // cloud source and the --period value; periodSet reports whether --period was
-// given. A --period the source cannot take is an exit-2 error, and so is an
+// given, and anyRoutingMode whether a series source of any routing mode takes
+// it. A --period the source cannot take is an exit-2 error, and so is an
 // uploader_chooses source with no period to send.
-func decideUploadTarget(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSource, period string, periodSet bool) (uploadTarget, error) {
+func decideUploadTarget(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSource, period string, periodSet, anyRoutingMode bool) (uploadTarget, error) {
 	switch {
 	case cs.TableSeriesID == nil:
 		if periodSet {
@@ -389,22 +418,22 @@ func decideUploadTarget(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSou
 				routingUploaderChooses, cs.ID)
 		}
 		return uploadTarget{tableID: table.ID, tableName: table.Name}, nil
-	case cs.RoutingMode == routingUploaderChooses:
+	case cs.RoutingMode == routingUploaderChooses, periodSet && anyRoutingMode:
 		return chosenPeriodTarget(table, cs, period, periodSet)
 	default:
 		return routedTarget(table, cs, periodSet)
 	}
 }
 
-// chosenPeriodTarget is decideUploadTarget for an uploader_chooses series
-// source: the period is --period, else --table's own period in the source's
-// series, and the two must agree when both are known.
+// chosenPeriodTarget is decideUploadTarget for an upload that sends a period
+// to a series source: the period is --period, else --table's own period in the
+// source's series, and the two must agree when both are known.
 func chosenPeriodTarget(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSource, period string, periodSet bool) (uploadTarget, error) {
 	own := ""
 	if table.SeriesID != nil && *table.SeriesID == *cs.TableSeriesID {
 		own = table.PeriodKey
 	}
-	t := uploadTarget{series: true, routingMode: routingUploaderChooses, tableID: table.ID, tableName: table.Name}
+	t := uploadTarget{series: true, routingMode: cs.RoutingMode, tableID: table.ID, tableName: table.Name}
 	switch {
 	case periodSet && own != "" && period != own:
 		return uploadTarget{}, qerrors.NewBadUsagef(
@@ -430,10 +459,7 @@ func chosenPeriodTarget(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSou
 // not uploader_chooses: no period_key is sent, and the file waits on the
 // source's own table until it is routed.
 func routedTarget(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSource, periodSet bool) (uploadTarget, error) {
-	mode := cs.RoutingMode
-	if mode == "" {
-		mode = unknownValue
-	}
+	mode := displayRoutingMode(cs.RoutingMode)
 	if periodSet {
 		return uploadTarget{}, qerrors.NewBadUsagef(
 			"--period is only valid for routing_mode %s; cloud source %d has routing_mode %s, which routes the file to a period after upload",
@@ -444,6 +470,14 @@ func routedTarget(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSource, p
 		t.tableID, t.tableName = table.ID, table.Name
 	}
 	return t, nil
+}
+
+// displayRoutingMode renders a routing mode, Unknown when it is empty.
+func displayRoutingMode(mode string) string {
+	if mode == "" {
+		return unknownValue
+	}
+	return mode
 }
 
 // tableRef renders a table for an error message.
@@ -497,18 +531,18 @@ func validateDeltaFlags(cmd *cobra.Command, delta bool, deltaCursor int64) error
 
 // checkDeltaUpload applies the server's delta rules to the
 // resolved upload, with exit 2, and returns the applied cursor deltaCursor must
-// beat, nil when none is known. For an uploader_chooses source found without
-// its full record, it fetches that record into cs.Full.
+// beat, nil when none is known. For an upload naming a period of a source
+// found without its full record, it fetches that record into cs.Full.
 func checkDeltaUpload(ctx *cmdutil.CommandContext, table cmdutil.ResolvedTable, cs *cmdutil.ResolvedCloudSource, target uploadTarget, deltaCursor int) (*int, error) {
 	if cs.RoutingMode == routingLatestUnlocked {
 		return nil, qerrors.NewBadUsagef(
-			"--delta is not valid for routing_mode %s; cloud source %d routes each file to the latest unlocked period after upload",
+			"--delta is not valid for routing_mode %s; cloud source %d picks each file's period itself after upload",
 			routingLatestUnlocked, cs.ID)
 	}
 	if err := refuseDeltaTable(table, *cs, target); err != nil {
 		return nil, err
 	}
-	if cs.TableSeriesID != nil && cs.RoutingMode == routingUploaderChooses && cs.Full == nil {
+	if cs.TableSeriesID != nil && target.periodKey != nil && cs.Full == nil {
 		client, err := cloud_sources.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create cloud sources client: %w", err)
@@ -523,10 +557,10 @@ func checkDeltaUpload(ctx *cmdutil.CommandContext, table cmdutil.ResolvedTable, 
 // refuseDeltaTable checks, with exit 2, the data_loading_process and
 // key_columns of the table the server checks a delta upload
 // against, when table.Full is that table: the target's period table for an
-// uploader_chooses source, else the cloud source's own table.
+// upload naming a period, else the cloud source's own table.
 func refuseDeltaTable(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSource, target uploadTarget) error {
 	checked := cs.DatasetID == table.ID
-	if cs.TableSeriesID != nil && cs.RoutingMode == routingUploaderChooses {
+	if cs.TableSeriesID != nil && target.periodKey != nil {
 		checked = target.tableID == table.ID
 	}
 	if table.Full == nil || !checked {
@@ -544,8 +578,8 @@ func refuseDeltaTable(table cmdutil.ResolvedTable, cs cmdutil.ResolvedCloudSourc
 
 // refuseDeltaCursor refuses, with exit 2, a deltaCursor at or below the
 // applied cursor it must beat, and returns that cursor: the cloud source's for
-// a source in no series, the target period's for an uploader_chooses source,
-// and nil for any other series source.
+// a source in no series, the target period's for an upload naming a period,
+// and nil for any other series upload.
 func refuseDeltaCursor(cs cmdutil.ResolvedCloudSource, target uploadTarget, deltaCursor int) (*int, error) {
 	switch {
 	case cs.TableSeriesID == nil:
@@ -554,7 +588,7 @@ func refuseDeltaCursor(cs cmdutil.ResolvedCloudSource, target uploadTarget, delt
 				deltaCursor, *cs.DeltaAppliedCursor, cs.ID)
 		}
 		return cs.DeltaAppliedCursor, nil
-	case cs.RoutingMode == routingUploaderChooses && target.periodKey != nil:
+	case target.periodKey != nil:
 		applied := periodAppliedCursor(cs.Full, *target.periodKey)
 		if applied != nil && deltaCursor <= *applied {
 			return nil, qerrors.NewBadUsagef("--delta-cursor %d must be greater than the applied cursor %d of period '%s' of cloud source %d",

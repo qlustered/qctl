@@ -196,7 +196,7 @@ func TestAddPostsTrimmedFieldsAsTyped(t *testing.T) {
 }
 
 func TestAddWarnsOnEveryOutcomeButScheduledAndExitsZero(t *testing.T) {
-	refused := api.InvalidAddress
+	refused := api.OutboundEmailSkipReasonInvalidAddress
 	cases := []struct {
 		status  email_intake.WelcomeStatus
 		reason  *api.OutboundEmailSkipReason

@@ -23,6 +23,7 @@ const (
 	keyReceiverLabel    = "receiver_label"
 	keyFilenamePattern  = "filename_pattern"
 	keyPeriodParam      = "period_param"
+	keyDueDays          = "due_days"
 	keyRelease          = "release"
 	keyDescription      = "description"
 	keyTemplate         = "template"
@@ -30,6 +31,8 @@ const (
 	keySheets           = "sheets"
 	keyCells            = "cells"
 )
+
+const maxDueDays = 366
 
 // Manifest is the writable deliverable document.
 type Manifest struct {
@@ -52,6 +55,7 @@ type ManifestSpec struct {
 	ReceiverLabel    *string `yaml:"receiver_label,omitempty" json:"receiver_label,omitempty"`
 	FilenamePattern  string  `yaml:"filename_pattern" json:"filename_pattern"`
 	PeriodParam      *string `yaml:"period_param" json:"period_param"`
+	DueDays          *int    `yaml:"due_days" json:"due_days"`
 	Release          string  `yaml:"release,omitempty" json:"release,omitempty"`
 	Description      *string `yaml:"description,omitempty" json:"description,omitempty"`
 	Template         string  `yaml:"template,omitempty" json:"template,omitempty"`
@@ -85,6 +89,9 @@ func ParseManifest(data []byte) (*Manifest, error) {
 	}
 	if envelopeErr != nil {
 		return nil, qerrors.Wrap(qerrors.ExitBadUsage, envelopeErr, invalidManifest)
+	}
+	if days := m.Spec.DueDays; days != nil && (*days < 0 || *days > maxDueDays) {
+		return nil, qerrors.NewBadUsagef("spec.due_days must be from 0 to %d or null", maxDueDays)
 	}
 	m.present = map[string]bool{}
 	for key := range envelope.Spec {
@@ -205,10 +212,7 @@ func ExportRevision(revisions []Revision) *Revision {
 	return nil
 }
 
-// FromAPI returns item as a manifest and, when rev is non-nil, rev's release,
-// its description when non-nil, and its id and state under status. It always
-// writes receiver_label and period_param, and never writes template or
-// acknowledge_lossy.
+// FromAPI returns item and its optional release as a manifest.
 func FromAPI(item *Deliverable, rev *Revision) *Manifest {
 	label := item.ReceiverLabel
 	m := &Manifest{
@@ -217,10 +221,12 @@ func FromAPI(item *Deliverable, rev *Revision) *Manifest {
 		Metadata:   ManifestMetadata{Slug: item.Slug},
 		Spec: ManifestSpec{
 			Name: item.Name, ReceiverLabel: &label,
-			FilenamePattern: item.FilenamePattern, PeriodParam: item.PeriodParam,
+			FilenamePattern: item.FilenamePattern, PeriodParam: item.PeriodParam, DueDays: item.DueDays,
 		},
-		Status:  &ManifestStatus{ID: item.ID},
-		present: map[string]bool{keyName: true, keyReceiverLabel: true, keyFilenamePattern: true, keyPeriodParam: true},
+		Status: &ManifestStatus{ID: item.ID},
+		present: map[string]bool{
+			keyName: true, keyReceiverLabel: true, keyFilenamePattern: true, keyPeriodParam: true, keyDueDays: true,
+		},
 	}
 	if rev == nil {
 		return m

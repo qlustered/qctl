@@ -46,9 +46,16 @@ func Render(w io.Writer, page *Page, aliaser RuleAliaser) error {
 func writeSummary(b *strings.Builder, page *Page) {
 	b.WriteString("# DATASET SUMMARY\n")
 	fmt.Fprintf(b, "Dataset: %s\n", page.DatasetName)
-	fmt.Fprintf(b, "Clean Rows: %d | Bad Rows: %d\n", page.CleanRows, page.BadRows)
+	fmt.Fprintf(b, "Clean Rows: %d | Bad Rows: %d", page.CleanRows, page.BadRows)
+	if page.ScopePlaceholderRows > 0 {
+		fmt.Fprintf(b, " | Scope Placeholder Rows: %d", page.ScopePlaceholderRows)
+	}
+	b.WriteString("\n")
 	fmt.Fprintf(b, "Page: %d of %d | Matching Rows: %d%s | Showing: %d",
 		page.Page, page.TotalPages, page.MatchingRows, matchingRowsSuffix(page), page.Showing)
+	if page.PlaceholderRows > 0 {
+		fmt.Fprintf(b, " | Placeholder Rows: %d", page.PlaceholderRows)
+	}
 	if n := stewardPinnedCells(page); n > 0 {
 		fmt.Fprintf(b, " | Steward-Pinned Cells: %d", n)
 	}
@@ -155,14 +162,15 @@ func writeTableRows(b *strings.Builder, page *Page, headers []string, aliaser Ru
 	return nil
 }
 
-// writeIssueDictionary writes the hydrated messages, alerts then warnings, one
-// line per distinct id on the page. It is written only under --include-issues,
-// and then ALWAYS — a page with no issues says so rather than printing nothing,
-// which would be indistinguishable from the flag having been ignored.
+// writeIssueDictionary writes the hydrated messages, [A<id>] markers then
+// [W<id>] markers, one line per distinct marker on the page. It is written only
+// under --include-issues, and then ALWAYS — a page with no issues says so
+// rather than printing nothing, which would be indistinguishable from the flag
+// having been ignored.
 //
-// An id with no response is named too: the batch routes answer only for ids
-// this table has an alert or warning for — narrowed, for an external user, to
-// their associated data sources — so an id that misses simply is not in the
+// An id with no response is named too: alerts-msgs-list answers only for ids
+// this table has an alert for — narrowed, for an external user, to their
+// associated data sources — so an id that misses simply is not in the
 // response, and omitting its line would read as "no message". A returned empty
 // message gets a separate placeholder. Being resolved is not what puts an id
 // in the unanswered state; see alerts.MsgsList.
@@ -314,10 +322,10 @@ func buildLegend(page *Page) string {
 		parts = append(parts, "[N] = comments in that thread")
 	}
 	if page.AnyAlerts {
-		parts = append(parts, "[A<id>] = alert <id> flagged that cell, or the whole row in the Issues column")
+		parts = append(parts, "[A<id>] = alert <id> flagged that cell as a blocker, or the whole row in the Issues column")
 	}
 	if page.AnyWarnings {
-		parts = append(parts, "[W<id>] = warning <id> flagged that cell, or the whole row in the Issues column")
+		parts = append(parts, "[W<id>] = alert <id> flagged that cell as a warning, or the whole row in the Issues column")
 	}
 	if page.AnyStewardOverrides {
 		parts = append(parts, "[S] = value pinned by a steward overwrite; what it displaced is under STEWARD OVERRIDES")
@@ -325,6 +333,9 @@ func buildLegend(page *Page) string {
 	if page.AnyDeleted {
 		parts = append(parts, "Row State deleted=<kind> = the row is deleted (deleted_kind_: "+
 			"person|excluded_line|absent_from_file|delta|composite); row-delete=<id> = the delete under ROW DELETES")
+	}
+	if page.AnyPlaceholder {
+		parts = append(parts, "Row State placeholder[=<source_period>] = a record missing from this period's file")
 	}
 	if page.QuarantineState {
 		parts = append(parts, "Row State = valid|invalid|unvalidated (passes_validation_) "+
@@ -375,10 +386,11 @@ func RenderIssueRefs(refs []IssueRef) string {
 	return renderIssues(refs)
 }
 
-// renderIssues renders one row's alerts and warnings as "<marker> <target>",
-// joined by ", ". The column lists EVERY token the row carries, including the
-// ones no cell can show: a whole-row token, and a token naming a field this
-// page does not display (a narrowed --fields, or a field the backend dropped).
+// renderIssues renders one row's blocker and warning tokens as
+// "<marker> <target>", joined by ", ". The column lists EVERY token the row
+// carries, including the ones no cell can show: a whole-row token, and a token
+// naming a field this page does not display (a narrowed --fields, or a field
+// the backend dropped).
 //
 // A malformed token — one whose id arm is not an integer — keeps its raw text
 // under an unknown-id marker, so a wire-format change degrades to the raw

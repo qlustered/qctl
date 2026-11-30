@@ -192,13 +192,13 @@ func TestValidateActionKeepsTheGenericMessageForAnUnparkedAlert(t *testing.T) {
 }
 
 // TestActionPrompts covers every generated alert action.
-func TestActionPromptsNamesOnlyMigrationAndColumnIgnore(t *testing.T) {
+func TestActionPromptsNamesOnlyApplyMigration(t *testing.T) {
 	all := api.StringEnumValues["AlertAction"]
 	if len(all) == 0 {
 		t.Fatal("the spec lists no AlertAction values, so this test checks nothing")
 	}
 	for _, action := range all {
-		want := action == string(api.AlertActionApplyMigration) || action == string(api.AlertActionIgnoreColumnForFutureAnomalies)
+		want := action == string(api.AlertActionApplyMigration)
 		if got := ActionPrompts(action); got != want {
 			t.Errorf("ActionPrompts(%q) = %v, want %v: promptForResolution in "+
 				"internal/commands/alert raises a gate for every action it names",
@@ -228,8 +228,6 @@ func TestYesFlagOnlyForAPromptingActionWithoutATerminal(t *testing.T) {
 	}{
 		{migration, false, " --yes"},
 		{migration, true, ""},
-		{string(api.AlertActionIgnoreColumnForFutureAnomalies), false, " --yes"},
-		{string(api.AlertActionIgnoreColumnForFutureAnomalies), true, ""},
 		{discard, false, ""},
 		{discard, true, ""},
 	} {

@@ -272,6 +272,33 @@ func TestApplyDeliverableUpdatesAnExistingOne(t *testing.T) {
 	}
 }
 
+func TestApplyDeliverableSetsAndClearsDueDays(t *testing.T) {
+	for _, value := range []string{"0", "null"} {
+		t.Run(value, func(t *testing.T) {
+			s := deliverableManifestServer(t)
+			endpoint := deliverableTestPath + "/" + liveDeliverableID
+			s.answer(t, http.MethodPatch, endpoint, strings.Replace(liveDeliverableRecord, `"due_days":5`, `"due_days":`+value, 1))
+			path := writeManifest(t, t.TempDir(), "deliverable.yaml",
+				deliverableManifestHead+"monthly-bordereau\n"+liveDeliverableSpec+"  due_days: "+value+"\n")
+			out, _, err := runManifest(t, "apply", "-f", path, "-o", "json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			patch := "PATCH " + endpoint
+			if got := s.writes(); !reflect.DeepEqual(got, []string{patch}) {
+				t.Fatalf("writes = %v, want %s", got, patch)
+			}
+			assertSeriesJSON(t, s.bodies[patch], `{"name":"Monthly bordereau","receiver_label":"Acme Re",`+
+				`"filename_pattern":"bordereau-{period}.xlsx","period_param":"period","due_days":`+value+`}`)
+			m := mustParseDeliverable(t, out)
+			if !m.Has("due_days") || value == "null" && m.Spec.DueDays != nil ||
+				value == "0" && (m.Spec.DueDays == nil || *m.Spec.DueDays != 0) {
+				t.Errorf("apply output does not export due_days: %s", out)
+			}
+		})
+	}
+}
+
 func TestApplyDeliverableUnchangedPrintsTheTemplateNote(t *testing.T) {
 	s := deliverableManifestServer(t)
 	dir := t.TempDir()
@@ -342,6 +369,12 @@ func TestDiffDeliverablePrintsTheRequestsAndExitsOne(t *testing.T) {
 			manifest: deliverableManifestHead + "monthly-bordereau\n" + strings.Replace(liveDeliverableSpec, "Acme Re", "Acme Reinsurance", 1),
 			says: []string{`receiver_label: "Acme Re" → "Acme Reinsurance"` + "\nPATCH /deliverables/" + liveDeliverableID + "\n" +
 				"# takes effect immediately: a deliverable's basic fields are not versioned\n"}},
+		{name: "clear due days",
+			manifest: deliverableManifestHead + "monthly-bordereau\n" + liveDeliverableSpec + "  due_days: null\n",
+			says:     []string{"due_days: 5 → null", `"due_days": null`}},
+		{name: "set due days to zero",
+			manifest: deliverableManifestHead + "monthly-bordereau\n" + liveDeliverableSpec + "  due_days: 0\n",
+			says:     []string{"due_days: 5 → 0", `"due_days": 0`}},
 		{name: "create with a template",
 			manifest: newDeliverableManifest,
 			says: []string{"PUT /deliverable-skeletons/upload-url\n", "POST /deliverable-skeletons/finalize\n", "POST /deliverables\n",

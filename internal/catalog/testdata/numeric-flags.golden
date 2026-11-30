@@ -63,6 +63,7 @@ qctl get error-incidents --page
 qctl get files --limit
 qctl get history --limit
 qctl get history --page
+qctl get inbound-emails --limit
 qctl get ingestion-jobs --limit
 qctl get ingestion-jobs --page
 qctl get ingestion-jobs --timeout
@@ -93,6 +94,8 @@ qctl get rule-reviews --limit
 qctl get rule-reviews --page
 qctl get rule-revisions --limit
 qctl get rule-revisions --page
+qctl get rule-runs --limit
+qctl get rule-runs --page
 qctl get rule-suggestions --limit
 qctl get rule-suggestions --page
 qctl get rules --limit
@@ -108,8 +111,6 @@ qctl get tables --limit
 qctl get tables --page
 qctl get tables-overview --limit
 qctl get tables-overview --page
-qctl get warnings --limit
-qctl get warnings --page
 qctl inspect composite-dry-run-job --limit
 qctl inspect composite-dry-run-job --page
 qctl inspect deliverable --max-rows
@@ -122,3 +123,4 @@ qctl queue-message retire --limit
 qctl review audit --limit
 qctl review audit --page
 qctl run rule-run-replay --max-rows
+qctl table-rule validate --wait-timeout

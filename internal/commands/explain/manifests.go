@@ -137,14 +137,18 @@ var tableRuleManifestSchema = &schema.SchemaInfo{
 				{
 					Name: "instance_name", Type: "string",
 					Description: "Optional, unique per table; omit it for a server-generated name. When both " +
-						"spec.instance_name and metadata.instance_name are omitted, the server takes the first of " +
+						"spec.instance_name and metadata.instance_name are omitted on a create that is not an upgrade " +
+						"(spec.upgradedFrom), the server takes the first of " +
 						"`<Family>`, `<Family> on <cols>`, `<Family> on <cols> (2)`, ... that the table does not hold: " +
 						"a built-in family's name as it is or a custom family's humanized, and at most two mapped columns, " +
-						"then `+N more`. A name you set is used verbatim on an immediate create; accepting a staged create, " +
+						"then `+N more`. A name you set is used verbatim on an immediate create, except an upgrade's " +
+						"predecessor's name (below); accepting a staged create, " +
 						"by hand or inside apply_migration, may add a suffix. Uniqueness is exact " +
 						"and case-sensitive and counts every rule on the table: a deleted or validation_failed rule keeps " +
-						"its name, and an upgrade (spec.upgradedFrom) cannot reuse its predecessor's. A create whose " +
-						"name is taken is refused with exit 2 before the request, even with --yes. spec.force lifts that " +
+						"its name. An upgrade with no name or its predecessor's is created as `<name> (2)` (or the next " +
+						"free suffix) and takes the plain name when the predecessor retires, and the predecessor is renamed " +
+						"`<name> [<its release>]`. Any other create whose name is taken is refused with exit 2 " +
+						"before the request, even with --yes. spec.force lifts that " +
 						"refusal, and a forced create on a taken name can update the rule holding it in place and try to " +
 						"enable it with no validation dry run. A rule in error or a failed produced-field activation check " +
 						"(for example, a produced column missing from the live schema) still returns 409 (exit 2).",
@@ -324,7 +328,7 @@ var changeReviewPolicyManifestSchema = &schema.SchemaInfo{
 			Properties: []schema.FieldInfo{
 				{Name: "dataset_id", Type: "integer", Description: "Target table (dataset) ID. Omit for the organization policy."},
 				{Name: "require_distinct_approver", Type: "boolean", Description: "Whether a proposal's approver must differ from its proposer. Required on the organization policy; omitted on a table policy, the table inherits the organization's value."},
-				{Name: "operations", Type: "object", Required: true, Description: "Per operation, its keys nested down to an entry of resolve, propose and approve role lists. alert_resolve and warning_resolve nest issue type, then action (or no_action / field_names_resolution); every other operation has one key part, e.g. dataset_rule_patch -> field. Every entry carries all three verbs. On a table policy an entry replaces the organization's whole entry for that key."},
+				{Name: "operations", Type: "object", Required: true, Description: "Per operation, its keys nested down to an entry of resolve, propose and approve role lists. alert_resolve (blockers and warnings alike) nests issue type, then action (or no_action / field_names_resolution); every other operation has one key part, e.g. dataset_rule_patch -> field. Every entry carries all three verbs. On a table policy an entry replaces the organization's whole entry for that key."},
 			},
 		},
 		{
@@ -475,6 +479,7 @@ var deliverableSpecFields = []schema.FieldInfo{
 	{Name: "receiver_label", Type: "string", Description: "Who receives the file. Omitted, an existing deliverable keeps its value and a new one gets \"\"; null exits 2, so write \"\" for none."},
 	{Name: "filename_pattern", Type: "string", Required: true, Description: "The output file's name, with {param} placeholders, e.g. bordereau-{period}.xlsx."},
 	{Name: "period_param", Type: "string", Nullable: true, Description: "The run parameter whose value picks a series member by period key, e.g. period. Omitted keeps the stored value (none on a new deliverable); null clears it; a blank value exits 2."},
+	{Name: "due_days", Type: "integer", Nullable: true, Description: "Days after the series period ends that its run is due, from 0 to 366. Zero is the last day of the period. A weekend due date moves to the preceding Friday. Omission preserves the stored value. Use null to clear the deadline."},
 	{Name: "release", Type: "string", Description: "The one release (revision) the manifest names, 1-100 characters, matched exactly. A release the deliverable lacks is created as a draft: a copy of the enabled release when there is one, else empty. Of an existing release, apply changes only a draft's bindings, through spec.sheets and spec.cells. Omitted, apply writes the basic fields only."},
 	{Name: "description", Type: "string", Nullable: true, Description: "Create-only: the release's description, sent only when apply creates the release, which does not inherit the enabled release's. On an existing release a different value exits 2 before any write; omitted, it is not compared. Requires spec.release."},
 	{Name: "template", Type: "string", Description: "Create-only: an .xlsx or .xlsm file, relative to the manifest's directory unless absolute, uploaded before any other write when apply creates the release, replacing a copied template. On an existing release it is not compared; apply prints the qctl upload deliverable-template command for a draft. diff never uploads it. Requires spec.release."},
@@ -569,7 +574,7 @@ var deliverableColumnFields = []schema.FieldInfo{
 var deliverableManifestSchema = &schema.SchemaInfo{
 	Name: "Deliverable",
 	Description: "Manifest for `qctl apply -f`. Creates or updates a deliverable's name, receiver_label, " +
-		"filename_pattern and period_param, which belong to no release and take effect as soon as apply sends them; " +
+		"filename_pattern, period_param and due_days. These fields take effect as soon as apply sends them. The manifest " +
 		"creates one draft release, optionally from a template, and makes a draft release's sheet and column bindings match spec.sheets; " +
 		"it never enables a release. Round-trips from `qctl get deliverable <ref> -o yaml`; preview with `qctl diff -f`. " +
 		"Cell bindings are managed through spec.cells.",

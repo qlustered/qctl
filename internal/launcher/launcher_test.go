@@ -383,6 +383,124 @@ func TestOutcomesThatRunInProcess(t *testing.T) {
 	}
 }
 
+func noRelease(atlas string) releases.Decision {
+	v, _ := releases.ParseVersion(atlas)
+	return releases.Decision{Outcome: releases.OutcomeNoRelease, AtlasVersion: atlas, Minor: v.MinorKey(),
+		TagSource: releases.TagSourceRemote}
+}
+
+// TestRepeatedWarningIsShownOncePerInterval runs a command after each step
+// and checks whether the step's run printed the warning.
+func TestRepeatedWarningIsShownOncePerInterval(t *testing.T) {
+	h := newHarness(t, noRelease("2.136.0"))
+	start := h.now
+	for _, step := range []struct {
+		name  string
+		now   time.Time
+		atlas string
+		args  []string
+		want  bool
+	}{
+		{name: "first run", now: start, atlas: "2.136.0", want: true},
+		{name: "same warning again", now: start.Add(time.Minute), atlas: "2.136.0", want: false},
+		{name: "another command, same server", now: start.Add(time.Hour), atlas: "2.136.0",
+			args: []string{"describe", "table", "1"}, want: false},
+		{name: "just under the interval", now: start.Add(warnInterval - time.Second), atlas: "2.136.0", want: false},
+		{name: "interval elapsed", now: start.Add(warnInterval), atlas: "2.136.0", want: true},
+		{name: "quiet again after it", now: start.Add(warnInterval + time.Minute), atlas: "2.136.0", want: false},
+		{name: "server reports a new version", now: start.Add(warnInterval + 2*time.Minute), atlas: "2.136.1", want: true},
+		{name: "new version, again", now: start.Add(warnInterval + 3*time.Minute), atlas: "2.136.1", want: false},
+		{name: "clock moved backwards", now: start, atlas: "2.136.1", want: true},
+	} {
+		h.now = step.now
+		h.resolver.d = noRelease(step.atlas)
+		h.stderr.Reset()
+		args := step.args
+		if args == nil {
+			args = []string{"get", "tables"}
+		}
+		if err := h.run(args...); err != nil {
+			t.Fatalf("%s: Run: %v", step.name, err)
+		}
+		got := h.stderr.String()
+		if shown := strings.Contains(got, "no qctl release for atlas"); shown != step.want {
+			t.Errorf("%s: stderr = %q, warning shown = %v, want %v", step.name, got, shown, step.want)
+		}
+		if !step.want && got != "" {
+			t.Errorf("%s: stderr = %q, want nothing", step.name, got)
+		}
+	}
+}
+
+func TestWarningIsTrackedPerServer(t *testing.T) {
+	h := newHarness(t, noRelease("2.136.0"))
+	other := "https://other.example.com"
+	for _, run := range []struct {
+		args []string
+		want bool
+	}{
+		{args: []string{"get", "tables"}, want: true},
+		{args: []string{"--server", other, "get", "tables"}, want: true},
+		{args: []string{"get", "tables"}, want: false},
+		{args: []string{"--server", other, "get", "tables"}, want: false},
+	} {
+		h.stderr.Reset()
+		if err := h.run(run.args...); err != nil {
+			t.Fatalf("%v: Run: %v", run.args, err)
+		}
+		if shown := h.stderr.Len() > 0; shown != run.want {
+			t.Errorf("%v: stderr = %q, warning shown = %v, want %v", run.args, h.stderr.String(), shown, run.want)
+		}
+	}
+}
+
+func TestAChangedWarningKindIsShownAtOnce(t *testing.T) {
+	h := newHarness(t, noRelease("2.136.0"))
+	if err := h.run("get", "tables"); err != nil {
+		t.Fatal(err)
+	}
+	h.resolver.d = releases.Decision{Outcome: releases.OutcomeUnknown, AtlasVersion: "2.136.0",
+		FetchErr: errors.New("no version header")}
+	h.stderr.Reset()
+	if err := h.run("get", "tables"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.stderr.String(); !strings.Contains(got, "compatibility unknown") {
+		t.Errorf("stderr = %q, want the compatibility-unknown warning", got)
+	}
+}
+
+func TestWarningIsShownEveryTimeWhenTheIndexCannotRecordIt(t *testing.T) {
+	h := newHarness(t, noRelease("2.136.0"))
+	// A regular file where the versions directory belongs fails every update.
+	if err := os.WriteFile(h.layout.Root, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		h.stderr.Reset()
+		if err := h.run("get", "tables"); err != nil {
+			t.Fatalf("run %d: %v", i+1, err)
+		}
+		if got := h.stderr.String(); !strings.Contains(got, "no qctl release for atlas") {
+			t.Errorf("run %d: stderr = %q, want the warning", i+1, got)
+		}
+	}
+}
+
+func TestDispatchUnsupportedWarningIsShownOncePerInterval(t *testing.T) {
+	h := newHarness(t, selected(false))
+	h.l.Exec = nil
+	for i, want := range []bool{true, false} {
+		h.stderr.Reset()
+		if err := h.run("get", "tables"); err != nil {
+			t.Fatalf("run %d: %v", i+1, err)
+		}
+		if shown := strings.Contains(h.stderr.String(), "release dispatch is unsupported on"); shown != want {
+			t.Errorf("run %d: stderr = %q, warning shown = %v, want %v", i+1, h.stderr.String(), shown, want)
+		}
+	}
+}
+
 func TestDispatchUnsupportedWarnsAndRunsInProcess(t *testing.T) {
 	h := newHarness(t, selected(false))
 	h.l.Exec = nil

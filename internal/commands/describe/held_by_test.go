@@ -59,13 +59,16 @@ func TestDescribeAlertSaysNothingOfAnUnheldAlert(t *testing.T) {
 	}
 }
 
-func TestDescribeWarningNamesTheHoldingProposal(t *testing.T) {
-	w := describeWarningFixture(false, api.NotAnomaly)
+// A held warning names its proposal the same way: one footer for both
+// severities.
+func TestDescribeAlertNamesTheProposalHoldingAWarning(t *testing.T) {
+	w := sampleAlertFullWithActions()
+	w.Severity = api.IssueSeverityWarning
 	w.ChangeProposal = heldByProposal
-	out := runDescribeWarning(t, w, "describe", "warning", "55")
+	out := runDescribeAlert(t, w, "describe", "alert", "1")
 	for _, want := range []string{
 		"# HELD BY CHANGE PROPOSAL",
-		"resolving this warning directly turns the proposal obsolete",
+		"resolving this alert directly turns the proposal obsolete",
 		"# Next: qctl describe change-proposal " + heldByProposal.ID.String(),
 	} {
 		if !strings.Contains(out, want) {

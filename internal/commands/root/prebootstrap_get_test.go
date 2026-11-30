@@ -117,8 +117,8 @@ func TestGetUsageErrorsPrecedeBootstrap(t *testing.T) {
 		{[]string{"get", "alerts", "--is-muted", "--is-row-level"}, qerrors.ExitBadUsage},
 		{[]string{"get", "alerts", "--order-by", "id", "--table", "orders"}, qerrors.ExitGenericError},
 
-		{[]string{"get", "warnings", "--data-source-id", "0"}, qerrors.ExitBadUsage},
-		{[]string{"get", "warnings", "--data-source-id", "3", "--table", "orders"}, qerrors.ExitGenericError},
+		{[]string{"get", "alerts", "--data-source-id", "0"}, qerrors.ExitBadUsage},
+		{[]string{"get", "alerts", "--data-source-id", "3", "--table", "orders"}, qerrors.ExitGenericError},
 
 		{[]string{"get", "cloud-sources", "--state", "x", "--states", "y"}, qerrors.ExitBadUsage},
 		{[]string{"get", "cloud-sources", "--chunk-size", "0"}, qerrors.ExitBadUsage},

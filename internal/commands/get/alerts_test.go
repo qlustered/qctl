@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"reflect"
 	"sort"
 	"strings"
@@ -64,6 +65,7 @@ func sampleAlertTiny() alerts.AlertTiny {
 		DataSourceModelID:     &dataSourceID,
 		DataSourceModelName:   &dataSourceName,
 		IssueType:             "MISSING_COLUMN",
+		Severity:              api.IssueSeverityBlocker,
 		Count:                 3,
 		Msg:                   "Column 'email' is missing from 3 files",
 		CreatedAt:             &createdAt,
@@ -1009,7 +1011,7 @@ func TestGetAlertsUnknownIssueTypeIsRejectedByTheServer(t *testing.T) {
 				"detail": []map[string]interface{}{{
 					"type": "enum",
 					"loc":  []interface{}{"query", "issue_type"},
-					"msg":  "Input should be 'access_denied', 'anomaly' or 'severe_rule_bug'",
+					"msg":  "Input should be 'access_denied', 'late_file' or 'severe_rule_bug'",
 				}},
 			})
 		})
@@ -1189,5 +1191,126 @@ func TestCountCellRowsLeavesUnprojectableRowsUnchanged(t *testing.T) {
 				t.Errorf("issueCellRows = %#v, want %#v unchanged", got, tt.rows)
 			}
 		})
+	}
+}
+
+// alertsQuery runs `get alerts` with args and returns the query it sent.
+func alertsQuery(t *testing.T, args ...string) url.Values {
+	t.Helper()
+	mock := newAlertsTestEnv(t)
+	var got url.Values
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts", func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query()
+		testutil.RespondJSON(w, http.StatusOK, alerts.AlertsListResponse{})
+	})
+	if err := runGetAlerts(t, args...); err != nil {
+		t.Fatalf("get alerts %v: %v", args, err)
+	}
+	if got == nil {
+		t.Fatalf("get alerts %v sent no request", args)
+	}
+	return got
+}
+
+// Omitted, --severity sends nothing and the server lists both severities.
+func TestGetAlertsSeverityIsSentOnlyWhenGiven(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want []string
+	}{
+		{nil, nil},
+		{[]string{"--severity", "blocker"}, []string{"blocker"}},
+		{[]string{"--severity", "warning"}, []string{"warning"}},
+		{[]string{"--severity", "warning", "--is-row-level"}, []string{"warning"}},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			if got := alertsQuery(t, tc.args...)["severity"]; !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("severity = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestGetAlertsDataSourceIDIsSent(t *testing.T) {
+	if got := alertsQuery(t, "--data-source-id", "5").Get("data_source_model_id"); got != "5" {
+		t.Errorf("data_source_model_id = %q, want 5", got)
+	}
+}
+
+func TestGetAlertsOrdersByAssignedUser(t *testing.T) {
+	if got := alertsQuery(t, "--order-by", "assigned_user").Get("order_by"); got != "assigned_user" {
+		t.Errorf("order_by = %q, want assigned_user", got)
+	}
+}
+
+// Each is bad usage decided before any request: an unknown severity, warnings
+// with an explicit is_row_level=false (warnings are always row level), and a
+// non-positive data source id.
+func TestGetAlertsRefusesBadSeverityAndDataSourceFlags(t *testing.T) {
+	for _, args := range [][]string{
+		{"--severity", "critical"},
+		{"--severity", "Warning"},
+		{"--severity", ""},
+		{"--severity", "warning", "--is-row-level=false"},
+		{"--severity", "warning", "--is-muted=false"},
+		{"--data-source-id", "0"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			mock := newAlertsTestEnv(t)
+			reached := false
+			mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts", func(w http.ResponseWriter, _ *http.Request) {
+				reached = true
+				testutil.RespondJSON(w, http.StatusOK, alerts.AlertsListResponse{})
+			})
+			err := runGetAlerts(t, args...)
+			if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+				t.Errorf("exit code = %d, want %d (err: %v)", code, qerrors.ExitBadUsage, err)
+			}
+			if reached {
+				t.Error("a bad-usage refusal must not reach the server")
+			}
+		})
+	}
+}
+
+// --severity blocker leaves the is-row-level=false combination alone.
+func TestGetAlertsBlockersAcceptRowLevelFalse(t *testing.T) {
+	q := alertsQuery(t, "--severity", "blocker", "--is-row-level=false")
+	if q.Get("severity") != "blocker" || q.Get("is_row_level") != "false" {
+		t.Errorf("query = %v, want severity=blocker and is_row_level=false", q)
+	}
+}
+
+func TestGetAlertsDefaultTableHasASeverityColumn(t *testing.T) {
+	w := sampleAlertTiny()
+	w.ID = 2
+	w.Severity = api.IssueSeverityWarning
+	out := runGetAlertsPage(t, []alerts.AlertTiny{sampleAlertTiny(), w})
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("want a header and two rows, got:\n%s", out)
+	}
+	if got := strings.Fields(lines[0]); len(got) < 3 || got[2] != "SEVERITY" {
+		t.Errorf("header = %v, want SEVERITY third", got)
+	}
+	for i, want := range []string{"blocker", "warning"} {
+		if got := strings.Fields(lines[i+1]); len(got) < 3 || got[2] != want {
+			t.Errorf("row %d = %v, want severity %s", i+1, got, want)
+		}
+	}
+}
+
+func TestCompleteAlertSeverity(t *testing.T) {
+	cmd := NewAlertsCommand()
+	complete, ok := cmd.GetFlagCompletionFunc("severity")
+	if !ok {
+		t.Fatal("--severity has no completion function registered")
+	}
+	all, directive := complete(cmd, nil, "")
+	if directive != cobra.ShellCompDirectiveNoFileComp || !reflect.DeepEqual(all, []string{"blocker", "warning"}) {
+		t.Errorf("completion = %v (%v), want [blocker warning]", all, directive)
+	}
+	if got, _ := complete(cmd, nil, "w"); !reflect.DeepEqual(got, []string{"warning"}) {
+		t.Errorf("completion for w = %v, want [warning]", got)
 	}
 }

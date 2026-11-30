@@ -21,20 +21,21 @@ const (
 	cpAuthorID         = "0190dddd-0000-4000-8000-000000000001"
 )
 
-// changeProposalItem is one wire proposal. The alert one sits on table 7 and
-// the caller may decide it; the warning one has no table and no actions.
+// changeProposalItem is one wire proposal. The cpAlertID one sits on table 7
+// and the caller may decide it; the cpWarningID one, on a warning-severity
+// alert, has no table and no actions.
 func changeProposalItem(id string) string {
 	created := time.Now().Add(-3 * time.Hour).UTC().Format(time.RFC3339)
-	target, dataset, actions := `"alert_item_id":42,"warning_item_id":null`, `7`, `["approve","reject","request_changes"]`
+	target, dataset, actions := `"alert_item_id":42,"severity":"blocker"`, `7`, `["approve","reject","request_changes"]`
 	op, state := "alert_resolve", "pending_review"
 	if id == cpWarningID {
-		target, dataset, actions = `"alert_item_id":null,"warning_item_id":9`, `null`, `[]`
-		op, state = "warning_resolve", "draft"
+		target, dataset, actions = `"alert_item_id":9,"severity":"warning"`, `null`, `[]`
+		state = "draft"
 	}
 	return `{"id":"` + id + `","organization_id":"` + testOrgID + `","operation":"` + op + `",` +
 		`"state":"` + state + `",` + target + `,"dataset_id":` + dataset + `,` +
 		`"data_source_model_id":3,"dataset_rule_id":null,"payload":{"action":"add_value"},` +
-		`"addressed_alert_item_ids":[],"addressed_warning_item_ids":[],"allowed_actions":` + actions + `,` +
+		`"addressed_alert_item_ids":[],"allowed_actions":` + actions + `,` +
 		`"author_ids":["` + cpAuthorID + `"],"created_by_id":"` + cpAuthorID + `",` +
 		`"created_at":"` + created + `","updated_at":"` + created + `","decision_reason":null,"depends_on_id":null,` +
 		`"approved_by_id":null,"approver_role":null,"approved_at":null,"execution_started_at":null,` +
@@ -115,7 +116,7 @@ func TestGetChangeProposalsFiltersReachTheQuery(t *testing.T) {
 	query := serveChangeProposals(e, changeProposalBody(), http.StatusOK)
 
 	if _, _, err := runChangeProposalsCmd(t, e, "--reviewable", "--mine", "--table-id", "7",
-		"--operation", "WARNING_RESOLVE", "--page", "3", "--limit", "20"); err != nil {
+		"--operation", "DATASET_RULE_PATCH", "--page", "3", "--limit", "20"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	// --reviewable pins pending_review server-side, so no default states go.
@@ -123,7 +124,7 @@ func TestGetChangeProposalsFiltersReachTheQuery(t *testing.T) {
 		"reviewable_by_me": {"true"},
 		"authored_by_me":   {"true"},
 		"dataset_id":       {"7"},
-		"operation":        {"warning_resolve"},
+		"operation":        {"dataset_rule_patch"},
 		"limit":            {"20"},
 		"offset":           {"40"},
 	}
@@ -155,6 +156,79 @@ func TestGetChangeProposalsResolvesATableName(t *testing.T) {
 	}
 }
 
+const cpSeriesID = "11111111-2222-4333-8444-555555555555"
+
+// serveChangeProposalSeries answers the table-series listing with one series,
+// "Monthly bordereau", under status.
+func serveChangeProposalSeries(e *dataReviewGetEnv, status int) {
+	body := []byte(`[{"id":"` + cpSeriesID + `","name":"Monthly bordereau","members":[]}]`)
+	if status != http.StatusOK {
+		body = []byte(`{"detail":"permission denied"}`)
+	}
+	servePrivilege(e, "/api/orgs/"+testOrgID+"/table-series", status, body)
+}
+
+func TestGetChangeProposalsSeriesReachesTheQuery(t *testing.T) {
+	seriesURL := "/api/orgs/" + testOrgID + "/table-series"
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		datasetID string
+		requests  []string
+	}{
+		{name: "exact name", args: []string{"--series", "Monthly bordereau"},
+			requests: []string{"GET " + seriesURL, "GET " + changeProposalsURL}},
+		{name: "UUID", args: []string{"--series", cpSeriesID},
+			requests: []string{"GET " + changeProposalsURL}},
+		{name: "kind/UUID", args: []string{"--series", "table-series/" + cpSeriesID},
+			requests: []string{"GET " + changeProposalsURL}},
+		{name: "table ID intersection", args: []string{"--series", cpSeriesID, "--table-id", "7"}, datasetID: "7",
+			requests: []string{"GET " + changeProposalsURL}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newDataReviewGetEnv(t)
+			serveChangeProposalSeries(e, http.StatusOK)
+			query := serveChangeProposals(e, changeProposalBody(), http.StatusOK)
+
+			if _, _, err := runChangeProposalsCmd(t, e, append([]string{"--reviewable"}, tc.args...)...); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			want := url.Values{"series_id": {cpSeriesID}, "reviewable_by_me": {"true"}, "limit": {"50"}}
+			if tc.datasetID != "" {
+				want["dataset_id"] = []string{tc.datasetID}
+			}
+			if !reflect.DeepEqual(*query, want) {
+				t.Errorf("query = %v, want %v", *query, want)
+			}
+			assertPrivilegeRequests(t, e, tc.requests...)
+		})
+	}
+}
+
+// A series name the listing cannot resolve stops before the proposals are
+// listed, keeping the lookup's exit code.
+func TestGetChangeProposalsSeriesLookupFailureStopsTheListing(t *testing.T) {
+	seriesURL := "/api/orgs/" + testOrgID + "/table-series"
+	for _, tc := range []struct {
+		name   string
+		status int
+		code   int
+	}{
+		{"Quarterly", http.StatusOK, qerrors.ExitNotFound},
+		{"Monthly bordereau", http.StatusForbidden, qerrors.ExitUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newDataReviewGetEnv(t)
+			serveChangeProposalSeries(e, tc.status)
+			serveChangeProposals(e, changeProposalBody(), http.StatusOK)
+
+			_, _, err := runChangeProposalsCmd(t, e, "--series", tc.name)
+			assertExitCode(t, err, tc.code)
+			assertPrivilegeRequests(t, e, "GET "+seriesURL)
+		})
+	}
+}
+
 // Every locally decidable mistake exits 2 before config, credentials or any
 // request.
 func TestGetChangeProposalsRejectsBadFlagsWithoutARequest(t *testing.T) {
@@ -170,6 +244,8 @@ func TestGetChangeProposalsRejectsBadFlagsWithoutARequest(t *testing.T) {
 		{"--limit", "201"},
 		{"--page", "9223372036854775807", "--limit", "200"},
 		{"--reviewable", "--state", "executed"},
+		{"--series", ""},
+		{"--series", "  "},
 	} {
 		t.Run(strings.Join(args, "="), func(t *testing.T) {
 			e := newDataReviewGetEnv(t)
@@ -216,7 +292,7 @@ func TestGetChangeProposalsTable(t *testing.T) {
 		}
 	}
 	warning := strings.Join(rowFields(t, out, cpWarningID), " ")
-	for _, want := range []string{"draft", "warning_resolve", "warning/9", " - "} {
+	for _, want := range []string{"draft", "alert_resolve", "alert/9", " - "} {
 		if !strings.Contains(warning, want) {
 			t.Errorf("warning row missing %q: %s", want, warning)
 		}
@@ -301,7 +377,8 @@ func TestGetChangeProposalsNamePrintsIDsWithoutTheDirectory(t *testing.T) {
 
 func TestGetChangeProposalsJSONIsTheRawResponse(t *testing.T) {
 	e := newDataReviewGetEnv(t)
-	servePrivilege(e, changeProposalsURL, http.StatusOK, changeProposalBody(cpAlertID))
+	body := changeProposalBody(cpAlertID) // once: the body stamps time.Now()
+	servePrivilege(e, changeProposalsURL, http.StatusOK, body)
 
 	out, _, err := runChangeProposalsCmd(t, e, "-o", "json")
 	if err != nil {
@@ -311,7 +388,7 @@ func TestGetChangeProposalsJSONIsTheRawResponse(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("-o json is not JSON: %v\n%s", err, out)
 	}
-	_ = json.Unmarshal(changeProposalBody(cpAlertID), &want)
+	_ = json.Unmarshal(body, &want)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("-o json is not the wire body\n got: %s", out)
 	}

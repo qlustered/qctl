@@ -405,6 +405,7 @@ func applyTableRulePatch(out, promptOut io.Writer, client *dataset_rules.Client,
 
 	if outcome.Staged != nil {
 		renderStagedOutcome(out, patch, outcome.Staged, manifest.Spec.DatasetID, detail)
+		renderSeverityReroute(out, outcome.SeverityReroute)
 		if _, set := patch["row_filter"]; set {
 			if !rule_suggestions.IsCandidate(outcome.Staged) {
 				if after, readErr := client.GetDatasetRuleDetail(token, detail.ID.String()); readErr == nil {
@@ -417,16 +418,26 @@ func applyTableRulePatch(out, promptOut io.Writer, client *dataset_rules.Client,
 		return outcome.Staged, nil
 	}
 
-	renderUpdatedOutcome(out, outcome.Applied)
+	renderUpdatedOutcome(out, outcome.Applied, outcome.SeverityReroute)
 	offerCleanRowRecheck(out, client, token, detail, outcome.Applied, patch)
 	return outcome.Applied, nil
 }
 
-// renderUpdatedOutcome prints a 200: the patched rule and its follow-up.
-func renderUpdatedOutcome(out io.Writer, applied *dataset_rules.DatasetRuleDetail) {
+// renderUpdatedOutcome prints a 200: the patched rule, what its severity
+// change did to rows, and its follow-up.
+func renderUpdatedOutcome(out io.Writer, applied *dataset_rules.DatasetRuleDetail, reroute *api.SeverityRerouteSchema) {
 	fmt.Fprintf(out, "Table rule updated: %s (%s)\n", terminal.Sanitize(applied.InstanceName), applied.ID.String())
+	renderSeverityReroute(out, reroute)
 	renderPendingMigrationFollowUp(out, applied)
 	fmt.Fprintln(out)
+}
+
+// renderSeverityReroute prints the rows a severity change moved or queued,
+// and nothing when it touched none.
+func renderSeverityReroute(out io.Writer, reroute *api.SeverityRerouteSchema) {
+	if line := dataset_rules.FormatSeverityReroute(reroute); line != "" {
+		fmt.Fprintln(out, line)
+	}
 }
 
 // renderPendingMigrationFollowUp prints the patched rule's draft and next steps.

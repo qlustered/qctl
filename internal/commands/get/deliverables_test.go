@@ -160,26 +160,26 @@ func TestGetDeliverablesTableShowsDefaultColumns(t *testing.T) {
 		t.Fatalf("Execute() error = %v", run.err)
 	}
 	header := rowFields(t, run.stdout, "SLUG")
-	want := []string{"NAME", "SLUG", "RECEIVER", "ENABLED", "LATEST-RUN", "LATEST-RUN-PARAMS", "UPDATED-AT"}
+	want := []string{"NAME", "SLUG", "RECEIVER", "DUE-DAYS", "ENABLED", "LATEST-RUN", "LATEST-RUN-PARAMS", "UPDATED-AT"}
 	if !reflect.DeepEqual(header, want) {
 		t.Errorf("header = %v, want %v", header, want)
 	}
 	line := strings.Join(rowFields(t, run.stdout, "monthly-bordereau"), " ")
-	for _, cell := range []string{"Acme Re", "yes", "rendered", "period=2025-05, version=2"} {
+	for _, cell := range []string{"Acme Re 5 yes", "rendered", "period=2025-05, version=2"} {
 		if !strings.Contains(line, cell) {
 			t.Errorf("row %q lacks %q", line, cell)
 		}
 	}
 	trashed := strings.Join(rowFields(t, run.stdout, "quarterly-pack"), " ")
-	if !strings.Contains(trashed, "quarterly-pack - no - -") {
-		t.Errorf("row %q, want no receiver, enabled no, and no run", trashed)
+	if !strings.Contains(trashed, "quarterly-pack - - no - -") {
+		t.Errorf("row %q, want unset receiver and due days, enabled no, and no run", trashed)
 	}
 }
 
 // TestGetDeliverablesTrashListingAddsArchivedAt pins that a listing reaching
 // into the trash, and only such a listing, shows archived_at.
 func TestGetDeliverablesTrashListingAddsArchivedAt(t *testing.T) {
-	base := []string{"NAME", "SLUG", "RECEIVER", "ENABLED", "LATEST-RUN", "LATEST-RUN-PARAMS", "UPDATED-AT"}
+	base := []string{"NAME", "SLUG", "RECEIVER", "DUE-DAYS", "ENABLED", "LATEST-RUN", "LATEST-RUN-PARAMS", "UPDATED-AT"}
 	trash := append(append([]string{}, base...), "ARCHIVED-AT")
 	tests := []struct {
 		name string

@@ -41,7 +41,7 @@ func sampleProfilingJobTiny() profiling.ProfilingJobTiny {
 		DatasetName:     "user_data",
 		SettingsModelID: 10,
 		State:           api.TrainingJobStateFinished,
-		Step:            api.Finished,
+		Step:            api.TrainingJobStepFinished,
 		UpdatedAt:       updatedAt,
 	}
 }

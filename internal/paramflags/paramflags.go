@@ -132,7 +132,6 @@ var refFlagKinds = map[string]string{
 	"review-change-history-id": "history",
 	"review-group-id":          "data-review-group",
 	"stored-item-id":           "file",
-	"warning-item-id":          "warning",
 }
 
 // Register adds one cobra flag per derived Flag. help supplies the description

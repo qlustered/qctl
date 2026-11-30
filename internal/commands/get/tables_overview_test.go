@@ -24,6 +24,7 @@ const overviewRows = `{"page":2,"total_rows":7,"next":null,"results":[
  "period_count":12,"periods_needing_attention":2,"latest_period":{"dataset_id":99,"period_key":"FY/Z","period_start":"2026-01-01","period_end":"2026-01-31","is_locked":true},
  "attention_score":90,"top_alert":{"alert_item_id":1001,"issue_type":"cant_sniff_header","count":2,"blocks_ingestion":true,"dataset_id":88,"period_key":"FY/A"},
  "clean_rows_count":9007199254740993,"bad_rows_count":7,"approved_rows_count":15,"on_hold_rows_count":3,"rows_with_issues_count":4,"needs_approval":true,
+ "rule_approval":{"state":"never_approved","can_approve":false,"requested_by_me_at":"2026-11-05T11:00:00+02:00","waiting_reports_count":0},
  "match_reasons":["field"],"matched_field_names":[{"field":"premium_amount","value":"Premium Amount","reason":"field"}]},
 {"kind":"series","id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","name":"Quiet",
  "period_count":1,"periods_needing_attention":0,"latest_period":{"dataset_id":100,"period_key":"quiet","period_start":"2026-01-01","period_end":"2026-01-31","is_locked":false},
@@ -185,6 +186,9 @@ func TestTablesOverviewColumns(t *testing.T) {
 			if strings.Contains(out, "APPROVED-ROWS-COUNT") != (tc.name == "verbose") {
 				t.Errorf("wrong verbose columns: %s", out)
 			}
+			if strings.Contains(out, "never_approved") != (tc.name != "custom") {
+				t.Errorf("wrong rule approval column: %s", out)
+			}
 			if tc.name != "custom" && !strings.Contains(out, "9007199254740993") {
 				t.Errorf("rounded count: %s", out)
 			}
@@ -192,6 +196,26 @@ func TestTablesOverviewColumns(t *testing.T) {
 				t.Errorf("lost page hint: %s", stderr)
 			}
 		})
+	}
+}
+
+func TestTablesOverviewRuleApprovalColumns(t *testing.T) {
+	serveOverview(t, overviewRows)
+	out, _, err := runOverview(t, "--columns", "id,rule_approval,can_approve_rules,rule_approval_requested_at,waiting_reports_count", "--no-headers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"42 -",
+		tablesSeriesID + " never_approved false 2026-11-05T09:00:00Z 0",
+		quietSeriesID + " -",
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	for i := range lines {
+		lines[i] = strings.Join(strings.Fields(lines[i]), " ")
+	}
+	if !reflect.DeepEqual(lines, want) {
+		t.Errorf("rows = %v, want %v", lines, want)
 	}
 }
 

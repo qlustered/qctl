@@ -55,7 +55,7 @@ func TestResolveFileLeavesPeriodicSuggestionDecisionsToTheServer(t *testing.T) {
 	registerResolvingGetAlert(mock, migrationAlert())
 	const id = "22222222-2222-2222-2222-222222222222"
 	periodic := suggestionDetail(id, api.SuggestionActionUpdate, "Periodic rule")
-	periodic.Source = api.Periodic
+	periodic.Source = api.SuggestionSourcePeriodic
 	registerPendingSuggestions(mock, periodic)
 	posts := 0
 	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9", func(w http.ResponseWriter, r *http.Request) {

@@ -72,6 +72,27 @@ func (c *Client) ApproveRules(token string, id uuid.UUID, fingerprint string) (*
 	return decodeRuleApproval(resp.JSON200, resp.Body)
 }
 
+// RequestRuleApproval asks the other approvers to review the series rules.
+func (c *Client) RequestRuleApproval(ctx context.Context, token string, id uuid.UUID, message *string) (*api.SeriesRuleApprovalAskResultSchema, error) {
+	const action = "request series rule approval failed"
+	apiClient, err := c.newAPIClient(token)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := apiClient.API.RequestTableSeriesRuleApprovalWithResponse(ctx, c.orgID, id,
+		&api.RequestTableSeriesRuleApprovalParams{}, api.SeriesRuleApprovalAskSchema{Message: message})
+	if err != nil {
+		return nil, wrapAPIError(apiClient, err, action)
+	}
+	if resp.StatusCode() != http.StatusOK {
+		return nil, handleError(resp.StatusCode(), resp.Body, action)
+	}
+	if resp.JSON200 == nil {
+		return nil, fmt.Errorf("unexpected empty series rule approval request response")
+	}
+	return resp.JSON200, nil
+}
+
 // decodeRuleApproval decodes body again with jsonnum, so rule-set integers
 // such as table IDs stay exact.
 func decodeRuleApproval(parsed *api.SeriesRuleApprovalStatusSchema, body []byte) (*RuleApproval, error) {
@@ -94,33 +115,45 @@ func WriteRuleApproval(w io.Writer, format string, r *RuleApproval) error {
 	return output.WriteIndentedJSON(w, r.Body)
 }
 
-// RuleCount is the number of rules across every table of the rule set.
-func RuleCount(status *api.SeriesRuleApprovalStatusSchema) int {
+// EnabledRuleCount is the number of enabled rules across every table of the
+// rule set.
+func EnabledRuleCount(status *api.SeriesRuleApprovalStatusSchema) int {
 	count := 0
 	for _, table := range status.RuleSet {
-		count += len(tableRules(table))
+		count += enabledRuleCount(table)
 	}
 	return count
 }
 
-func tableRules(table map[string]interface{}) []interface{} {
+// enabledRuleCount is the number of table's rules whose state is enabled.
+func enabledRuleCount(table map[string]interface{}) int {
 	rules, _ := table["rules"].([]interface{})
-	return rules
+	count := 0
+	for _, rule := range rules {
+		if fields, ok := rule.(map[string]interface{}); ok && fields["state"] == string(api.DatasetRuleStateEnabled) {
+			count++
+		}
+	}
+	return count
 }
 
 // RuleApprovalColumns are the default columns for a series' rule-set approval.
-const RuleApprovalColumns = "approved,fingerprint,tables,rules,approved_by,approved_at,approvals"
+const RuleApprovalColumns = "approved,fingerprint,tables,enabled_rules,approved_by,approved_at,approvals"
 
 // RuleApprovalDisplay is a series' rule-set approval as one table row.
 type RuleApprovalDisplay struct {
-	ID          string `json:"id"`
-	Approved    bool   `json:"approved"`
-	Fingerprint string `json:"fingerprint"`
-	Tables      int    `json:"tables"`
-	Rules       int    `json:"rules"`
-	ApprovedBy  string `json:"approved_by"`
-	ApprovedAt  string `json:"approved_at"`
-	Approvals   int    `json:"approvals"`
+	ID                  string                      `json:"id"`
+	Approved            bool                        `json:"approved"`
+	Fingerprint         string                      `json:"fingerprint"`
+	Tables              int                         `json:"tables"`
+	EnabledRules        int                         `json:"enabled_rules"`
+	ApprovedBy          string                      `json:"approved_by"`
+	ApprovedAt          string                      `json:"approved_at"`
+	Approvals           int                         `json:"approvals"`
+	State               api.SeriesRuleApprovalState `json:"state"`
+	CanApprove          *bool                       `json:"can_approve"`
+	RequestedByMeAt     string                      `json:"requested_by_me_at"`
+	WaitingReportsCount *int                        `json:"waiting_reports_count"`
 }
 
 // RuleApprovalRows returns series id's approval state, with the latest
@@ -128,34 +161,42 @@ type RuleApprovalDisplay struct {
 func RuleApprovalRows(id uuid.UUID, status *api.SeriesRuleApprovalStatusSchema) []RuleApprovalDisplay {
 	row := RuleApprovalDisplay{
 		ID: id.String(), Approved: status.Approved, Fingerprint: status.Fingerprint,
-		Tables: len(status.RuleSet), Rules: RuleCount(status),
+		Tables: len(status.RuleSet), EnabledRules: EnabledRuleCount(status),
 		ApprovedBy: "-", ApprovedAt: "-", Approvals: len(status.Approvals),
 	}
 	if len(status.Approvals) > 0 {
 		row.ApprovedBy = status.Approvals[0].ApprovedByID.String()
 		row.ApprovedAt = status.Approvals[0].ApprovedAt.UTC().Format(time.RFC3339)
 	}
+	if summary := status.Summary; summary != nil {
+		row.State = summary.State
+		row.CanApprove = &summary.CanApprove
+		row.WaitingReportsCount = &summary.WaitingReportsCount
+		if summary.RequestedByMeAt != nil {
+			row.RequestedByMeAt = summary.RequestedByMeAt.UTC().Format(time.RFC3339)
+		}
+	}
 	return []RuleApprovalDisplay{row}
 }
 
-// FormatRuleApprovalPreview describes the rule set an approval of series ref
-// would approve: its fingerprint, each table's rule count and the latest
-// approval.
+// FormatRuleApprovalPreview renders the series rules and their approval state.
 func FormatRuleApprovalPreview(ref string, status *api.SeriesRuleApprovalStatusSchema) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Rule set of table series %q\n", terminal.Sanitize(ref))
 	fmt.Fprintf(&b, "  Fingerprint: %s\n", terminal.Sanitize(status.Fingerprint))
-	fmt.Fprintf(&b, "  Tables:      %d, %d rules\n", len(status.RuleSet), RuleCount(status))
+	fmt.Fprintf(&b, "  Approved: %t\n", status.Approved)
+	fmt.Fprintf(&b, "  Tables:      %d, %d enabled rules\n", len(status.RuleSet), EnabledRuleCount(status))
 	for _, table := range status.RuleSet {
-		fmt.Fprintf(&b, "    table %s: %d rules\n", tableID(table["dataset_id"]), len(tableRules(table)))
+		fmt.Fprintf(&b, "    table %s: %d enabled rules\n", tableID(table["dataset_id"]), enabledRuleCount(table))
 	}
 	if len(status.Approvals) == 0 {
 		b.WriteString("  Last approval: none\n")
-		return b.String()
+	} else {
+		latest := status.Approvals[0]
+		fmt.Fprintf(&b, "  Last approval: %s by %s, fingerprint %s\n", latest.ApprovedAt.UTC().Format(time.RFC3339),
+			latest.ApprovedByID, terminal.Sanitize(latest.Fingerprint))
 	}
-	latest := status.Approvals[0]
-	fmt.Fprintf(&b, "  Last approval: %s by %s, fingerprint %s\n", latest.ApprovedAt.UTC().Format(time.RFC3339),
-		latest.ApprovedByID, terminal.Sanitize(latest.Fingerprint))
+	writeRuleApprovalReview(&b, status)
 	return b.String()
 }
 

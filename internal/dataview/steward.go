@@ -10,11 +10,11 @@ const displacedFieldName = "base_displaced_value"
 // stewardOverridesAt returns row rowIdx's steward_overrides marker, keyed by
 // the response's field names. It is nil when the page carries no markers, the
 // row's entry is null, or the list is shorter than the page.
-func stewardOverridesAt(markers *[]map[string]map[string]interface{}, rowIdx int) map[string]map[string]interface{} {
-	if markers == nil || rowIdx >= len(*markers) {
+func stewardOverridesAt(markers *[]*map[string]map[string]interface{}, rowIdx int) map[string]map[string]interface{} {
+	if markers == nil || rowIdx >= len(*markers) || (*markers)[rowIdx] == nil {
 		return nil
 	}
-	return (*markers)[rowIdx]
+	return *(*markers)[rowIdx]
 }
 
 // stewardOverride builds one cell's marker. The displaced value is formatted

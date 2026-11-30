@@ -15,6 +15,7 @@ import (
 	"github.com/qlustered/qctl/internal/output"
 	"github.com/qlustered/qctl/internal/pkg/tableui"
 	"github.com/qlustered/qctl/internal/pkg/timeutil"
+	"github.com/qlustered/qctl/internal/table_series"
 	"github.com/spf13/cobra"
 )
 
@@ -46,7 +47,7 @@ func NewChangeProposalsCommand() *cobra.Command {
 	live := strings.Join(wireNames(change_proposals.LiveStates()), ", ")
 	cmd := &cobra.Command{
 		Use:   "change-proposals",
-		Short: "List change proposals (proposed alert and warning resolutions)",
+		Short: "List change proposals (proposed alert resolutions and rule param changes)",
 		Long: `List change proposals on the tables you can see, newest first.
 
 By default only the live states are listed:
@@ -57,6 +58,8 @@ default.
 --reviewable keeps the pending_review proposals you may approve or reject, so
 it cannot be combined with a --state that leaves out pending_review.
 --mine keeps the proposals you wrote or edited.
+--series keeps the proposals on the tables of one table series, by exact name
+or UUID; combined with --table or --table-id the filters intersect.
 
 Available columns: id, state, operation, target, table, created_by, created,
 allowed, updated, version, depends_on (the proposal that must be executed or
@@ -67,6 +70,7 @@ wire response;
 Examples:
   qctl get change-proposals
   qctl get change-proposals --reviewable
+  qctl get change-proposals --reviewable --series "Monthly bordereau"
   qctl get change-proposals --table orders --state executed --state execution_failed
   qctl get change-proposals --mine -o json`,
 		Annotations: catalog.For("change-proposal"),
@@ -77,6 +81,8 @@ Examples:
 		"Only proposals in this state: %s (repeatable; default: %s)",
 		strings.Join(change_proposals.StateNames(), ", "), live))
 	cmdutil.AddTableFlags(cmd, "Filter by table")
+	cmdutil.RefString(cmd.Flags(), "series", "table-series",
+		"Filter by table-series exact name or UUID (intersects with --table/--table-id)")
 	cmd.Flags().String("operation", "",
 		"Only proposals carrying this operation: "+strings.Join(change_proposals.OperationNames(), ", "))
 	cmd.Flags().Bool("reviewable", false, "Only pending_review proposals you may approve or reject")
@@ -108,6 +114,9 @@ func runChangeProposals(cmd *cobra.Command, _ []string) error {
 	} else if ok {
 		q.params.DatasetID = &id
 		tableName, _ = cmd.Flags().GetString("table")
+	}
+	if err := applyChangeProposalSeriesFilter(ctx, cmd, &q.params); err != nil {
+		return err
 	}
 
 	client := change_proposals.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
@@ -174,6 +183,12 @@ func changeProposalListQuery(cmd *cobra.Command) (changeProposalQuery, error) {
 	if page-1 > math.MaxInt/limit {
 		return changeProposalQuery{}, qerrors.NewBadUsagef("--page %d is out of range", page)
 	}
+	if cmd.Flags().Changed("series") {
+		ref, _ := cmd.Flags().GetString("series")
+		if err := table_series.ValidateReference(ref); err != nil {
+			return changeProposalQuery{}, err
+		}
+	}
 	reviewable, _ := cmd.Flags().GetBool("reviewable")
 	mine, _ := cmd.Flags().GetBool("mine")
 	params := change_proposals.ListParams{
@@ -207,6 +222,22 @@ func changeProposalListQuery(cmd *cobra.Command) (changeProposalQuery, error) {
 		params.Operation = &op
 	}
 	return changeProposalQuery{params: params, page: page}, nil
+}
+
+// applyChangeProposalSeriesFilter sets SeriesID to the table series --series
+// names, resolving a name through the API. It does nothing when --series is
+// unset.
+func applyChangeProposalSeriesFilter(ctx *cmdutil.CommandContext, cmd *cobra.Command, params *change_proposals.ListParams) error {
+	if !cmd.Flags().Changed("series") {
+		return nil
+	}
+	ref, _ := cmd.Flags().GetString("series")
+	id, err := table_series.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).ResolveID(ctx.Credential.AccessToken, ref)
+	if err != nil {
+		return fmt.Errorf("failed to resolve table series: %w", err)
+	}
+	params.SeriesID = &id
+	return nil
 }
 
 // changeProposalEmptyHint qualifies the empty-result sentence, which names
@@ -254,8 +285,7 @@ func changeProposalRows(items []change_proposals.ListItem, directory *comments.D
 	return rows
 }
 
-// targetLabel renders the TARGET cell: alert/<id>, warning/<id>, rule/<uuid>,
-// or "-".
+// targetLabel renders the TARGET cell: alert/<id>, rule/<uuid>, or "-".
 func targetLabel(p *change_proposals.ListItem) string {
 	if t := change_proposals.ListItemTarget(p); t != "" {
 		return t

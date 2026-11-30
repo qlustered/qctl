@@ -75,7 +75,7 @@ func TestRecommend_SendsDatasetIDAndNoSettingsModel(t *testing.T) {
 	if sent["settings_model_id"] != nil {
 		t.Errorf("settings_model_id = %v, want null — qctl never resolves one itself", sent["settings_model_id"])
 	}
-	for _, key := range []string{"data_source_model_id", "alert_item_id", "warning_item_id_"} {
+	for _, key := range []string{"data_source_model_id", "alert_item_id"} {
 		if sent[key] != nil {
 			t.Errorf("%s = %v, want null when the caller left it unset", key, sent[key])
 		}
@@ -93,7 +93,7 @@ func TestRecommend_SendsDatasetIDAndNoSettingsModel(t *testing.T) {
 // Every optional id, each on its own, so a field that silently failed to
 // serialize could not hide behind another one that did.
 func TestRecommend_SendsEachOptionalIDUnderItsWireName(t *testing.T) {
-	source, alert, warning := 11, 22, 33
+	source, alert := 11, 22
 	cases := []struct {
 		name string
 		key  string
@@ -104,10 +104,6 @@ func TestRecommend_SendsEachOptionalIDUnderItsWireName(t *testing.T) {
 			RecommendRequest{DatasetID: 42, FieldName: "state", Value: "CA", DataSourceModelID: &source}, 11},
 		{"alert item", "alert_item_id",
 			RecommendRequest{DatasetID: 42, FieldName: "state", Value: "CA", AlertItemID: &alert}, 22},
-		// The trailing underscore is the backend's spelling, not a typo:
-		// warning_item_id_ is the field name in the pydantic schema.
-		{"warning item", "warning_item_id_",
-			RecommendRequest{DatasetID: 42, FieldName: "state", Value: "CA", WarningItemID: &warning}, 33},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,26 +118,6 @@ func TestRecommend_SendsEachOptionalIDUnderItsWireName(t *testing.T) {
 				t.Errorf("%s = %v, want %v", tc.key, sent[tc.key], tc.want)
 			}
 		})
-	}
-}
-
-// Both issue ids at once is legal on the wire — the recommender takes the
-// warning and drops the alert. qctl sends what it was given rather than
-// picking for the server.
-func TestRecommend_SendsBothIssueIDsWhenBothAreGiven(t *testing.T) {
-	c, mock := newTestClient(t)
-	body := record(t, mock, http.StatusOK, `[]`)
-
-	alert, warning := 22, 33
-	if _, err := c.Recommend("tok", RecommendRequest{
-		DatasetID: 42, FieldName: "state", Value: "CA",
-		AlertItemID: &alert, WarningItemID: &warning,
-	}); err != nil {
-		t.Fatalf("Recommend: %v", err)
-	}
-	sent := decode(t, *body)
-	if sent["alert_item_id"] != float64(22) || sent["warning_item_id_"] != float64(33) {
-		t.Errorf("issue ids = %v / %v, want both sent", sent["alert_item_id"], sent["warning_item_id_"])
 	}
 }
 

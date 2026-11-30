@@ -148,7 +148,7 @@ func historyFlag(event api.CellFlagEventSchema) string {
 	if event.Actor != nil {
 		actor = api.UserInfoTinyDictSchema(*event.Actor)
 	}
-	line := "Flag " + historyText(string(event.Kind)) + " " + historyText(string(event.Event)) +
+	line := "Flag " + historyText(string(event.Severity)) + " " + historyText(string(event.Event)) +
 		" · " + event.CreatedAt.Format(time.RFC3339Nano) + " · by " + historyUser(&actor) +
 		" · flag " + event.ID.String()
 	if event.DetachReason != nil {

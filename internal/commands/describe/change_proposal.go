@@ -19,7 +19,6 @@ import (
 	"github.com/qlustered/qctl/internal/output"
 	"github.com/qlustered/qctl/internal/pkg/timeutil"
 	"github.com/qlustered/qctl/internal/terminal"
-	"github.com/qlustered/qctl/internal/warnings"
 	"github.com/spf13/cobra"
 )
 
@@ -30,8 +29,8 @@ func NewChangeProposalCommand() *cobra.Command {
 		Short: "Show one change proposal, its target, its payload, its review and next actions",
 		Long: `Show one change proposal: its state, its target — the issue it would resolve,
 or the table rule whose params it would change — with that target's state now,
-the addressed alerts and warnings, the proposal it depends on, the payload
-rendered as the AlertResolution or WarningResolution manifest it carries (for
+the addressed alerts, the proposal it depends on, the payload
+rendered as the AlertResolution manifest it carries (for
 a rule-param proposal, the params it would patch the rule with), the server's
 review of it now (whether it still applies, what would refuse it, what
 approving it changes — for a rule, the params diff, the series rule approval
@@ -118,9 +117,10 @@ type proposalView struct {
 
 // proposalTarget is the target issue or rule as read now.
 type proposalTarget struct {
-	Ref         string // alert/<id>, warning/<id> or rule/<uuid>; "" when the proposal names none
-	Kind        string // alert, warning or rule when Ref is "" and the target was deleted
-	Status      string // open, resolved, resolves after migration, a rule's state, gone, unknown
+	Ref         string            // alert/<id> or rule/<uuid>; "" when the proposal names none
+	Kind        string            // alert or rule when Ref is "" and the target was deleted
+	Severity    api.IssueSeverity // a target alert's severity, "" when unread
+	Status      string            // open, resolved, resolves after migration, a rule's state, gone, unknown
 	Resolved    bool
 	ResolvedAt  *time.Time
 	IssueType   string
@@ -154,15 +154,10 @@ func lookUpProposalTarget(cmd *cobra.Command, ctx *cmdutil.CommandContext, token
 		a, err = alerts.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).GetAlert(token, *p.AlertItemID)
 		if err == nil {
 			t.fill(a.Resolved, a.ResolvedAt, string(a.IssueType), a.DatasetName, a.ChangeProposal)
+			t.Severity = a.Severity
 			if a.ResolveAfterMigration != nil && *a.ResolveAfterMigration && !t.Resolved {
 				t.Status = targetMigration
 			}
-		}
-	case p.WarningItemID != nil:
-		var w *warnings.WarningFull
-		w, err = warnings.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity).GetWarning(token, *p.WarningItemID)
-		if err == nil {
-			t.fill(w.Resolved, w.ResolvedAt, string(w.IssueType), w.DatasetName, w.ChangeProposal)
 		}
 	case p.DatasetRuleID != nil:
 		var rules *dataset_rules.Client
@@ -213,7 +208,6 @@ func renderProposal(v *proposalView) string {
 	renderProposalTarget(&b, v)
 	renderProposalTable(&b, v)
 	fmt.Fprintf(&b, "Addressed alerts: %s\n", issueRefs("alert", p.AddressedAlertItemIds))
-	fmt.Fprintf(&b, "Addressed warnings: %s\n", issueRefs("warning", p.AddressedWarningItemIds))
 	b.WriteString(change_proposals.DependsOnLine(p))
 	b.WriteString(change_proposals.NoteLine(p))
 	fmt.Fprintf(&b, "Version: %d\n", p.VersionID)
@@ -266,6 +260,9 @@ func renderTargetIssue(b *strings.Builder, v *proposalView) {
 		status += fmt.Sprintf(" (issue type %s)", t.IssueType)
 	}
 	ref := t.Ref
+	if t.Severity != "" {
+		ref += fmt.Sprintf(" (%s)", t.Severity)
+	}
 	if t.RuleName != "" {
 		ref += fmt.Sprintf(" (%s)", t.RuleName)
 	}

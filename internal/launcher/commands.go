@@ -73,7 +73,6 @@ var localCommands = map[string]bool{
 	"undelete":           false,
 	"undo":               false,
 	"upload":             false,
-	"warning":            false,
 }
 
 // IsLocal reports whether the top-level command word runs without a release

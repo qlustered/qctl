@@ -7,19 +7,15 @@ import (
 )
 
 func TestTableConfigFromAPIResponse_CarriesTheSettingsModel(t *testing.T) {
-	detect := true
-	notAnomalies := map[string]any{"status": []any{"N/A"}}
 	resp := &DatasetFull{
 		ID: 12, Name: "trips",
 		MigrationPolicy: "ask_user", DataLoadingProcess: "append_skip_identical_rows",
 		BackupSettingsID: 9, BackupKeyFormat: "{source}/{date}",
-		AnomalyThreshold: 5, MaxRetryCount: 3, MaxTriesToFixJSON: 2,
-		DetectAnomalies:       &detect,
-		SettingsModel:         SettingsSchema{ID: 7},
-		NotAnomaliesPerColumn: &notAnomalies,
+		MaxRetryCount: 3, MaxTriesToFixJSON: 2,
+		SettingsModel: SettingsSchema{ID: 7},
 	}
 
-	c, err := TableConfigFromAPIResponse(resp, false)
+	c, err := TableConfigFromAPIResponse(resp)
 	if err != nil {
 		t.Fatalf("TableConfigFromAPIResponse: %v", err)
 	}
@@ -32,30 +28,6 @@ func TestTableConfigFromAPIResponse_CarriesTheSettingsModel(t *testing.T) {
 	}
 	if c.SettingsModel == nil {
 		t.Error("settings model must be carried; it is the reason this command exists")
-	}
-	if c.NotAnomaliesPerColumn != nil {
-		t.Error("not-anomaly values must stay out of the default projection")
-	}
-
-	c, err = TableConfigFromAPIResponse(resp, true)
-	if err != nil {
-		t.Fatalf("TableConfigFromAPIResponse with not-anomalies: %v", err)
-	}
-	if c.NotAnomaliesPerColumn == nil || (*c.NotAnomaliesPerColumn)["status"] == nil {
-		t.Errorf("not-anomaly values missing from explicit projection: %+v", c.NotAnomaliesPerColumn)
-	}
-}
-
-func TestTableConfigFromAPIResponse_RequestedMissingNotAnomaliesIsExplicit(t *testing.T) {
-	c, err := TableConfigFromAPIResponse(&DatasetFull{}, true)
-	if err != nil {
-		t.Fatalf("TableConfigFromAPIResponse: %v", err)
-	}
-	if c.NotAnomaliesPerColumn == nil {
-		t.Fatal("requested not-anomaly field was omitted")
-	}
-	if *c.NotAnomaliesPerColumn != nil {
-		t.Errorf("missing backend field = %#v, want explicit null", *c.NotAnomaliesPerColumn)
 	}
 }
 

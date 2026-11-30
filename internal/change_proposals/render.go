@@ -13,7 +13,6 @@ import (
 	"github.com/qlustered/qctl/internal/output"
 	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
 	"github.com/qlustered/qctl/internal/prompt"
-	"github.com/qlustered/qctl/internal/warnings"
 )
 
 // noneListed stands in for an empty list.
@@ -69,7 +68,7 @@ func RuleParams(p *Proposal) (map[string]interface{}, error) {
 }
 
 // PayloadManifest decodes the payload's non-null keys strictly into the
-// AlertResolution or WarningResolution document for the proposal's target,
+// AlertResolution document for the proposal's target,
 // returning it and its kind.
 func PayloadManifest(p *Proposal) (interface{}, string, error) {
 	set := make(map[string]interface{}, len(p.Payload))
@@ -90,14 +89,7 @@ func PayloadManifest(p *Proposal) (interface{}, string, error) {
 			return nil, "", fmt.Errorf("it does not map onto an %s spec: %w", alerts.AlertResolutionKind, err)
 		}
 		return doc, alerts.AlertResolutionKind, nil
-	case p.Operation == api.ChangeReviewOperationWarningResolve && p.WarningItemID != nil:
-		doc := warnings.WarningResolution{APIVersion: pkgmanifest.APIVersionV1, Kind: warnings.WarningResolutionKind,
-			Metadata: pkgmanifest.Metadata{ID: strconv.Itoa(*p.WarningItemID)}}
-		if err := strictJSON(raw, &doc.Spec); err != nil {
-			return nil, "", fmt.Errorf("it does not map onto a %s spec: %w", warnings.WarningResolutionKind, err)
-		}
-		return doc, warnings.WarningResolutionKind, nil
-	case p.AlertItemID == nil && p.WarningItemID == nil && TargetKind(p.Operation) != "":
+	case p.AlertItemID == nil && TargetKind(p.Operation) != "":
 		return nil, "", fmt.Errorf("its target %s was deleted, so there is no %[1]s to resolve",
 			TargetKind(p.Operation))
 	default:
@@ -280,14 +272,12 @@ func WriteOverlaps(b *strings.Builder, d *Detail) {
 	}
 }
 
-// overlapTarget names an overlapping proposal's target as alert/<id>,
-// warning/<id> or rule/<uuid>.
+// overlapTarget names an overlapping proposal's target as alert/<id> or
+// rule/<uuid>.
 func overlapTarget(o Overlap) string {
 	switch {
 	case o.AlertItemID != nil:
 		return "alert/" + strconv.Itoa(*o.AlertItemID)
-	case o.WarningItemID != nil:
-		return "warning/" + strconv.Itoa(*o.WarningItemID)
 	case o.DatasetRuleID != nil:
 		return RuleRef(*o.DatasetRuleID)
 	default:
@@ -314,21 +304,25 @@ func writeImpact(b *strings.Builder, impact Impact) {
 		fmt.Fprintf(b, "- %s\n", keyLine(k))
 	}
 	b.WriteString(keyColumnsLine(impact.Bound["key_columns"]))
-	fmt.Fprintf(b, "Linked files: %s\n", fileList(impact.Context["files"]))
+	ctx := impact.Context.AdditionalProperties
+	fmt.Fprintf(b, "Linked files: %s\n", fileList(ctx["files"]))
 	kind := "issue"
 	if target, ok := impact.Bound["target"].(map[string]interface{}); ok {
 		if k, ok := target["kind"].(string); ok && k != "" {
 			kind = k
 		}
 	}
-	fmt.Fprintf(b, "Same-issue sweep (also resolved): %s\n", refList(kind, impact.Context["same_issue_sweep_ids"]))
+	fmt.Fprintf(b, "Same-issue sweep (also resolved): %s\n", refList(kind, ctx["same_issue_sweep_ids"]))
+	if rows := impact.Context.PlaceholderRows; rows != nil {
+		fmt.Fprintf(b, "Placeholder rows (records missing from the file): %s\n", placeholderRowList(*rows))
+	}
 	rest := map[string]interface{}{}
 	for k, v := range impact.Bound {
 		if !renderedBound[k] {
 			rest[k] = v
 		}
 	}
-	for k, v := range impact.Context {
+	for k, v := range ctx {
 		if !renderedContext[k] {
 			rest[k] = v
 		}
@@ -337,6 +331,22 @@ func writeImpact(b *strings.Builder, impact Impact) {
 		b.WriteString("Other impact fields:\n")
 		WriteYAMLBlock(b, rest)
 	}
+}
+
+// placeholderRowList renders context.placeholder_rows as "id (period)"
+// items, the period left out when it is unknown.
+func placeholderRowList(rows []api.ChangeProposalPlaceholderRowSchema) string {
+	if len(rows) == 0 {
+		return noneListed
+	}
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = strconv.Itoa(r.RowID)
+		if r.SourcePeriod != nil && *r.SourcePeriod != "" {
+			out[i] += " (" + *r.SourcePeriod + ")"
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // keyColumnsLine renders bound.key_columns, {current, new, no_key_columns},

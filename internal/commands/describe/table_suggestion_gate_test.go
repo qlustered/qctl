@@ -105,7 +105,7 @@ func TestDescribeTable_SuggestionBlockersReadEveryPage(t *testing.T) {
 	first := make([]api.DatasetRuleSuggestionTinySchema, summaryRulePageSize)
 	for i := range first {
 		first[i] = api.DatasetRuleSuggestionTinySchema{
-			ID: uuid.New(), Action: api.SuggestionActionCreate, State: api.SuggestionStatePending, Source: api.Profiling,
+			ID: uuid.New(), Action: api.SuggestionActionCreate, State: api.SuggestionStatePending, Source: api.SuggestionSourceProfiling,
 		}
 	}
 	pages := []int{}
@@ -122,7 +122,7 @@ func TestDescribeTable_SuggestionBlockersReadEveryPage(t *testing.T) {
 			next = &api.PaginationSchema{}
 		case 2:
 			results = []api.DatasetRuleSuggestionTinySchema{{
-				ID: uuid.MustParse(summarySuggestionID), Action: api.SuggestionActionUpdate, State: api.SuggestionStatePending, Source: api.User,
+				ID: uuid.MustParse(summarySuggestionID), Action: api.SuggestionActionUpdate, State: api.SuggestionStatePending, Source: api.SuggestionSourceUser,
 			}}
 		default:
 			t.Errorf("unexpected page %d", page)

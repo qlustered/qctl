@@ -78,7 +78,7 @@ SETTINGS_MODEL_FILE := internal/datasets/settings_model.gen.go
 # shape.
 CLOUD_SOURCE_SPEC_TMP_FILE := $(BUILD_DIR)/cloud_source_spec.gen.go.tmp
 CLOUD_SOURCE_SPEC_FILE := internal/cloud_sources/spec.gen.go
-OAPI_CODEGEN_VERSION := v2.4.1
+# oapi-codegen runs at the version go.mod requires (tools.go imports it).
 
 ## generate-client: Download OpenAPI spec and generate Go client
 generate-client:
@@ -94,7 +94,7 @@ generate-client:
 	@echo "Converting OpenAPI 3.1 to 3.0.3 compatible format..."
 	@go run scripts/convert-openapi-31-to-30.go < $(OPENAPI_RAW_FILE) > $(OPENAPI_CODEGEN_FILE)
 	@echo "Generating API client..."
-	@cd internal/api && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(OAPI_CODEGEN_VERSION) \
+	@cd internal/api && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen \
 		-config oapi-codegen.yaml \
 		../../$(OPENAPI_CODEGEN_FILE)
 	@echo "Extracting spec metadata extensions..."

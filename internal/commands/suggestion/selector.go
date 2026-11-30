@@ -91,7 +91,7 @@ func (s selection) bulkSelector() rule_suggestions.BulkSelector {
 // message both render from here, in this order, so the two can never disagree.
 // The order is the enum's own — for actions that is the lifecycle
 // create/update/delete, which reads better than alphabetical.
-var validSources = []string{string(api.Periodic), string(api.Profiling), string(api.RecreatedPeriod), string(api.User)}
+var validSources = []string{string(api.SuggestionSourcePeriodic), string(api.SuggestionSourceProfiling), string(api.SuggestionSourceRecreatedPeriod), string(api.SuggestionSourceUser)}
 
 var validActions = []string{
 	string(api.SuggestionActionCreate),

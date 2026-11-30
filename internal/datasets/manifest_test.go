@@ -18,9 +18,10 @@ import (
 // What the converter must do with that is carry it. An emptied value that reads
 // back as an ABSENT key survives an update (the PATCH is seeded from the read)
 // but not the clone workflow -- `get table -o yaml`, edit the name, `apply -f`
-// -- where api.NewSettingsSchema declares omitempty only on xls_date_mode, so the
-// absent key becomes a null, atlas set_field skips a null on a NOT NULL column,
-// and the server's own non-empty default lands in place of the emptied value.
+// -- where api.NewSettingsSchema declares omitempty only on xls_date_mode and
+// decimal_separator, so the absent key becomes a null, atlas set_field skips a
+// null on a NOT NULL column, and the server's own non-empty default lands in
+// place of the emptied value.
 func TestSettingsSchemaToSettingsModel_IsFaithfulToWhatTheServerSent(t *testing.T) {
 	got, err := settingsSchemaToSettingsModel(nil)
 	if err != nil {
@@ -120,6 +121,7 @@ func TestSettingsSchemaToSettingsModel_ConvertsGeneratedFieldShapes(t *testing.T
 		DatetimeFormats:                              &datetimeFormats,
 		DatetimeFormatsPerColumn:                     &datetimePerColumn,
 		DecimalFieldPadding:                          2,
+		DecimalSeparator:                             api.DecimalSeparatorComma,
 		DefaultValueForFieldWhenCastingError:         map[string]any{"amount": nil},
 		DollarValueIfWordInFieldName:                 []string{"amount"},
 		EnableInteger:                                &enableInteger,
@@ -168,6 +170,7 @@ func TestSettingsSchemaToSettingsModel_ConvertsGeneratedFieldShapes(t *testing.T
 		DatetimeFormats:                              &datetimeFormats,
 		DatetimeFormatsPerColumn:                     &datetimePerColumn,
 		DecimalFieldPadding:                          intPtr(2),
+		DecimalSeparator:                             decimalSeparatorPtr(api.DecimalSeparatorComma),
 		DefaultValueForFieldWhenCastingError:         &map[string]any{"amount": nil},
 		DollarValueIfWordInFieldName:                 &[]string{"amount"},
 		EnableInteger:                                &enableInteger,
@@ -350,15 +353,18 @@ func tagKey(tag, fallback string) string {
 
 func xlsDateModePtr(m api.XLSDateMode) *api.XLSDateMode { return &m }
 
+func decimalSeparatorPtr(d api.DecimalSeparator) *api.DecimalSeparator { return &d }
+
 // TestSettingsSchemaToSettingsModel_NoSettingsModelIsNoBlock covers the state the
 // faithful read created a hazard in: a response that carried no settings model at
 // all.
 //
 // api.DataSetSchemaFull declares SettingsModel as a VALUE, so an absent or null
 // settings_model decodes to the zero struct with no error, and every required key
-// on it is then a legitimate-looking zero. xls_date_mode is the one that turns
-// that from noise into a broken manifest: XLSDateMode has exactly two members,
-// mode_0 and mode_1, so the "" a zero struct produces is not a value a user could
+// on it is then a legitimate-looking zero. xls_date_mode and decimal_separator
+// are the ones that turn that from noise into a broken manifest: XLSDateMode has
+// exactly two members, mode_0 and mode_1, and DecimalSeparator exactly two,
+// period and comma, so the "" a zero struct produces is not a value a user could
 // have chosen and not one the server will accept. Emitting it hands back a
 // manifest that looks applyable and is refused on the enum.
 //
@@ -376,7 +382,7 @@ func TestSettingsSchemaToSettingsModel_NoSettingsModelIsNoBlock(t *testing.T) {
 	}
 
 	// The specific damage, spelled out so a later "restore faithfulness here"
-	// change has to argue with it: an enum with no empty member.
+	// change has to argue with it: enums with no empty member.
 	full, err := settingsSchemaToSettingsModel(&SettingsSchema{ID: 7})
 	if err != nil {
 		t.Fatalf("settingsSchemaToSettingsModel: %v", err)
@@ -390,6 +396,17 @@ func TestSettingsSchemaToSettingsModel_NoSettingsModelIsNoBlock(t *testing.T) {
 	for _, member := range []api.XLSDateMode{api.Mode0, api.Mode1} {
 		if member == "" {
 			t.Errorf("XLSDateMode gained an empty member (%q); the id guard above is no longer the only thing keeping \"\" out of a manifest", member)
+		}
+	}
+	if full.DecimalSeparator == nil {
+		t.Fatal("a real settings model must carry decimal_separator; the read is faithful to what the server sent")
+	}
+	if *full.DecimalSeparator != "" {
+		t.Fatalf("fixture drift: a zero SettingsSchema should give decimal_separator %q, got %q", "", *full.DecimalSeparator)
+	}
+	for _, member := range []api.DecimalSeparator{api.DecimalSeparatorPeriod, api.DecimalSeparatorComma} {
+		if member == "" {
+			t.Errorf("DecimalSeparator gained an empty member (%q); the id guard above is no longer the only thing keeping \"\" out of a manifest", member)
 		}
 	}
 }

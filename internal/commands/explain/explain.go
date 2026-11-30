@@ -32,7 +32,6 @@ var resourceDocsPath = map[string]string{
 	"cloud-source":   "/data-sources",
 	"destination":    "/destinations",
 	"alert":          "/alerts",
-	"warning":        "/warnings",
 	"file":           "/stored-items",
 	"error-incident": "/errors",
 }

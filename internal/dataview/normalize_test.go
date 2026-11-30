@@ -9,6 +9,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/qlustered/qctl/internal/api"
 	qerrors "github.com/qlustered/qctl/internal/errors"
+	"github.com/qlustered/qctl/internal/testutil"
 )
 
 func baseSchema() *api.DataWithCellHistorySchema {
@@ -16,8 +17,8 @@ func baseSchema() *api.DataWithCellHistorySchema {
 	return &api.DataWithCellHistorySchema{
 		DatasetName:    "users_quarantine_data",
 		Fields:         []string{"id", "email"},
-		Labels:         []string{"User ID", ""}, // second label empty -> fall back to field name
-		FieldTypes:     []api.FieldType{"integer", "text"},
+		Labels:         testutil.Ptrs("User ID", ""), // second label empty -> fall back to field name
+		FieldTypes:     testutil.Ptrs[api.FieldType]("integer", "text"),
 		Results:        [][]interface{}{{float64(8943), "a@b.com"}, {nil, ""}},
 		TotalPageCount: 2,
 		TotalRows:      24,
@@ -93,9 +94,9 @@ func TestNormalize_FormatsNumericCellsAndMarksUnconvertedSourceText(t *testing.T
 	s := &api.DataWithCellHistorySchema{
 		DatasetName: "prices_quarantine_data",
 		Fields:      []string{"id", "amount", "rate", "count", "exact"},
-		Labels:      []string{"", "", "", "", ""},
-		FieldTypes:  []api.FieldType{"BigInteger", "Decimal", "Decimal", "Decimal", "Decimal"},
-		FieldDisplayFormats: []api.DisplayFormat{
+		Labels:      testutil.Ptrs("", "", "", "", ""),
+		FieldTypes:  testutil.Ptrs[api.FieldType]("BigInteger", "Decimal", "Decimal", "Decimal", "Decimal"),
+		FieldDisplayFormats: []*api.DisplayFormat{
 			{},
 			{Kind: api.DisplayFormatKindCurrency, Decimals: &two},
 			{Kind: api.DisplayFormatKindPercent, Decimals: &one},
@@ -194,8 +195,8 @@ func TestNormalize_MetadataProvenanceExtraction(t *testing.T) {
 	s := baseSchema()
 	// Backend appends metadata_ as the LAST field and last cell of each row.
 	s.Fields = []string{"id", "email", "metadata_"}
-	s.Labels = []string{"User ID", "Email", "metadata_"}
-	s.FieldTypes = []api.FieldType{"integer", "text", "json"}
+	s.Labels = testutil.Ptrs("User ID", "Email", "metadata_")
+	s.FieldTypes = testutil.Ptrs[api.FieldType]("integer", "text", "json")
 	s.HasHistory = &[][]bool{{true, false, false}} // includes a column for metadata_; must be ignored
 	s.Results = [][]interface{}{
 		{
@@ -419,9 +420,9 @@ func TestNormalize_ReadsUseNumberBodies(t *testing.T) {
 	two := 2
 	s := baseSchema()
 	s.Fields = []string{"id", "email", "fee", "metadata_"}
-	s.Labels = []string{"User ID", "Email", "Fee", "metadata_"}
-	s.FieldTypes = []api.FieldType{"BigInteger", "text", "Float", "json"}
-	s.FieldDisplayFormats = []api.DisplayFormat{{Kind: api.DisplayFormatKindNumber}, {}, {Kind: api.DisplayFormatKindCurrency, Decimals: &two}, {}}
+	s.Labels = testutil.Ptrs("User ID", "Email", "Fee", "metadata_")
+	s.FieldTypes = testutil.Ptrs[api.FieldType]("BigInteger", "text", "Float", "json")
+	s.FieldDisplayFormats = []*api.DisplayFormat{{Kind: api.DisplayFormatKindNumber}, {}, {Kind: api.DisplayFormatKindCurrency, Decimals: &two}, {}}
 	s.HasHistory = nil
 	s.TruncatedCells = &[][]interface{}{{json.Number("0"), "email"}}
 	s.Results = [][]interface{}{{

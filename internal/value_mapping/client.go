@@ -54,20 +54,18 @@ type Recommendation = api.MaskableValueRecommendationSchema
 // capi/capi/views/value_mapping_view.py), and a table is the noun qctl commands
 // take; a settings-model id is an internal handle no qctl surface exposes.
 //
-// The three optional ids are pointers because nil is the backend default: the
+// The two optional ids are pointers because nil is the backend default: the
 // pydantic fields all default to None and the view branches on `is not None`,
 // so a nil reaching the wire as JSON null is indistinguishable from an omitted
 // key (ValueRecommendationRequestSchema,
 // capi/capi/schemas/value_mapping_schema.py).
 type RecommendRequest struct {
 	DataSourceModelID *int
-	AlertItemID       *int
-	// WarningItemID is `warning_item_id_` on the wire, trailing underscore and
-	// all. If both issue ids are sent the WARNING wins in the recommender.
-	WarningItemID *int
-	FieldName     string
-	Value         string
-	DatasetID     int
+	// AlertItemID is the issue id, blocker or warning.
+	AlertItemID *int
+	FieldName   string
+	Value       string
+	DatasetID   int
 }
 
 // Recommend returns the replacement values the recommender proposes for a
@@ -98,7 +96,6 @@ func (c *Client) Recommend(accessToken string, req RecommendRequest) ([]Recommen
 		Value:             req.Value,
 		DataSourceModelID: req.DataSourceModelID,
 		AlertItemID:       req.AlertItemID,
-		WarningItemID:     req.WarningItemID,
 	}
 	resp, err := apiClient.API.GetValueMappingRecommendationsWithResponse(
 		context.Background(), c.organizationID,

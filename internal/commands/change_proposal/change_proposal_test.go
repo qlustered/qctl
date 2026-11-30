@@ -18,11 +18,9 @@ import (
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/commands/alert"
 	"github.com/qlustered/qctl/internal/commands/change_proposal"
-	"github.com/qlustered/qctl/internal/commands/warning"
 	"github.com/qlustered/qctl/internal/config"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/testutil"
-	"github.com/qlustered/qctl/internal/warnings"
 	"github.com/spf13/cobra"
 )
 
@@ -34,7 +32,7 @@ var (
 	proposalsURL        = "/api/orgs/" + testOrgID + "/change-proposals"
 	proposalURL         = proposalsURL + "/" + proposalID.String()
 	alertURL            = "/api/orgs/" + testOrgID + "/alerts/9"
-	warningURL          = "/api/orgs/" + testOrgID + "/warnings/55"
+	warningURL          = "/api/orgs/" + testOrgID + "/alerts/55"
 	migrationDetailsURL = "/api/orgs/" + testOrgID + "/datasets/42/migration-details"
 )
 
@@ -52,7 +50,7 @@ func newRoot() *cobra.Command {
 	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
 		return cmdutil.ValidateOutputFormat(cmd)
 	}
-	root.AddCommand(change_proposal.NewCommand(), alert.NewCommand(), warning.NewCommand())
+	root.AddCommand(change_proposal.NewCommand(), alert.NewCommand())
 	return root
 }
 
@@ -86,26 +84,28 @@ func proposal(state api.ChangeProposalState, version int) api.ChangeProposalSche
 	return api.ChangeProposalSchema{
 		ID: proposalID, OrganizationID: uuid.MustParse(testOrgID), State: state,
 		Operation: api.ChangeReviewOperationAlertResolve, AlertItemID: intPtr(9), DatasetID: intPtr(42),
-		AddressedAlertItemIds: []int{}, AddressedWarningItemIds: []int{},
-		Payload:   map[string]interface{}{"action": "not_anomaly", "ids": nil},
-		CreatedAt: at, UpdatedAt: at, VersionID: version,
+		AddressedAlertItemIds: []int{},
+		Payload:               map[string]interface{}{"action": "ignore_issue_for_value", "ids": nil},
+		CreatedAt:             at, UpdatedAt: at, VersionID: version,
 		AllowedActions: []api.ChangeProposalAction{},
 	}
 }
 
-func anomalyAlert(actions ...api.AlertAction) alerts.AlertFull {
+// issueAlert is open blocker alert 9 offering actions.
+func issueAlert(actions ...api.AlertAction) alerts.AlertFull {
 	resolved := false
 	return alerts.AlertFull{
-		ID: 9, DatasetID: 42, DatasetName: "orders", IssueType: api.AlertTypeAnomaly,
-		Resolved: &resolved, AlertActionsList: &actions,
+		ID: 9, DatasetID: 42, DatasetName: "orders", IssueType: api.AlertTypeBadLookingFirstname,
+		Severity: api.IssueSeverityBlocker, Resolved: &resolved, AlertActionsList: &actions,
 	}
 }
 
-func anomalyWarning(actions ...api.WarningAction) warnings.WarningFull {
+// warningAlert is open warning-severity alert 55 offering actions.
+func warningAlert(actions ...api.AlertAction) alerts.AlertFull {
 	resolved := false
-	return warnings.WarningFull{
-		ID: 55, DatasetID: 42, DatasetName: "orders", IssueType: api.IssueTypeEnumAnomaly,
-		Resolved: &resolved, WarningActionsList: &actions,
+	return alerts.AlertFull{
+		ID: 55, DatasetID: 42, DatasetName: "orders", IssueType: api.AlertTypeBadLookingFirstname,
+		Severity: api.IssueSeverityWarning, Resolved: &resolved, AlertActionsList: &actions,
 	}
 }
 
@@ -184,14 +184,14 @@ spec:
 // `alert resolve --action` sends, and the proposal is submitted by default.
 func TestAlertProposeActionSendsTheResolveBody(t *testing.T) {
 	mock := newEnv(t)
-	serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionNotAnomaly))
+	serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionIgnoreIssueForValue))
 	got := captureJSON(mock, "POST", proposalsURL, http.StatusCreated, proposal(api.ChangeProposalStatePendingReview, 1))
 
-	stdout, _, err := run(t, "alert", "propose", "9", "--action", "not_anomaly")
+	stdout, _, err := run(t, "alert", "propose", "9", "--action", "ignore_issue_for_value")
 	if err != nil {
 		t.Fatalf("propose: %v", err)
 	}
-	action := api.AlertActionNotAnomaly
+	action := api.AlertActionIgnoreIssueForValue
 	if want := asJSON(t, api.AlertResolveSchema{Action: &action}); !reflect.DeepEqual((*got)["payload"], interface{}(want)) {
 		t.Errorf("payload = %v, want the resolve body %v", (*got)["payload"], want)
 	}
@@ -209,14 +209,15 @@ func TestAlertProposeActionSendsTheResolveBody(t *testing.T) {
 }
 
 // TestAlertProposeFileDraftWithAddressedIssues: -f sends the manifest's
-// resolve body, --draft sends submit=false, --also-* fill the addressed lists.
+// resolve body, --draft sends submit=false, --also-alert fills the addressed
+// list, warnings included.
 func TestAlertProposeFileDraftWithAddressedIssues(t *testing.T) {
 	mock := newEnv(t)
-	serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionMapValue))
+	serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionMapValue))
 	got := captureJSON(mock, "POST", proposalsURL, http.StatusCreated, proposal(api.ChangeProposalStateDraft, 1))
 
 	stdout, _, err := run(t, "alert", "propose", "-f", writeFile(t, mapValueDoc), "--draft",
-		"--also-alert", "10", "--also-alert", "11", "--also-warning", "55", "-o", "name")
+		"--also-alert", "10", "--also-alert", "11", "--also-alert", "55", "-o", "name")
 	if err != nil {
 		t.Fatalf("propose: %v", err)
 	}
@@ -229,8 +230,7 @@ func TestAlertProposeFileDraftWithAddressedIssues(t *testing.T) {
 		t.Errorf("payload = %v", payload)
 	}
 	if (*got)["submit"] != false ||
-		!reflect.DeepEqual((*got)["addressed_alert_item_ids"], []interface{}{float64(10), float64(11)}) ||
-		!reflect.DeepEqual((*got)["addressed_warning_item_ids"], []interface{}{float64(55)}) {
+		!reflect.DeepEqual((*got)["addressed_alert_item_ids"], []interface{}{float64(10), float64(11), float64(55)}) {
 		t.Errorf("create body = %v", *got)
 	}
 }
@@ -244,16 +244,16 @@ func TestProposeRefusalsCostNoRequest(t *testing.T) {
 	for name, args := range map[string][]string{
 		"also with several documents": {"alert", "propose", "-f", twoDocs, "--also-alert", "10"},
 		"dry-run with draft":          {"alert", "propose", "9", "--dry-run", "--draft"},
-		"dry-run with also":           {"warning", "propose", "55", "--action", "map_value", "--dry-run", "--also-warning", "56"},
-		"non-positive also":           {"alert", "propose", "9", "--action", "not_anomaly", "--also-alert", "0"},
+		"dry-run with also":           {"alert", "propose", "55", "--action", "map_value", "--dry-run", "--also-alert", "56"},
+		"non-positive also":           {"alert", "propose", "9", "--action", "ignore_issue_for_value", "--also-alert", "0"},
 		"no action":                   {"alert", "propose", "9"},
 		"action needing input":        {"alert", "propose", "9", "--action", "map_value"},
 		"manifest missing a field":    {"alert", "propose", "-f", needsInput},
-		"warning kind to alert":       {"alert", "propose", "-f", warningDoc},
+		"retired WarningResolution":   {"alert", "propose", "-f", warningDoc},
 	} {
 		t.Run(name, func(t *testing.T) {
 			mock := newEnv(t)
-			serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionMapValue))
+			serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionMapValue))
 			_, _, err := run(t, args...)
 			wantExit(t, err, qerrors.ExitBadUsage)
 			if n := countRequests(mock, "POST"); n != 0 {
@@ -263,40 +263,70 @@ func TestProposeRefusalsCostNoRequest(t *testing.T) {
 	}
 }
 
-// TestWarningProposeChecksTheWarningsOwnActions: an action the warning does
-// not offer exits 2 before the create.
-func TestWarningProposeChecksTheWarningsOwnActions(t *testing.T) {
-	mock := newEnv(t)
-	serveJSON(mock, "GET", warningURL, http.StatusOK, anomalyWarning(api.NotAnomaly))
-	_, _, err := run(t, "warning", "propose", "55", "--action", "trash_file")
-	wantExit(t, err, qerrors.ExitBadUsage)
-	if n := countRequests(mock, "POST"); n != 0 {
-		t.Errorf("%d POSTs, want none", n)
+// TestWarningSeverityProposeChecksItsOwnActions: an action a warning-severity
+// alert does not offer, or one needing fields --action cannot supply, exits 2
+// before the create.
+func TestWarningSeverityProposeChecksItsOwnActions(t *testing.T) {
+	for name, action := range map[string]string{
+		"not offered":  "trash_file",
+		"needs fields": "overwrite_rule_outputs",
+	} {
+		t.Run(name, func(t *testing.T) {
+			mock := newEnv(t)
+			serveJSON(mock, "GET", warningURL, http.StatusOK,
+				warningAlert(api.AlertActionIgnoreIssueForValue, api.AlertActionOverwriteRuleOutputs))
+			_, _, err := run(t, "alert", "propose", "55", "--action", action)
+			wantExit(t, err, qerrors.ExitBadUsage)
+			if n := countRequests(mock, "POST"); n != 0 {
+				t.Errorf("%d POSTs, want none", n)
+			}
+		})
 	}
 }
 
-func TestWarningProposeAction(t *testing.T) {
+// TestProposeAgainstAWarningSeverityAlert: a warning is proposed as alert
+// 55's alert_resolve, with no warning field on the wire.
+func TestProposeAgainstAWarningSeverityAlert(t *testing.T) {
 	mock := newEnv(t)
-	serveJSON(mock, "GET", warningURL, http.StatusOK, anomalyWarning(api.NotAnomaly))
+	serveJSON(mock, "GET", warningURL, http.StatusOK, warningAlert(api.AlertActionIgnoreIssueForValue))
 	created := proposal(api.ChangeProposalStatePendingReview, 1)
-	created.Operation, created.AlertItemID, created.WarningItemID = api.ChangeReviewOperationWarningResolve, nil, intPtr(55)
+	created.AlertItemID = intPtr(55)
 	got := captureJSON(mock, "POST", proposalsURL, http.StatusCreated, created)
 
-	if _, _, err := run(t, "warning", "propose", "55", "--action", "not_anomaly"); err != nil {
+	if _, _, err := run(t, "alert", "propose", "55", "--action", "ignore_issue_for_value"); err != nil {
 		t.Fatalf("propose: %v", err)
 	}
-	action := api.NotAnomaly
-	if want := asJSON(t, api.WarningsResolveSchema{Action: &action}); !reflect.DeepEqual((*got)["payload"], interface{}(want)) {
+	action := api.AlertActionIgnoreIssueForValue
+	if want := asJSON(t, api.AlertResolveSchema{Action: &action}); !reflect.DeepEqual((*got)["payload"], interface{}(want)) {
 		t.Errorf("payload = %v, want the resolve body %v", (*got)["payload"], want)
 	}
-	if (*got)["operation"] != "warning_resolve" || (*got)["warning_item_id"] != float64(55) || (*got)["alert_item_id"] != nil {
+	if (*got)["operation"] != "alert_resolve" || (*got)["alert_item_id"] != float64(55) {
 		t.Errorf("create body = %v", *got)
+	}
+	for _, key := range []string{"warning_item_id", "addressed_warning_item_ids"} {
+		if _, present := (*got)[key]; present {
+			t.Errorf("create body carries %s: %v", key, *got)
+		}
+	}
+}
+
+// TestProposeAgainstAHeldWarningSeverityAlert: a 409 CHANGE_PROPOSAL_ACTIVE
+// whose context names the warning in alert_item_ids exits 2 naming the holder.
+func TestProposeAgainstAHeldWarningSeverityAlert(t *testing.T) {
+	mock := newEnv(t)
+	serveJSON(mock, "GET", warningURL, http.StatusOK, warningAlert(api.AlertActionIgnoreIssueForValue))
+	serveJSON(mock, "POST", proposalsURL, http.StatusConflict, apiError("CHANGE_PROPOSAL_ACTIVE", "These issues are held.",
+		map[string]interface{}{"active_change_proposal_ids": []string{holderID}, "alert_item_ids": []int{55}}))
+	_, _, err := run(t, "alert", "propose", "55", "--action", "ignore_issue_for_value")
+	wantExit(t, err, qerrors.ExitBadUsage)
+	if !strings.Contains(err.Error(), "qctl describe change-proposal "+holderID) {
+		t.Errorf("error does not name the holder: %v", err)
 	}
 }
 
 func TestProposeDryRunNamesPropose(t *testing.T) {
 	mock := newEnv(t)
-	serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionMapValue))
+	serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionMapValue))
 	stdout, _, err := run(t, "alert", "propose", "9", "--action", "map_value", "--dry-run")
 	if err != nil {
 		t.Fatalf("dry-run: %v", err)
@@ -328,9 +358,9 @@ func TestProposeErrorsKeepTheirExitCodes(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			mock := newEnv(t)
-			serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionNotAnomaly))
+			serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionIgnoreIssueForValue))
 			serveJSON(mock, "POST", proposalsURL, tc.status, tc.body)
-			_, _, err := run(t, "alert", "propose", "9", "--action", "not_anomaly")
+			_, _, err := run(t, "alert", "propose", "9", "--action", "ignore_issue_for_value")
 			wantExit(t, err, tc.exit)
 			if !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("error %q missing %q", err, tc.want)
@@ -345,7 +375,7 @@ func TestProposeErrorsKeepTheirExitCodes(t *testing.T) {
 func TestEditSendsTheVersionItRead(t *testing.T) {
 	mock := newEnv(t)
 	serveJSON(mock, "GET", proposalURL, http.StatusOK, proposal(api.ChangeProposalStateChangesRequested, 4))
-	serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionMapValue))
+	serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionMapValue))
 	got := captureJSON(mock, "PATCH", proposalURL, http.StatusOK, proposal(api.ChangeProposalStatePendingReview, 5))
 
 	stdout, _, err := run(t, "change-proposal", "edit", proposalID.String(), "-f", writeFile(t, mapValueDoc), "--submit")
@@ -356,10 +386,8 @@ func TestEditSendsTheVersionItRead(t *testing.T) {
 	if (*got)["version_id"] != float64(4) || (*got)["submit"] != true || payload["action"] != "map_value" {
 		t.Errorf("edit body = %v", *got)
 	}
-	for _, key := range []string{"addressed_alert_item_ids", "addressed_warning_item_ids"} {
-		if v, present := (*got)[key]; !present || v != nil {
-			t.Errorf("%s = %v (present %v), want null to keep the stored list", key, v, present)
-		}
+	if v, present := (*got)["addressed_alert_item_ids"]; !present || v != nil {
+		t.Errorf("addressed_alert_item_ids = %v (present %v), want null to keep the stored list", v, present)
 	}
 	if v, present := (*got)["depends_on_id"]; present {
 		t.Errorf("depends_on_id = %v sent, want it omitted to keep the stored dependency", v)
@@ -373,20 +401,20 @@ func TestEditSendsTheVersionItRead(t *testing.T) {
 }
 
 // TestEditAddressedOnlyKeepsThePayload: with neither -f nor --action no
-// payload is sent and only the named list changes.
+// payload is sent and only the addressed list changes.
 func TestEditAddressedOnlyKeepsThePayload(t *testing.T) {
 	mock := newEnv(t)
 	current := proposal(api.ChangeProposalStateDraft, 2)
 	serveJSON(mock, "GET", proposalURL, http.StatusOK, current)
 	got := captureJSON(mock, "PATCH", proposalURL, http.StatusOK, current)
 
-	if _, _, err := run(t, "change-proposal", "edit", proposalID.String(), "--also-warning", "56"); err != nil {
+	if _, _, err := run(t, "change-proposal", "edit", proposalID.String(), "--also-alert", "56"); err != nil {
 		t.Fatalf("edit: %v", err)
 	}
 	if payload, sent := (*got)["payload"]; sent {
 		t.Errorf("payload = %v, want none: the server keeps the stored one", payload)
 	}
-	if !reflect.DeepEqual((*got)["addressed_warning_item_ids"], []interface{}{float64(56)}) || (*got)["addressed_alert_item_ids"] != nil {
+	if !reflect.DeepEqual((*got)["addressed_alert_item_ids"], []interface{}{float64(56)}) {
 		t.Errorf("edit body = %v", *got)
 	}
 	if _, present := (*got)["submit"]; present {
@@ -428,15 +456,14 @@ func TestEditVersionMismatchNamesTheReread(t *testing.T) {
 
 func TestEditRefusalsCostNoRequest(t *testing.T) {
 	for name, args := range map[string][]string{
-		"bad id":                     {"change-proposal", "edit", "nope", "--submit"},
-		"nothing to edit":            {"change-proposal", "edit", proposalID.String()},
-		"file and action":            {"change-proposal", "edit", proposalID.String(), "-f", writeFile(t, mapValueDoc), "--action", "not_anomaly"},
-		"several docs":               {"change-proposal", "edit", proposalID.String(), "-f", writeFile(t, mapValueDoc+"---\n"+mapValueDoc)},
-		"non-proposable":             {"change-proposal", "edit", proposalID.String(), "-f", writeFile(t, strings.Replace(mapValueDoc, "AlertResolution", "TableRule", 1))},
-		"bad also-warning":           {"change-proposal", "edit", proposalID.String(), "--also-warning", "-3"},
-		"clear and replace alerts":   {"change-proposal", "edit", proposalID.String(), "--also-alert", "10", "--clear-also-alerts"},
-		"clear and replace warnings": {"change-proposal", "edit", proposalID.String(), "--also-warning", "56", "--clear-also-warnings"},
-		"false clear alone":          {"change-proposal", "edit", proposalID.String(), "--clear-also-alerts=false", "--clear-also-warnings=false"},
+		"bad id":                   {"change-proposal", "edit", "nope", "--submit"},
+		"nothing to edit":          {"change-proposal", "edit", proposalID.String()},
+		"file and action":          {"change-proposal", "edit", proposalID.String(), "-f", writeFile(t, mapValueDoc), "--action", "ignore_issue_for_value"},
+		"several docs":             {"change-proposal", "edit", proposalID.String(), "-f", writeFile(t, mapValueDoc+"---\n"+mapValueDoc)},
+		"non-proposable":           {"change-proposal", "edit", proposalID.String(), "-f", writeFile(t, strings.Replace(mapValueDoc, "AlertResolution", "TableRule", 1))},
+		"bad also-alert":           {"change-proposal", "edit", proposalID.String(), "--also-alert", "-3"},
+		"clear and replace alerts": {"change-proposal", "edit", proposalID.String(), "--also-alert", "10", "--clear-also-alerts"},
+		"false clear alone":        {"change-proposal", "edit", proposalID.String(), "--clear-also-alerts=false"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			mock := newEnv(t)
@@ -511,9 +538,9 @@ func TestProposeDependsOnIsSent(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			mock := newEnv(t)
-			serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionNotAnomaly))
+			serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionIgnoreIssueForValue))
 			got := captureJSON(mock, "POST", proposalsURL, http.StatusCreated, proposal(api.ChangeProposalStatePendingReview, 1))
-			if _, _, err := run(t, append([]string{"alert", "propose", "9", "--action", "not_anomaly"}, tc.args...)...); err != nil {
+			if _, _, err := run(t, append([]string{"alert", "propose", "9", "--action", "ignore_issue_for_value"}, tc.args...)...); err != nil {
 				t.Fatalf("propose: %v", err)
 			}
 			if v, present := (*got)["depends_on_id"]; !present || v != tc.want {
@@ -527,7 +554,7 @@ func TestProposeDependsOnIsSent(t *testing.T) {
 // under --dry-run, and both edit flags at once are bad usage with no request.
 func TestDependsOnFlagsRefuseBeforeAnyRequest(t *testing.T) {
 	for name, args := range map[string][]string{
-		"propose not a uuid":   {"warning", "propose", "55", "--action", "not_anomaly", "--depends-on", "42"},
+		"propose not a uuid":   {"alert", "propose", "55", "--action", "ignore_issue_for_value", "--depends-on", "42"},
 		"propose with dry-run": {"alert", "propose", "9", "--action", "map_value", "--dry-run", "--depends-on", dependencyID.String()},
 		"edit not a uuid":      {"change-proposal", "edit", proposalID.String(), "--depends-on", "nope"},
 		"edit both flags":      {"change-proposal", "edit", proposalID.String(), "--depends-on", dependencyID.String(), "--remove-depends-on"},

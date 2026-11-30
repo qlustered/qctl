@@ -46,7 +46,8 @@ func renderFlagged(t *testing.T, flags ...api.UserSubmittedIssueReadSchema) stri
 	AttachIssueMessages(page, map[int]IssueMsg{
 		8817: {Msg: "Not a valid email", Flags: flags},
 		8818: {Msg: "Unexpected value"},
-	}, msgsOnly(map[int]string{55: "Anomalous value"}))
+		55:   {Msg: "Anomalous value"},
+	})
 	var b strings.Builder
 	if err := Render(&b, page, nil); err != nil {
 		t.Fatalf("Render: %v", err)

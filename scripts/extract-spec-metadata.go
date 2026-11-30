@@ -41,9 +41,16 @@ type extraction struct {
 	Kind   kind
 	Doc    string
 	// Offered is, for kindCatalog, the extension on the same component that
-	// lists each issue type's offered actions; the catalog must describe
-	// exactly those.
+	// lists each issue type's offered actions at either severity; it must be
+	// the union of the two severities' catalogs.
 	Offered string
+	// Severity is, for kindCatalog, the side of the severity-keyed catalog to
+	// emit.
+	Severity string
+	// OfferedGoName and OfferedDoc name, for kindCatalog, the emitted map of
+	// each issue type's actions at Severity.
+	OfferedGoName string
+	OfferedDoc    string
 }
 
 // extractions declares the metadata emitted from the spec.
@@ -64,32 +71,29 @@ var extractions = []extraction{
 	{
 		Ext: "x-issue-type-alert-actions", Schema: "IssueTypeAlertActions",
 		GoName: "IssueTypeAlertActions", Kind: kindActions,
-		Doc: "IssueTypeAlertActions maps an alert issue_type to every action the backend\n// can offer for it. An upper bound: a fetched alert's own spec.actions is\n// narrower, because the server filters by role and by runtime checks.",
-	},
-	{
-		Ext: "x-issue-type-warning-actions", Schema: "IssueTypeWarningActions",
-		GoName: "IssueTypeWarningActions", Kind: kindActions,
-		Doc: "IssueTypeWarningActions is IssueTypeAlertActions for warnings.",
+		Doc: "IssueTypeAlertActions maps an issue_type to every action the backend can\n// offer for it, at either severity. An upper bound: a fetched alert's own\n// spec.actions is narrower, because the server filters by role and by runtime\n// checks.",
 	},
 	{
 		Ext: "x-alert-action-catalog", Schema: "IssueTypeAlertActions", Offered: "x-issue-type-alert-actions",
-		GoName: "AlertActionCatalog", Kind: kindCatalog,
-		Doc: "AlertActionCatalog describes what resolving an alert with each action does,\n// per issue type. See ActionCatalog in metadata.go.",
+		Severity: "blocker", GoName: "BlockerActionCatalog", OfferedGoName: "IssueTypeBlockerActions", Kind: kindCatalog,
+		Doc:        "BlockerActionCatalog describes what resolving a blocker with each action does,\n// per issue type. See ActionCatalog in metadata.go.",
+		OfferedDoc: "IssueTypeBlockerActions maps an issue_type to the actions the backend can\n// offer for a blocker of that type.",
 	},
 	{
-		Ext: "x-warning-action-catalog", Schema: "IssueTypeWarningActions", Offered: "x-issue-type-warning-actions",
-		GoName: "WarningActionCatalog", Kind: kindCatalog,
-		Doc: "WarningActionCatalog is AlertActionCatalog for warnings.",
+		Ext: "x-alert-action-catalog", Schema: "IssueTypeAlertActions", Offered: "x-issue-type-alert-actions",
+		Severity: "warning", GoName: "WarningActionCatalog", OfferedGoName: "IssueTypeWarningActions", Kind: kindCatalog,
+		Doc:        "WarningActionCatalog is BlockerActionCatalog for warnings.",
+		OfferedDoc: "IssueTypeWarningActions is IssueTypeBlockerActions for warnings.",
 	},
 	{
 		Ext: "x-alert-action-fields", Schema: "AlertResolveSchema",
 		GoName: "AlertActionFields", Kind: kindFields,
-		Doc: "AlertActionFields maps an alert resolve action to the request fields the\n// backend expects alongside it. See ActionFields in metadata.go.",
+		Doc: "AlertActionFields maps a blocker resolve action to the request fields the\n// backend expects alongside it. See ActionFields in metadata.go.",
 	},
 	{
-		Ext: "x-warning-action-fields", Schema: "WarningsResolveSchema",
+		Ext: "x-warning-action-fields", Schema: "AlertResolveSchema",
 		GoName: "WarningActionFields", Kind: kindFields,
-		Doc: "WarningActionFields is AlertActionFields for warnings. It is a genuinely\n// smaller map, not a filtered view of the alert one.",
+		Doc: "WarningActionFields is AlertActionFields for warnings. It is a genuinely\n// smaller map, not a filtered view of the blocker one.",
 	},
 	{
 		Ext: "x-error-codes", Schema: "ErrorCode",
@@ -205,7 +209,11 @@ func writeActions(b *strings.Builder, e extraction, raw json.RawMessage) {
 	if len(m) == 0 {
 		fail("%s extracted to an empty map", e.Ext)
 	}
-	fmt.Fprintf(b, "\n// %s\nvar %s = map[string][]string{\n", e.Doc, e.GoName)
+	writeOffered(b, e.Doc, e.GoName, m)
+}
+
+func writeOffered(b *strings.Builder, doc, goName string, m map[string][]string) {
+	fmt.Fprintf(b, "\n// %s\nvar %s = map[string][]string{\n", doc, goName)
 	for _, k := range sortedKeys(m) {
 		fmt.Fprintf(b, "\t%q: {", k)
 		for i, v := range m[k] {
@@ -291,50 +299,108 @@ type rawCatalog struct {
 	IssueTypes map[string]*rawIssueTypeCatalog `json:"issue_types"`
 }
 
-// writeCatalog emits an ActionCatalog. An issue type's action entry is kept
-// only where it differs from the action's own entry, which is what
-// ActionCatalog.Entry falls back to; every other pair is identical, and
-// repeating each would multiply the file's size.
+// rawSeverityCatalog is the spec's catalog: every value is keyed by severity,
+// and a side is null where the action or issue type has no such severity.
+type rawSeverityCatalog struct {
+	Actions    map[string]map[string]*rawCatalogEntry     `json:"actions"`
+	IssueTypes map[string]map[string]*rawIssueTypeCatalog `json:"issue_types"`
+}
+
+var severities = []string{"blocker", "warning"}
+
+// sideOf returns the severity side of a catalog, and each of its issue types'
+// action names.
+func sideOf(e extraction, sc rawSeverityCatalog, severity string) (rawCatalog, map[string][]string) {
+	c := rawCatalog{Actions: map[string]*rawCatalogEntry{}, IssueTypes: map[string]*rawIssueTypeCatalog{}}
+	offered := map[string][]string{}
+	for name, bySeverity := range sc.Actions {
+		checkSeverityKeys(e, "action "+name, sortedKeys(bySeverity))
+		if entry := bySeverity[severity]; entry != nil {
+			c.Actions[name] = entry
+		}
+	}
+	for issueType, bySeverity := range sc.IssueTypes {
+		checkSeverityKeys(e, fmt.Sprintf("issue type %q", issueType), sortedKeys(bySeverity))
+		if it := bySeverity[severity]; it != nil {
+			c.IssueTypes[issueType] = it
+			offered[issueType] = sortedKeys(it.Actions)
+		}
+	}
+	return c, offered
+}
+
+func checkSeverityKeys(e extraction, what string, keys []string) {
+	if !reflect.DeepEqual(keys, severities) {
+		fail("%s %s is keyed by %v, want %v", e.Ext, what, keys, severities)
+	}
+}
+
+// checkUnion fails unless offered lists, for every issue type, exactly the
+// actions the catalog's severities describe between them.
+func checkUnion(e extraction, sc rawSeverityCatalog, offered map[string][]string) {
+	union := map[string]map[string]bool{}
+	for _, severity := range severities {
+		_, side := sideOf(e, sc, severity)
+		for issueType, actions := range side {
+			if union[issueType] == nil {
+				union[issueType] = map[string]bool{}
+			}
+			for _, action := range actions {
+				union[issueType][action] = true
+			}
+		}
+	}
+	for _, issueType := range sortedKeys(sc.IssueTypes) {
+		if _, ok := offered[issueType]; !ok {
+			fail("%s describes issue type %q, which %s does not list", e.Ext, issueType, e.Offered)
+		}
+	}
+	for _, issueType := range sortedKeys(offered) {
+		if _, ok := sc.IssueTypes[issueType]; !ok {
+			fail("%s has no entry for issue type %q, which %s lists", e.Ext, issueType, e.Offered)
+		}
+		want := append([]string(nil), offered[issueType]...)
+		sort.Strings(want)
+		if got := sortedKeys(union[issueType]); !reflect.DeepEqual(got, want) && (len(got) > 0 || len(want) > 0) {
+			fail("%s issue type %q describes actions %v across its severities, but %s offers %v",
+				e.Ext, issueType, got, e.Offered, want)
+		}
+	}
+}
+
+// writeCatalog emits one severity's ActionCatalog and its issue types' action
+// lists. An issue type's action entry is kept only where it differs from the
+// action's own entry, which is what ActionCatalog.Entry falls back to; every
+// other pair is identical, and repeating each would multiply the file's size.
 func writeCatalog(b *strings.Builder, e extraction, raw, offeredRaw json.RawMessage) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	// A new key in the catalog fails the generator instead of being dropped:
 	// add it to ActionCatalog and to the raw types here.
 	dec.DisallowUnknownFields()
-	var c rawCatalog
-	if err := dec.Decode(&c); err != nil {
-		fail("%s is not an action catalog: %v", e.Ext, err)
+	var sc rawSeverityCatalog
+	if err := dec.Decode(&sc); err != nil {
+		fail("%s is not a severity-keyed action catalog: %v", e.Ext, err)
 	}
-	if len(c.Actions) == 0 {
-		fail("%s extracted to an empty catalog", e.Ext)
-	}
-	var offered map[string][]string
-	if err := json.Unmarshal(offeredRaw, &offered); err != nil {
+	var flat map[string][]string
+	if err := json.Unmarshal(offeredRaw, &flat); err != nil {
 		fail("%s is not map[string][]string: %v", e.Offered, err)
 	}
+	checkUnion(e, sc, flat)
+	c, offered := sideOf(e, sc, e.Severity)
+	if len(c.Actions) == 0 || len(c.IssueTypes) == 0 {
+		fail("%s extracted to an empty %s catalog", e.Ext, e.Severity)
+	}
+	writeOffered(b, e.OfferedDoc, e.OfferedGoName, offered)
+	e.Ext += " " + e.Severity
 	for _, name := range sortedKeys(c.Actions) {
 		checkEntry(e, "action "+name, c.Actions[name])
 	}
-	for _, issueType := range sortedKeys(offered) {
-		if _, ok := c.IssueTypes[issueType]; !ok {
-			fail("%s has no entry for issue type %q, which %s lists", e.Ext, issueType, e.Offered)
-		}
-	}
 	for _, issueType := range sortedKeys(c.IssueTypes) {
 		it := c.IssueTypes[issueType]
-		want, ok := offered[issueType]
-		if !ok {
-			fail("%s describes issue type %q, which %s does not list", e.Ext, issueType, e.Offered)
-		}
 		if it.UserResolvable == nil {
 			fail("%s issue type %q has no user_resolvable", e.Ext, issueType)
 		}
-		got := sortedKeys(it.Actions)
-		sortedWant := append([]string(nil), want...)
-		sort.Strings(sortedWant)
-		if !reflect.DeepEqual(got, sortedWant) && (len(got) > 0 || len(sortedWant) > 0) {
-			fail("%s issue type %q describes actions %v, but %s offers %v", e.Ext, issueType, got, e.Offered, sortedWant)
-		}
-		for _, action := range got {
+		for _, action := range offered[issueType] {
 			checkEntry(e, fmt.Sprintf("issue type %q action %q", issueType, action), it.Actions[action])
 		}
 		if it.NoAction != nil {

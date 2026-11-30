@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/qlustered/qctl/internal/alerts"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/dataset_rules"
@@ -49,6 +50,25 @@ func parseAlertRuleFlag(cmd *cobra.Command) (string, error) {
 	}
 	return "", qerrors.NewBadUsagef(
 		"--rule %q names a table rule only within its table: add --table or --table-id, or pass the rule's full UUID or r-* alias", ref)
+}
+
+// parseAlertAddressable sets DatasetRulePatchAddressable from --addressable,
+// and Resolved to false with it. --addressable without --rule, or with
+// --resolved=true, is bad usage (exit 2).
+func parseAlertAddressable(cmd *cobra.Command, params *alerts.GetAlertsParams) error {
+	if addressable, _ := cmd.Flags().GetBool("addressable"); !addressable {
+		return nil
+	}
+	if !cmd.Flags().Changed("rule") {
+		return qerrors.NewBadUsage("--addressable lists the issues a proposal on one table rule may address: add --rule")
+	}
+	if params.Resolved != nil && *params.Resolved {
+		return qerrors.NewBadUsage("--addressable lists unresolved issues only; it cannot be combined with --resolved=true")
+	}
+	unresolved, addressable := false, true
+	params.Resolved = &unresolved
+	params.DatasetRulePatchAddressable = &addressable
+	return nil
 }
 
 // issueTableSelected reports whether --table, --table-id or --dataset-id was given.

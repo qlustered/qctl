@@ -1,5 +1,5 @@
 // Package reveal implements the qctl reveal command group: the unmasked value
-// of one personal-data cell, or of one alert's or warning's message.
+// of one personal-data cell, or of one alert's message.
 package reveal
 
 import (
@@ -22,11 +22,10 @@ func NewCommand() *cobra.Command {
 		Use:   "reveal",
 		Short: "Show one masked personal-data value unmasked",
 		Long: `Show the unmasked value of one masked personal-data value: a table cell, or
-an alert's or warning's message.
+an alert's message.
 
   cell      one cell of a personal-data column
-  alert     one alert's message
-  warning   one warning's message
+  alert     one alert's message, blocker or warning
 
 Every reveal is recorded with who asked, what they revealed and when. The
 server allows 20 reveals per user per table in a rolling hour, counted across
@@ -40,7 +39,7 @@ unmasked; the agent role cannot reveal. Anyone without it gets a 403 (exit 4).`,
 		Annotations: catalog.Parent(),
 		RunE:        cmdutil.SubcommandRequired,
 	}
-	cmd.AddCommand(newCellCommand(), newIssueCommand(issueAlert), newIssueCommand(issueWarning))
+	cmd.AddCommand(newCellCommand(), newAlertCommand())
 	return cmd
 }
 

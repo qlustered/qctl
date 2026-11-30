@@ -52,4 +52,3 @@ qctl table-series
 qctl undelete
 qctl undo
 qctl upload
-qctl warning

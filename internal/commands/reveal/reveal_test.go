@@ -19,9 +19,8 @@ import (
 const testOrgID = "b2c3d4e5-f6a7-8901-bcde-f23456789012"
 
 const (
-	revealPath  = "/api/orgs/" + testOrgID + "/datasets/42/pii-reveal"
-	alertPath   = "/api/orgs/" + testOrgID + "/alerts/5"
-	warningPath = "/api/orgs/" + testOrgID + "/warnings/6"
+	revealPath = "/api/orgs/" + testOrgID + "/datasets/42/pii-reveal"
+	alertPath  = "/api/orgs/" + testOrgID + "/alerts/5"
 )
 
 // setupTestCommand wires what root.go wires for the exit codes asserted here:
@@ -224,45 +223,47 @@ func TestAlertReadsItsTableFromTheAlert(t *testing.T) {
 	assertRequests(t, mock, "GET "+alertPath, "POST "+revealPath)
 }
 
-func TestWarningWithATableSkipsTheLookup(t *testing.T) {
+func TestAlertWithATableSkipsTheLookup(t *testing.T) {
 	mock := newTestEnv(t)
 	bodies := serve(mock, http.MethodPost, revealPath, http.StatusOK, `{"value":"w","event_id":95}`, nil)
 
-	if _, _, err := run(t, "warning", "6", "--table-id", "42"); err != nil {
-		t.Fatalf("reveal warning: %v", err)
+	if _, _, err := run(t, "alert", "6", "--table-id", "42"); err != nil {
+		t.Fatalf("reveal alert: %v", err)
 	}
-	assertBody(t, bodies, map[string]any{"kind": "warning", "warning_id": float64(6)})
+	assertBody(t, bodies, map[string]any{"kind": "alert", "alert_id": float64(6)})
 	assertRequests(t, mock, "POST "+revealPath)
 }
 
-func TestWarningReadsItsTableFromTheWarning(t *testing.T) {
+func TestWarningSeverityAlertRevealsAsAnAlert(t *testing.T) {
 	mock := newTestEnv(t)
-	serve(mock, http.MethodGet, warningPath, http.StatusOK, `{"id":6,"dataset_id":42,"msg":"masked"}`, nil)
-	serve(mock, http.MethodPost, revealPath, http.StatusOK, `{"value":"w","event_id":96}`, nil)
+	serve(mock, http.MethodGet, alertPath, http.StatusOK, `{"id":5,"dataset_id":42,"severity":"warning","msg":"masked"}`, nil)
+	bodies := serve(mock, http.MethodPost, revealPath, http.StatusOK, `{"value":"w","event_id":96}`, nil)
 
-	if _, _, err := run(t, "warning", "6"); err != nil {
-		t.Fatalf("reveal warning: %v", err)
+	if _, _, err := run(t, "alert", "5"); err != nil {
+		t.Fatalf("reveal alert: %v", err)
 	}
-	assertRequests(t, mock, "GET "+warningPath, "POST "+revealPath)
+	assertBody(t, bodies, map[string]any{"kind": "alert", "alert_id": float64(5)})
+	assertRequests(t, mock, "GET "+alertPath, "POST "+revealPath)
 }
 
 func TestUsageErrorsMakeNoRequest(t *testing.T) {
 	cases := map[string][]string{
-		"cell without a table":       {"cell", "--row-id", "1", "--field", "email"},
-		"cell without row-id":        {"cell", "--table-id", "42", "--field", "email"},
-		"cell without field":         {"cell", "--table-id", "42", "--row-id", "1"},
-		"cell non-positive row-id":   {"cell", "--table-id", "42", "--row-id", "0", "--field", "email"},
-		"cell blank field":           {"cell", "--table-id", "42", "--row-id", "1", "--field", "  "},
-		"cell table twice":           {"cell", "orders", "--table-id", "42", "--row-id", "1", "--field", "email"},
-		"cell -o name":               {"cell", "--table-id", "42", "--row-id", "1", "--field", "email", "-o", "name"},
-		"alert without an id":        {"alert"},
-		"alert non-numeric id":       {"alert", "abc"},
-		"alert zero id":              {"alert", "0"},
-		"alert of the wrong kind":    {"alert", "warning/5"},
-		"alert two ids":              {"alert", "5", "6"},
-		"warning table twice":        {"warning", "6", "--table", "orders", "--table-id", "42"},
-		"warning blank table":        {"warning", "6", "--table", ""},
-		"warning non-positive table": {"warning", "6", "--table-id", "-1"},
+		"cell without a table":        {"cell", "--row-id", "1", "--field", "email"},
+		"cell without row-id":         {"cell", "--table-id", "42", "--field", "email"},
+		"cell without field":          {"cell", "--table-id", "42", "--row-id", "1"},
+		"cell non-positive row-id":    {"cell", "--table-id", "42", "--row-id", "0", "--field", "email"},
+		"cell blank field":            {"cell", "--table-id", "42", "--row-id", "1", "--field", "  "},
+		"cell table twice":            {"cell", "orders", "--table-id", "42", "--row-id", "1", "--field", "email"},
+		"cell -o name":                {"cell", "--table-id", "42", "--row-id", "1", "--field", "email", "-o", "name"},
+		"alert without an id":         {"alert"},
+		"alert non-numeric id":        {"alert", "abc"},
+		"alert zero id":               {"alert", "0"},
+		"alert of the wrong kind":     {"alert", "warning/5"},
+		"alert two ids":               {"alert", "5", "6"},
+		"alert table twice":           {"alert", "6", "--table", "orders", "--table-id", "42"},
+		"alert blank table":           {"alert", "6", "--table", ""},
+		"alert non-positive table":    {"alert", "6", "--table-id", "-1"},
+		"warning is not a subcommand": {"warning", "6", "--table-id", "42"},
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -323,7 +324,7 @@ func TestLimitWithoutRetryAfterSaysLater(t *testing.T) {
 	mock := newTestEnv(t)
 	serve(mock, http.MethodPost, revealPath, http.StatusTooManyRequests, `{"detail":"Personal-data reveal limit reached."}`, nil)
 
-	_, _, err := run(t, "warning", "6", "--table-id", "42")
+	_, _, err := run(t, "alert", "6", "--table-id", "42")
 	assertExitCode(t, err, qerrors.ExitGenericError)
 	if !strings.Contains(err.Error(), "Try again later, or ask an admin") {
 		t.Errorf("error = %q", err)

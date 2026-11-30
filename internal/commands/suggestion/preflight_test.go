@@ -40,7 +40,7 @@ func sug(id string, state api.SuggestionState, candidate bool) *rule_suggestions
 		ID:           uuid.MustParse(id),
 		State:        state,
 		Action:       api.SuggestionActionUpdate,
-		Source:       api.User,
+		Source:       api.SuggestionSourceUser,
 		InstanceName: "dedupe",
 	}
 	if candidate {

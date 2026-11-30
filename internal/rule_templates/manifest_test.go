@@ -41,6 +41,7 @@ spec:
         - rule_field_name: total_ok
           dataset_field_name: order_total_ok
         - rule_field_name: total_note
+      unmapped_fields: [Discount Code, coupon]
     - rule: order-total-rule
       release: 2.0.0
       instance_name: Order Total Check (refunds)
@@ -48,6 +49,7 @@ spec:
       params: {}
       column_mapping: {}
       produced_fields: []
+      unmapped_fields: []
     - rule: customer-name-split-rule
       release: 1.3.0
 `
@@ -78,11 +80,12 @@ func TestParse_ReadsEveryKey(t *testing.T) {
 		t.Errorf("entry 1: RowFilterSet %t, RowFilter %v; want an explicit null", second.RowFilterSet, second.RowFilter)
 	}
 	if third.RowFilterSet || third.RowFilter != nil || third.Params != nil || third.ColumnMapping != nil ||
-		third.ProducedFields != nil || third.Severity != nil || third.InstanceName != nil {
+		third.ProducedFields != nil || third.Severity != nil || third.InstanceName != nil || third.UnmappedFields != nil {
 		t.Errorf("entry 2 sets keys it does not have: %+v", third)
 	}
-	if second.Params == nil || len(*second.Params) != 0 || second.ColumnMapping == nil || second.ProducedFields == nil {
-		t.Errorf("entry 1: empty params, column_mapping and produced_fields must stay set: %+v", second)
+	if second.Params == nil || len(*second.Params) != 0 || second.ColumnMapping == nil || second.ProducedFields == nil ||
+		second.UnmappedFields == nil {
+		t.Errorf("entry 1: empty params, column_mapping, produced_fields and unmapped_fields must stay set: %+v", second)
 	}
 	if f.Source != testSource {
 		t.Errorf("Source = %q", f.Source)
@@ -163,6 +166,10 @@ func TestParse_RefusesBadInput(t *testing.T) {
 		{"empty mapping value", header + "    - rule: a\n      release: 1.0.0\n      instance_name: Check A\n      column_mapping: {value: \"\"}\n", []string{`("Check A")`, `column_mapping["value"] is empty`}},
 		{"whitespace mapping value", header + "    - rule: a\n      release: 1.0.0\n      column_mapping: {value: \" \"}\n", []string{`column_mapping["value"] is empty`}},
 		{"produced field without rule field", header + "    - rule: a\n      release: 1.0.0\n      produced_fields: [{dataset_field_name: x}]\n", []string{"produced_fields[0].rule_field_name"}},
+		{"blank unmapped field", header + "    - {rule: a, release: 1.0.0, unmapped_fields: [x, \" \"]}\n", []string{`spec.rules[0] ("a")`, "unmapped_fields[1] is blank"}},
+		{"unmapped field also mapped", header + "    - rule: a\n      release: 1.0.0\n      column_mapping: {Purchase Time: purchased_at}\n      unmapped_fields: [Purchase Time]\n", []string{`unmapped_fields[0] "Purchase Time" is also in column_mapping`, testSource}},
+		{"unmapped field also produced", header + "    - rule: a\n      release: 1.0.0\n      produced_fields: [{rule_field_name: total_ok}]\n      unmapped_fields: [note, total_ok]\n", []string{`unmapped_fields[1] "total_ok" is also in produced_fields`}},
+		{"unmapped field not a list", header + "    - {rule: a, release: 1.0.0, unmapped_fields: total_ok}\n", nil},
 		{"family twice, one unnamed", header + "    - {rule: a, release: 1.0.0, instance_name: A1}\n    - {rule: a, release: 1.0.0}\n", []string{`rule "a" is listed 2 times`, "spec.rules[1] has none", testSource}},
 		{"family twice, both unnamed", header + "    - {rule: a, release: 1.0.0}\n    - {rule: a, release: 2.0.0}\n", []string{"spec.rules[0], spec.rules[1] have none"}},
 		{"instance name twice", header + "    - {rule: a, release: 1.0.0, instance_name: X}\n    - {rule: b, release: 1.0.0, instance_name: X}\n", []string{"spec.rules[0] and spec.rules[1]", `"X"`, testSource}},
@@ -222,7 +229,8 @@ func TestToRequest_SendsOnlyTheKeysTheFileSets(t *testing.T) {
       "produced_fields": [
         {"rule_field_name": "total_ok", "dataset_field_name": "order_total_ok"},
         {"rule_field_name": "total_note", "dataset_field_name": null}
-      ]
+      ],
+      "unmapped_fields": ["Discount Code", "coupon"]
     },
     {
       "rule": "order-total-rule",
@@ -231,24 +239,30 @@ func TestToRequest_SendsOnlyTheKeysTheFileSets(t *testing.T) {
       "row_filter": null,
       "params": {},
       "column_mapping": {},
-      "produced_fields": []
+      "produced_fields": [],
+      "unmapped_fields": []
     },
     {"rule": "customer-name-split-rule", "release": "1.3.0"}
   ]
 }`)
 }
 
-// TestToRequest_CopiesMaps: changing the request leaves the parsed file alone.
+// TestToRequest_CopiesMaps: changing the request's maps or unmapped_fields
+// leaves the parsed file alone.
 func TestToRequest_CopiesMaps(t *testing.T) {
 	f := mustParse(t, fullTemplate)
 	req := f.Template.ToRequest()
 	(*req.Entries[0].Params)["threshold"] = 1
 	(*req.Entries[0].ColumnMapping)["Purchase Time"] = "x"
+	(*req.Entries[0].UnmappedFields)[0] = "x"
 	if got := (*f.Template.Spec.Rules[0].Params)["threshold"]; got != 12.5 {
 		t.Errorf("params.threshold = %v after editing the request", got)
 	}
 	if got := (*f.Template.Spec.Rules[0].ColumnMapping)["Purchase Time"]; got != "purchased_at" {
 		t.Errorf("column_mapping = %v after editing the request", got)
+	}
+	if got := (*f.Template.Spec.Rules[0].UnmappedFields)[0]; got != "Discount Code" {
+		t.Errorf("unmapped_fields[0] = %q after editing the request", got)
 	}
 }
 

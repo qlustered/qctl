@@ -34,7 +34,6 @@ func paginatedCommands() []paginatedCommand {
 		{name: "tables", build: NewDatasetsCommand},
 		{name: "tables-overview", build: NewTablesOverviewCommand},
 		{name: "alerts", build: NewAlertsCommand},
-		{name: "warnings", build: NewWarningsCommand},
 		{name: "history", build: NewHistoryCommand},
 		{name: "orgs", build: NewOrgsCommand},
 		{name: "table-kinds", build: NewTableKindsCommand},

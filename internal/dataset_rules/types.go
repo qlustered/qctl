@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/api"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/pkg/jsonnum"
@@ -75,6 +76,9 @@ type TableRuleStatus struct {
 	ValidationDryRunJobID    *int                        `yaml:"validation_dry_run_job_id,omitempty" json:"validation_dry_run_job_id,omitempty"`
 	SchemaChangeBlocksEnable bool                        `yaml:"schema_change_blocks_enable" json:"schema_change_blocks_enable"`
 	ValidationBlocksEnable   bool                        `yaml:"validation_blocks_enable" json:"validation_blocks_enable"`
+	NewerReleaseAvailable    bool                        `yaml:"newer_release_available" json:"newer_release_available"`
+	NewestRelease            *string                     `yaml:"newest_release,omitempty" json:"newest_release,omitempty"`
+	NewestRevisionID         *uuid.UUID                  `yaml:"newest_revision_id,omitempty" json:"newest_revision_id,omitempty"`
 	// PendingMigrationID identifies the draft changing this rule's produced columns.
 	PendingMigrationID *int `yaml:"pending_migration_id,omitempty" json:"pending_migration_id,omitempty"`
 }
@@ -124,6 +128,9 @@ func APIResponseToManifest(resp *DatasetRuleDetail) *TableRuleManifest {
 		ValidationDryRunJobID:    resp.ValidationDryRunJobID,
 		SchemaChangeBlocksEnable: resp.SchemaChangeBlocksEnable,
 		ValidationBlocksEnable:   resp.ValidationBlocksEnable,
+		NewerReleaseAvailable:    resp.NewerReleaseAvailable,
+		NewestRelease:            resp.NewestRelease,
+		NewestRevisionID:         resp.NewestRevisionID,
 		PendingMigrationID:       resp.PendingMigrationModelID,
 	}
 	if resp.CreatedByUser != nil {

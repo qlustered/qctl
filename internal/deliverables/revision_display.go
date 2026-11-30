@@ -152,7 +152,7 @@ func formatInventory(b *strings.Builder, inventory *api.WorkbookInventory) {
 		}
 		slices.SortFunc(keys, func(a, b string) int { x, _ := strconv.Atoi(a); y, _ := strconv.Atoi(b); return cmp.Compare(x, y) })
 		for _, key := range keys {
-			fmt.Fprintf(b, "    Header row %s: %s\n", cellText(key), cellText(strings.Join(sheet.HeaderRows[key], " | ")))
+			fmt.Fprintf(b, "    Header row %s: %s\n", cellText(key), cellText(strings.Join(derefTexts(sheet.HeaderRows[key]), " | ")))
 		}
 	}
 }
@@ -197,7 +197,7 @@ func FormatTemplateRows(rows *TemplateRows) string {
 		for col := 0; col < width; col++ {
 			value := ""
 			if col < len(row) {
-				value = cellText(row[col])
+				value = cellText(derefText(row[col]))
 			}
 			fmt.Fprintf(w, "\t%s", value)
 		}

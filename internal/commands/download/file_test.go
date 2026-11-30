@@ -302,7 +302,7 @@ func (f *fileFixture) row(id uuid.UUID, datasetID int, fileName string, at time.
 	name := fileName
 	return api.NotificationSchema{
 		ID:               id,
-		NotificationType: api.FileReadyToDownload,
+		NotificationType: api.NotificationTypeFileReadyToDownload,
 		DatasetID:        &ds,
 		FileName:         &name,
 		CreatedAt:        at,

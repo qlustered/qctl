@@ -52,7 +52,7 @@ func newCreateRunServer(t *testing.T, runs []string, status int, response string
 	listing := fmt.Sprintf(`{"results":[%s],"total_rows":%d,"page":1}`, strings.Join(runs, ","), len(runs))
 	s.RegisterHandler("GET", createRunTestPath, func(w http.ResponseWriter, r *http.Request) {
 		checkDeliverableToken(t, r)
-		s.runQueries = append(s.runQueries, r.URL.RawQuery)
+		s.runQueries = append(s.runQueries, r.URL.Query().Encode())
 		testutil.RespondJSON(w, http.StatusOK, json.RawMessage(listing))
 	})
 	s.RegisterHandler("POST", createRunTestPath, func(w http.ResponseWriter, r *http.Request) {

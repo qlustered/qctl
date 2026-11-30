@@ -14,31 +14,19 @@ import (
 // plus table_kinds and column_standard_fields, which use separate dataset PUTs.
 // TestTableSpecCoversEveryDatasetWriteKey checks the dataset write keys.
 //
-// Two of the write schemas' keys are left off ON PURPOSE, so the next sweep does
-// not re-file them (qctl-r4h):
+// One of the write schemas' keys is left off ON PURPOSE, so the next sweep
+// does not re-file it (qctl-r4h):
 //
-//   - not_anomalies_per_column is an append-only ledger, not configuration a
-//     person authors. Resolving an anomaly alert or warning with the
-//     not_anomaly action appends to it (atlas AlertController.anomaly in
-//     capi/capi/controllers/alert_controller.py and WarningController.anomaly
-//     in capi/capi/controllers/warning_controller.py, both via
-//     dataset.add_value), a path qctl itself drives through `qctl alert resolve
-//     --action not_anomaly`. A spec key would go stale the moment anyone
-//     resolved an alert, and the next apply of an exported manifest would
-//     silently revert those judgements -- re-arming values a person had already
-//     cleared. Same reason excluded_row_signatures is off. Reading it back is a
-//     real gap and has its own issue (qctl-njt); the answer there is a
-//     read-only view, not a spec key.
-//   - redirect_post_submit_to is not a dataset column at all. It is a transient
-//     response-only attribute the CAPI views stamp on the way out
-//     (_create_new_dataset in settings_view_core.py sets it to "/datasets/{id}";
-//     the model declares it only under TYPE_CHECKING, DataSet in
-//     cettings/cettings/models/settings_model.py)
-//     and it reaches the write schemas only because those are all-optional
-//     clones of DataSetSchemaFull. Sending it is inert: update_from_body would
-//     setattr it onto the ORM instance, where no column persists it, and the
-//     view overwrites it on the way out. A manifest key would accept a value
-//     and change nothing.
+// redirect_post_submit_to is not a dataset column at all. It is a transient
+// response-only attribute the CAPI views stamp on the way out
+// (_create_new_dataset in settings_view_core.py sets it to "/datasets/{id}";
+// the model declares it only under TYPE_CHECKING, DataSet in
+// cettings/cettings/models/settings_model.py)
+// and it reaches the write schemas only because those are all-optional
+// clones of DataSetSchemaFull. Sending it is inert: update_from_body would
+// setattr it onto the ORM instance, where no column persists it, and the
+// view overwrites it on the way out. A manifest key would accept a value
+// and change nothing.
 //
 // The rest of the exclusions -- server-owned ids, read-only counters, the UI's
 // options lists -- are named with their reasons in that test's exclusion map.
@@ -61,11 +49,9 @@ type TableSpec struct {
 	// cannot clear one back to null.
 	CompressionTypeOfBackupData *CompressionType `yaml:"compression_type_of_backup_data,omitempty" json:"compression_type_of_backup_data,omitempty"`
 
-	AnomalyThreshold  *int `yaml:"anomaly_threshold,omitempty" json:"anomaly_threshold,omitempty"`
 	MaxRetryCount     *int `yaml:"max_retry_count,omitempty" json:"max_retry_count,omitempty"`
 	MaxTriesToFixJSON *int `yaml:"max_tries_to_fix_json,omitempty" json:"max_tries_to_fix_json,omitempty"`
 
-	DetectAnomalies                                 *bool `yaml:"detect_anomalies,omitempty" json:"detect_anomalies,omitempty"`
 	StrictlyOneDatetimeFormatInAColumn              *bool `yaml:"strictly_one_datetime_format_in_a_column,omitempty" json:"strictly_one_datetime_format_in_a_column,omitempty"`
 	GuessDatetimeFormatInIngestion                  *bool `yaml:"guess_datetime_format_in_ingestion,omitempty" json:"guess_datetime_format_in_ingestion,omitempty"`
 	EnableCellMoveSuggestions                       *bool `yaml:"enable_cell_move_suggestions,omitempty" json:"enable_cell_move_suggestions,omitempty"`
@@ -342,11 +328,9 @@ func APIResponseToManifest(resp *DatasetFull) (*TableManifestWithStatus, error) 
 
 				CompressionTypeOfBackupData: resp.CompressionTypeOfBackupData,
 
-				AnomalyThreshold:  intPointer(resp.AnomalyThreshold),
 				MaxRetryCount:     intPointer(resp.MaxRetryCount),
 				MaxTriesToFixJSON: intPointer(resp.MaxTriesToFixJSON),
 
-				DetectAnomalies:                                 resp.DetectAnomalies,
 				StrictlyOneDatetimeFormatInAColumn:              resp.StrictlyOneDatetimeFormatInAColumn,
 				GuessDatetimeFormatInIngestion:                  resp.GuessDatetimeFormatInIngestion,
 				EnableCellMoveSuggestions:                       resp.EnableCellMoveSuggestions,
@@ -412,9 +396,10 @@ func piiColumnsOrNil(cols []string) *[]string {
 // as a manifest with the key absent. For an update that was harmless -- since
 // qctl-55o the PATCH is seeded from the read, so an absent key keeps the stored
 // value -- but `qctl get table <id> -o yaml` is also the input to the clone
-// workflow, and api.NewSettingsSchema declares omitempty only on xls_date_mode:
-// an absent key went out as null, atlas set_field skips a null on a NOT NULL
-// column (cettings/cettings/db.py), and the Python default landed. Eight of the
+// workflow, and api.NewSettingsSchema declares omitempty only on xls_date_mode
+// and decimal_separator: an absent key went out as null, atlas set_field skips
+// a null on a NOT NULL column (cettings/cettings/db.py), and the Python default
+// landed. Eight of the
 // settings those guards could drop have a NON-EMPTY default -- null_values,
 // boolean_true, boolean_false, the two ignore_lines_that_include_only_subset_of_*
 // lists, ignore_fields_in_signature_calculation, datetime_allowed_characters and
@@ -433,9 +418,10 @@ func settingsSchemaToSettingsModel(ss *SettingsSchema) (*SettingsModel, error) {
 	// null settings_model decodes to the zero struct with no error -- and every
 	// required key on that struct then reads back as a legitimate zero:
 	// decimal_field_padding: 0, datetime_allowed_characters: "", and
-	// xls_date_mode: "", which is not a member of the enum at all (mode_0 and
-	// mode_1 are). Applying that manifest would be refused on the enum, so the
-	// key set the guards used to drop is the wrong thing to hand back here.
+	// xls_date_mode: "" and decimal_separator: "", neither of which is a member
+	// of its enum at all (mode_0 and mode_1 are; period and comma are). Applying
+	// that manifest would be refused on the enum, so the key set the guards used
+	// to drop is the wrong thing to hand back here.
 	//
 	// The id is the sentinel for the same reason applyPatchStructuredOverrides
 	// uses it: a settings model's version_id is legitimately 0, its primary key

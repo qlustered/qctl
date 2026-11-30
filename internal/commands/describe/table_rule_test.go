@@ -93,7 +93,7 @@ func sampleDatasetRuleTinyForList() dataset_rules.DatasetRuleTiny {
 	}
 }
 
-func TestDescribeTableRuleCommand_ValidationEvidence(t *testing.T) {
+func TestDescribeTableRuleCommand_ReadOnlyStatus(t *testing.T) {
 	env := testutil.NewTestEnv(t)
 	defer env.Cleanup()
 	mock := testutil.NewMockAPIServer()
@@ -108,30 +108,38 @@ func TestDescribeTableRuleCommand_ValidationEvidence(t *testing.T) {
 	jobID := 42
 	detail.ValidationState = &state
 	detail.ValidationDryRunJobID = &jobID
+	detail.NewerReleaseAvailable = true
+	detail.NewestRelease = new("1.10.0")
+	detail.NewestRevisionID = new(uuid.MustParse("aaaa0000-bbbb-cccc-dddd-eeeeeeee0002"))
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/dataset-rules/"+testDatasetRuleID, func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, detail)
 	})
 
-	for _, tc := range []struct {
-		format string
-		state  string
-		jobID  string
-	}{
-		{"yaml", "validation_state: stale", "validation_dry_run_job_id: 42"},
-		{"json", `"validation_state": "stale"`, `"validation_dry_run_job_id": 42`},
-	} {
-		t.Run(tc.format, func(t *testing.T) {
+	for _, format := range []string{"default", "json"} {
+		t.Run(format, func(t *testing.T) {
 			cmd := setupTableRuleTestCommand()
-			cmd.SetArgs([]string{"describe", "table-rule", testDatasetRuleID, "--table-id", "1", "-o", tc.format})
+			args := []string{"describe", "table-rule", testDatasetRuleID, "--table-id", "1"}
+			if format == "json" {
+				args = append(args, "-o", format)
+			}
+			cmd.SetArgs(args)
 			var buf bytes.Buffer
 			cmd.SetOut(&buf)
-			cmd.SetErr(&buf)
 			if err := cmd.Execute(); err != nil {
 				t.Fatalf("Execute() error = %v", err)
 			}
-			for _, want := range []string{tc.state, tc.jobID} {
-				if !strings.Contains(buf.String(), want) {
-					t.Errorf("output missing %q:\n%s", want, buf.String())
+			var doc struct {
+				Status map[string]any `yaml:"status"`
+			}
+			if err := yaml.Unmarshal(buf.Bytes(), &doc); err != nil {
+				t.Fatal(err)
+			}
+			for key, want := range map[string]any{
+				"validation_state": string(state), "validation_dry_run_job_id": jobID,
+				"newer_release_available": true, "newest_release": *detail.NewestRelease, "newest_revision_id": detail.NewestRevisionID.String(),
+			} {
+				if got := doc.Status[key]; got != want {
+					t.Errorf("status.%s = %v, want %v", key, got, want)
 				}
 			}
 		})

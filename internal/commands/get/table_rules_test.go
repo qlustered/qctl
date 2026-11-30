@@ -89,6 +89,10 @@ func sampleDatasetRuleTiny2() dataset_rules.DatasetRuleTiny {
 }
 
 func TestGetTableRulesCommand(t *testing.T) {
+	behind, noUpgrade := sampleDatasetRuleTiny(), sampleDatasetRuleTiny2()
+	behind.NewerReleaseAvailable = true
+	behind.NewestRelease = new("1.10.0")
+	noUpgrade.NewestRelease = new("2.0.0")
 	tests := []struct {
 		name                  string
 		args                  []string
@@ -138,6 +142,13 @@ func TestGetTableRulesCommand(t *testing.T) {
 			// email_check: State=enabled, Severity=as_declared → "Enabled", "as_declared"
 			// phone_normalizer: State=disabled, Severity=blocker → "Disabled", "blocker"
 			wantOutputContains: []string{"email_check", "phone_normalizer", "Enabled", "Disabled", "as_declared", "blocker"},
+		},
+		{
+			name:                  "only rows with a newer release show an upgrade target",
+			args:                  []string{"--table-id", "1"},
+			mockRules:             []dataset_rules.DatasetRuleTiny{behind, noUpgrade},
+			wantOutputContains:    []string{"NEWER-RELEASE", "1.10.0"},
+			wantOutputNotContains: []string{"2.0.0"},
 		},
 		{
 			name: "with search query",
@@ -452,7 +463,7 @@ func TestGetTableRulesCommand_StructuredItemsAreRaw(t *testing.T) {
 	}
 	wantKeys := []string{
 		"created_at", "created_by_user", "dataset_columns", "family_id", "family_name",
-		"has_multiple_releases", "id", "instance_name", "newer_release_available", "newest_release", "newest_revision_id",
+		"has_multiple_releases", "id", "inherits_predecessor_name", "instance_name", "newer_release_available", "newest_release", "newest_revision_id",
 		"pending_migration_model_id", "position", "release", "row_filter", "rule_revision_id", "schema_change_blocks_enable",
 		"severity", "state", "updated_at", "upgraded_from_id", "validation_blocks_enable", "validation_state",
 	}

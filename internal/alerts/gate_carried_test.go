@@ -11,15 +11,15 @@ import (
 
 func TestCarriedSuggestionFitGate(t *testing.T) {
 	fit := pendingDetail("11111111-1111-1111-1111-111111111111", api.SuggestionActionCreate, "Fits", 3)
-	fit.Source = api.RecreatedPeriod
+	fit.Source = api.SuggestionSourceRecreatedPeriod
 	misfit := pendingDetail("22222222-2222-2222-2222-222222222222", api.SuggestionActionCreate, "Misfit\x1b[31m", 3)
-	misfit.Source = api.RecreatedPeriod
+	misfit.Source = api.SuggestionSourceRecreatedPeriod
 	unknown := pendingDetail("33333333-3333-3333-3333-333333333333", api.SuggestionActionCreate, "Unknown", 3)
-	unknown.Source = api.RecreatedPeriod
+	unknown.Source = api.SuggestionSourceRecreatedPeriod
 	other := pendingDetail("44444444-4444-4444-4444-444444444444", api.SuggestionActionCreate, "Other draft", 4)
-	other.Source = api.RecreatedPeriod
+	other.Source = api.SuggestionSourceRecreatedPeriod
 	decided := pendingDetail("55555555-5555-5555-5555-555555555555", api.SuggestionActionCreate, "Decided", 3)
-	decided.Source, decided.State = api.RecreatedPeriod, api.SuggestionStateDismissed
+	decided.Source, decided.State = api.SuggestionSourceRecreatedPeriod, api.SuggestionStateDismissed
 	g := BuildSuggestionGate([]api.DatasetRuleSuggestionSchema{fit, misfit, unknown, other, decided}, migrationID(3)).WithCarriedRules([]api.RecreatedPeriodRuleSchema{
 		{SuggestionID: fit.ID, Fits: true},
 		{SuggestionID: misfit.ID, Fits: false, MissingColumns: []string{"absent\x1b[31m"}},
@@ -56,7 +56,7 @@ func TestCarriedSuggestionFitGate(t *testing.T) {
 
 func TestCarriedOnlyGateIsNotEmpty(t *testing.T) {
 	s := pendingDetail("11111111-1111-1111-1111-111111111111", api.SuggestionActionCreate, "Carried", 3)
-	s.Source = api.RecreatedPeriod
+	s.Source = api.SuggestionSourceRecreatedPeriod
 	g := BuildSuggestionGate([]api.DatasetRuleSuggestionSchema{s}, migrationID(3))
 	for _, gate := range []SuggestionGate{g, g.WithCarriedRules([]api.RecreatedPeriodRuleSchema{{SuggestionID: s.ID, Fits: false, MissingColumns: []string{"gone"}}})} {
 		if gate.Empty() || gate.RenderPreflight(42) == "" || len(gate.AutoAccept) != 0 {

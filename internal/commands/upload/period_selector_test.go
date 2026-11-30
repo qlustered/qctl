@@ -76,10 +76,18 @@ func TestUploadFileWithoutATableStillRejectsFlagMisuseLocally(t *testing.T) {
 	}
 }
 
+// An external uploader's --period is refused on any source but an
+// uploader_chooses series source, and an internal user's on a source in no
+// series.
 func TestUploadFileWithoutATableRefusesOtherRoutingModes(t *testing.T) {
-	for _, mode := range []string{"", "file_name", "column", routingLatestUnlocked} {
-		t.Run(mode, func(t *testing.T) {
-			f := &deltaFixture{source: periodSource(mode, periodTemplateID)}
+	for _, tc := range []struct {
+		mode     string
+		external bool
+	}{
+		{"", false}, {"", true}, {"file_name", true}, {"column", true}, {routingLatestUnlocked, true},
+	} {
+		t.Run(fmt.Sprintf("%s/external=%v", tc.mode, tc.external), func(t *testing.T) {
+			f := &deltaFixture{external: tc.external, source: periodSource(tc.mode, periodTemplateID)}
 			mock, _, err := runDeltaUpload(t, f, "--cloud-source-id", "7", "--period", "2026-07")
 			if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
 				t.Fatalf("exit = %d, want 2: %v", code, err)
@@ -99,16 +107,18 @@ func TestUploadFileWithoutATableStopsWhenThePeriodCannotBeResolved(t *testing.T)
 		name         string
 		body         any
 		status, code int
+		external     bool
 	}{
-		{"no accessible periods", []any{}, http.StatusOK, qerrors.ExitBadUsage},
-		{"exact key required", submissionPeriods("2026-Q3"), http.StatusOK, qerrors.ExitBadUsage},
-		{"forbidden", map[string]any{"detail": "no access"}, http.StatusForbidden, qerrors.ExitUnauthorized},
-		{"missing series", map[string]any{"detail": "not found"}, http.StatusNotFound, qerrors.ExitNotFound},
-		{"server error", map[string]any{"detail": "unavailable"}, http.StatusInternalServerError, qerrors.ExitGenericError},
+		{"no accessible periods", []any{}, http.StatusOK, qerrors.ExitBadUsage, true},
+		{"exact key required", submissionPeriods("2026-Q3"), http.StatusOK, qerrors.ExitBadUsage, true},
+		{"forbidden", map[string]any{"detail": "no access"}, http.StatusForbidden, qerrors.ExitUnauthorized, false},
+		{"missing series", map[string]any{"detail": "not found"}, http.StatusNotFound, qerrors.ExitNotFound, false},
+		{"server error", map[string]any{"detail": "unavailable"}, http.StatusInternalServerError, qerrors.ExitGenericError, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &deltaFixture{
-				source: periodSource(routingUploaderChooses, periodTemplateID), periods: tc.body, periodsCode: tc.status,
+				external: tc.external,
+				source:   periodSource(routingUploaderChooses, periodTemplateID), periods: tc.body, periodsCode: tc.status,
 			}
 			mock, out, err := runDeltaUpload(t, f, "--cloud-source-id", "7", "--period", "2026-q3")
 			if code := qerrors.GetExitCode(err); code != tc.code {
@@ -267,10 +277,12 @@ func TestUploadFileIntoACreatablePeriod(t *testing.T) {
 	}
 }
 
+// An external uploader's period with no table must be creatable; an internal
+// user's is sent as is (TestInternalUploadSendsAPeriodWithNoTable).
 func TestUploadFileRefusesANonCreatablePeriodWithNoTable(t *testing.T) {
 	periods := creatablePeriods()
 	periods[1]["creatable"] = false
-	f := &deltaFixture{source: periodSource(routingUploaderChooses, periodTemplateID), periods: periods}
+	f := &deltaFixture{external: true, source: periodSource(routingUploaderChooses, periodTemplateID), periods: periods}
 	refusedBeforeThePut(t, f, "has no table and is not creatable", "--cloud-source-id", "7", "--period", "2026-07")
 }
 

@@ -46,6 +46,7 @@ var refKinds = map[string]idShape{
 	"email-sender":          uuidID,
 	"error-incident":        intID,
 	"file":                  intID,
+	"inbound-email":         intID,
 	"history":               intID,
 	"ingestion-job":         intID,
 	"linked-table":          intID,
@@ -60,6 +61,7 @@ var refKinds = map[string]idShape{
 	"rule-merge":            intID,
 	"rule-review":           uuidID,
 	"rule-revision":         uuidID,
+	"rule-run":              intID,
 	"rule-run-replay":       intID,
 	"rule-suggestion":       uuidID,
 	"session":               uuidID,
@@ -68,7 +70,6 @@ var refKinds = map[string]idShape{
 	"table-kind":            uuidID,
 	"table-rule":            uuidID,
 	"table-series":          uuidID,
-	"warning":               intID,
 }
 
 // refKindAliases maps legacy prefix names to their current names.

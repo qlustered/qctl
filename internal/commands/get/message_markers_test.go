@@ -10,6 +10,7 @@ import (
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/composite_run_jobs"
 	"github.com/qlustered/qctl/internal/config"
+	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/stats"
 	"github.com/qlustered/qctl/internal/testutil"
 )
@@ -170,45 +171,37 @@ func TestLatestAlertWatchRendersAMarkedMessage(t *testing.T) {
 	assertRenderedMessage(t, out.String())
 }
 
-// runListWithMarkedMessage serves one alert or warning whose msg carries the
-// marked message and runs `get <resource>` on the table.
-func runListWithMarkedMessage(t *testing.T, resource string, args ...string) string {
+// runListWithMarkedMessage serves one alert of the given severity whose msg
+// carries the marked message and runs `get alerts` on the table.
+func runListWithMarkedMessage(t *testing.T, severity api.IssueSeverity, args ...string) string {
 	t.Helper()
 	mock := newAlertsTestEnv(t)
 	one := testutil.IntPtr(1)
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/alerts", func(w http.ResponseWriter, _ *http.Request) {
 		a := sampleAlertTiny()
 		a.Msg = markedMessage
+		a.Severity = severity
 		testutil.RespondJSON(w, http.StatusOK, alerts.AlertsListResponse{Results: []alerts.AlertTiny{a}, Page: one, TotalRows: one})
-	})
-	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/warnings", func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, api.WarningsListSchema{
-			Results: []api.WarningTinySchema{{ID: 55, DatasetID: "42", DatasetName: "orders", IssueType: api.IssueTypeEnumAnomaly, Count: 1, Msg: markedMessage}},
-			Page:    one, TotalRows: one,
-		})
 	})
 
 	root := setupAlertsTestCommand()
-	if resource == "warnings" {
-		root = setupWarningsTestCommand()
-	}
 	var buf bytes.Buffer
 	root.SetOut(&buf)
 	root.SetErr(&buf)
-	root.SetArgs(append([]string{"get", resource, "--table-id", "42"}, args...))
+	root.SetArgs(append([]string{"get", "alerts", "--table-id", "42"}, args...))
 	if err := root.Execute(); err != nil {
-		t.Fatalf("get %s %v: %v\n%s", resource, args, err, buf.String())
+		t.Fatalf("get alerts %v: exit code %d: %v\n%s", args, qerrors.GetExitCode(err), err, buf.String())
 	}
 	return buf.String()
 }
 
-// get alerts and get warnings name msg as their message column: the table
+// get alerts names msg as its message column for either severity: the table
 // renders it, and -o json keeps it as the server sent it.
-func TestGetAlertsAndWarningsRenderAMarkedMessage(t *testing.T) {
-	for _, resource := range []string{"alerts", "warnings"} {
-		t.Run(resource, func(t *testing.T) {
-			assertRenderedMessage(t, runListWithMarkedMessage(t, resource, "--columns", "id,msg"))
-			assertWireMessage(t, runListWithMarkedMessage(t, resource, "-o", "json"))
+func TestGetAlertsRendersAMarkedMessage(t *testing.T) {
+	for _, severity := range []api.IssueSeverity{api.IssueSeverityBlocker, api.IssueSeverityWarning} {
+		t.Run(string(severity), func(t *testing.T) {
+			assertRenderedMessage(t, runListWithMarkedMessage(t, severity, "--columns", "id,msg"))
+			assertWireMessage(t, runListWithMarkedMessage(t, severity, "-o", "json"))
 		})
 	}
 }

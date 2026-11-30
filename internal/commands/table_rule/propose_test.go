@@ -46,7 +46,7 @@ func proposeEnvWith(t *testing.T, live map[string]any) *[]map[string]any {
 		testutil.RespondJSON(w, http.StatusCreated, map[string]any{
 			"id": proposedID, "organization_id": testOrgID, "state": "pending_review", "version_id": 1,
 			"operation": "dataset_rule_patch", "dataset_rule_id": ruleID("email_check"), "dataset_id": 42,
-			"payload": body["payload"], "addressed_alert_item_ids": []int{}, "addressed_warning_item_ids": []int{},
+			"payload": body["payload"], "addressed_alert_item_ids": []int{},
 			"allowed_actions": []string{"withdraw", "edit"},
 			"created_at":      "2026-11-02T00:00:00Z", "updated_at": "2026-11-02T00:00:00Z",
 		})
@@ -84,7 +84,7 @@ func TestPropose_SendsTheMergedLiveParams(t *testing.T) {
 		t.Errorf("payload = %v, want %v", body["payload"], want)
 	}
 	if body["operation"] != "dataset_rule_patch" || body["dataset_rule_id"] != ruleID("email_check").String() ||
-		body["submit"] != true || body["alert_item_id"] != nil || body["warning_item_id"] != nil {
+		body["submit"] != true || body["alert_item_id"] != nil {
 		t.Errorf("create body = %v", body)
 	}
 	for _, line := range []string{
@@ -103,20 +103,23 @@ func TestPropose_SendsTheMergedLiveParams(t *testing.T) {
 }
 
 // TestPropose_DraftAddressedAndDependency: --draft sends submit false, and
-// the --also-* lists and --depends-on go on the create body.
+// --also-alert (a warning id among them) and --depends-on go on the create
+// body.
 func TestPropose_DraftAddressedAndDependency(t *testing.T) {
 	bodies := proposeEnv(t)
 	dep := "0190cccc-0000-4000-8000-0000000000aa"
 	_, _, err := proposeCmd(t, "email_check", "--table", "orders", "--set-param", "threshold=9",
-		"--draft", "--also-alert", "7", "--also-warning", "8", "--depends-on", dep)
+		"--draft", "--also-alert", "7", "--also-alert", "8", "--depends-on", dep)
 	if err != nil {
 		t.Fatalf("propose: %v", err)
 	}
 	body := (*bodies)[0]
 	if body["submit"] != false || body["depends_on_id"] != dep ||
-		!reflect.DeepEqual(body["addressed_alert_item_ids"], []any{float64(7)}) ||
-		!reflect.DeepEqual(body["addressed_warning_item_ids"], []any{float64(8)}) {
+		!reflect.DeepEqual(body["addressed_alert_item_ids"], []any{float64(7), float64(8)}) {
 		t.Errorf("create body = %v", body)
+	}
+	if _, present := body["addressed_warning_item_ids"]; present {
+		t.Errorf("create body carries addressed_warning_item_ids: %v", body)
 	}
 }
 

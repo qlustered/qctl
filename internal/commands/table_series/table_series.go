@@ -17,11 +17,11 @@ import (
 // NewCommand creates the table-series group.
 func NewCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use: "table-series", Short: "Lock, delete and recreate reporting periods, and approve series rules",
+		Use: "table-series", Short: "Manage reporting periods and approve series rules",
 		Annotations: catalog.Parent(), RunE: cmdutil.SubcommandRequired,
 	}
 	cmd.AddCommand(newLockCommand("lock"), newLockCommand("unlock"), newApproveRulesCommand(),
-		newDeletePeriodCommand(), newRecreatePeriodCommand())
+		newRequestRuleApprovalCommand(), newDeletePeriodCommand(), newRecreatePeriodCommand(), newPreviewKeyColumnsCommand())
 	return cmd
 }
 

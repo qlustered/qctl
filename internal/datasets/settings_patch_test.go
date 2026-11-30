@@ -526,9 +526,10 @@ func TestEverySettingsManifestFieldIsOverlaid(t *testing.T) {
 // suite would still be green.
 //
 // A create failure is as quiet as the update one it mirrors.
-// api.NewSettingsSchema declares omitempty only on xls_date_mode, so an unwired
-// field goes out as an explicit null, and creation writes through the same
-// update_from_body -> set_field path a PATCH does (atlas
+// api.NewSettingsSchema declares omitempty only on xls_date_mode and
+// decimal_separator, so any other unwired field goes out as an explicit null,
+// and creation writes through the same update_from_body -> set_field path a
+// PATCH does (atlas
 // capi/capi/views/settings_view_core.py, the _update_dataset_from_body call
 // under the POST handler): set_field skips a null on a NOT NULL column and the
 // Python default lands, and writes SQL NULL on a nullable one. Either way the

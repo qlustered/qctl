@@ -20,9 +20,9 @@ func TestProposeNoteIsSent(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			mock := newEnv(t)
-			serveJSON(mock, "GET", alertURL, http.StatusOK, anomalyAlert(api.AlertActionNotAnomaly))
+			serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionIgnoreIssueForValue))
 			got := captureJSON(mock, "POST", proposalsURL, http.StatusCreated, proposal(api.ChangeProposalStatePendingReview, 1))
-			if _, _, err := run(t, append([]string{"alert", "propose", "9", "--action", "not_anomaly"}, tc.args...)...); err != nil {
+			if _, _, err := run(t, append([]string{"alert", "propose", "9", "--action", "ignore_issue_for_value"}, tc.args...)...); err != nil {
 				t.Fatalf("propose: %v", err)
 			}
 			if v, present := (*got)["note"]; !present || v != tc.want {
@@ -36,7 +36,7 @@ func TestProposeNoteIsSent(t *testing.T) {
 // and both edit flags at once are bad usage with no request.
 func TestNoteFlagsRefuseBeforeAnyRequest(t *testing.T) {
 	for name, args := range map[string][]string{
-		"propose blank":        {"warning", "propose", "55", "--action", "not_anomaly", "--note", "   "},
+		"propose blank":        {"alert", "propose", "55", "--action", "ignore_issue_for_value", "--note", "   "},
 		"propose with dry-run": {"alert", "propose", "9", "--action", "map_value", "--dry-run", "--note", "why"},
 		"edit blank":           {"change-proposal", "edit", proposalID.String(), "--note", ""},
 		"edit both flags":      {"change-proposal", "edit", proposalID.String(), "--note", "why", "--remove-note"},
