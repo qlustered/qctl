@@ -34,6 +34,10 @@ and how many block the draft migration. Suggestions you cannot read are shown
 as unavailable. Review their parameters with:
   qctl get rule-suggestions <table> --show-params
 
+The header adds "Empty fields:" for headers the profiled files have no values
+for, which the draft leaves out, and "Not inferred:" for draft fields added as
+nullable Text with no values seen; -v flags those rows type_not_inferred.
+
 While the table's key columns can still be chosen on its migration, the
 header adds "Key step:" and "Key columns:" and a key candidates table
 follows it: each suggested key set's DUPLICATE, IDENTICAL and BLANK row

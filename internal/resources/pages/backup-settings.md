@@ -44,6 +44,7 @@ signature: cdadb16
 - a string field under `spec`, including a credential, reads an environment variable when its entire value is `${VAR}`; every other value keeps its dollar signs literally.
 - `--search` matches bucket or backup type and rejects a query shorter than three characters locally; `describe backup-settings <id>` likewise rejects a non-positive or non-numeric ID before any API request.
 - there is no `delete backup-settings` command; the CLI exposes only `apply`, `get`, and `describe` for this resource.
+- `get backup-settings` and `describe backup-settings` need `backup:list`, and `apply -f BackupSettings` needs it and `backup:restore`. The `agent` and `external` roles hold neither, so an agent gets 403 (exit 4) from all three; `member`, `editor` and `read_only` can list and describe backup settings, and only `admin` and `ops` can create or change them. An agent that needs a backup settings ID for a new table copies `spec.backup_settings_id` from an existing table's `qctl get table <table> -o yaml`, or asks a person whose role can list them. [backend]
 
 ## SEE ALSO
 

@@ -114,7 +114,7 @@ The table can be given as a positional argument (ID or name), or via
 
 Use --show-params to add proposed parameters to the table, or select params
 with --columns. This reads each displayed suggestion's full detail.
-Use -o json|yaml for the compact list response; --show-params is inert there
+Use -o json|yaml for a List of the compact rows; --show-params is inert there
 and under -o name. For full structured parameters, describe one suggestion.
 
 Resolve a pending suggestion with:
@@ -181,7 +181,7 @@ func runRuleSuggestions(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	return printRuleSuggestions(cmd, ctx, list, opts.Page, params)
+	return printRuleSuggestions(cmd, ctx, list, opts, params)
 }
 
 func wantsSuggestionParams(cmd *cobra.Command) bool {
@@ -275,16 +275,15 @@ func kindOf(showKind bool, s rule_suggestions.SuggestionTiny) string {
 	return "edit"
 }
 
-func printRuleSuggestions(cmd *cobra.Command, ctx *cmdutil.CommandContext, list *rule_suggestions.SuggestionList, page int, params map[string]string) error {
-	if cmd.Flags().Changed("output") {
-		outputFormat, _ := cmd.Flags().GetString("output")
-		switch outputFormat {
-		case "json", "yaml": //nolint:goconst // Keep output format handling local to this command.
-			return output.WriteRaw(cmd.OutOrStdout(), outputFormat, list)
-		}
+func printRuleSuggestions(cmd *cobra.Command, ctx *cmdutil.CommandContext, list *rule_suggestions.SuggestionList, opts rule_suggestions.ListOptions, params map[string]string) error {
+	lp := listPage{noun: "rule suggestions", page: &opts.Page, limit: &opts.Limit,
+		total: list.TotalRows, more: list.Next != nil}
+	if format, _ := cmd.Flags().GetString("output"); format == string(output.FormatJSON) || format == string(output.FormatYAML) {
+		return printListPage(cmd, list.Results, lp, func(data any) error {
+			return output.WriteRaw(cmd.OutOrStdout(), format, data)
+		})
 	}
-	// --show-kind is inert for -o json|yaml|name, which emit the raw response,
-	// matching how those formats already ignore --columns.
+	// --show-kind is inert for -o name, which prints only ids.
 	showKind := false
 	if requested, _ := cmd.Flags().GetBool("show-kind"); requested {
 		if format, _ := cmd.Flags().GetString("output"); format != "name" { //nolint:goconst // Keep output format handling local to this command.
@@ -324,11 +323,7 @@ func printRuleSuggestions(cmd *cobra.Command, ctx *cmdutil.CommandContext, list 
 	if showParams, _ := cmd.Flags().GetBool("show-params"); showParams {
 		defaultColumns += ",params"
 	}
-	if err := tableui.PrintFromCmd(cmd, rows, defaultColumns); err != nil {
-		return err
-	}
-	if list.Next != nil {
-		fmt.Fprintf(cmd.ErrOrStderr(), "Showing %d results. More available: use --page %d.\n", len(list.Results), page+1)
-	}
-	return nil
+	return printListPage(cmd, rows, lp, func(data any) error {
+		return tableui.PrintFromCmd(cmd, data, defaultColumns)
+	})
 }

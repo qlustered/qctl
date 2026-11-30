@@ -791,8 +791,13 @@ func TestQuickCreateSeesEveryManifestField(t *testing.T) {
 			field := reflect.ValueOf(&manifest.Spec).Elem().Field(i)
 			field.Set(nonQuickCreateValue(t, f.Type))
 
+			key := "spec." + tagKey(f.Tag.Get("yaml"), f.Name)
 			if canUseQuickCreate(manifest) {
-				t.Errorf("a manifest that sets spec.%s still takes the quick-create path, which cannot carry it: apply would report success over a create that dropped the value. Add it to canUseQuickCreate", tagKey(f.Tag.Get("yaml"), f.Name))
+				t.Errorf("a manifest that sets %s still takes the quick-create path, which cannot carry it: apply would report success over a create that dropped the value. Add it to fullCreateKeys", key)
+			}
+			// diff and apply print these keys as the reason for the full create.
+			if got := fullCreateKeys(manifest.Spec); !reflect.DeepEqual(got, []string{key}) {
+				t.Errorf("fullCreateKeys = %q, want [%s]: the create-path line would name the wrong key", got, key)
 			}
 		})
 	}

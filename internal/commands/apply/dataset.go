@@ -29,6 +29,11 @@ This command creates a new table if it doesn't exist, or updates an existing one
 when the name matches. The operation is idempotent - running it multiple times
 with the same file produces the same result.
 
+A create prints its path first: the quick create for a manifest holding only
+the required keys, data_loading_process and table_kinds, else the full create,
+naming the keys that chose it. A full create's settings model starts from other
+defaults: qctl explain table --grep "full create".
+
 SCHEMA
 ======
 For the complete schema with all field types, descriptions, and constraints, run:
@@ -116,7 +121,9 @@ func applyTable(cmd *cobra.Command, doc manifestDoc) (*applyResult, error) {
 		return nil, fmt.Errorf("failed to prepare dataset apply: %w", err)
 	}
 
-	if !plan.IsCreate() {
+	if plan.IsCreate() {
+		fmt.Fprint(humanOut(cmd), plan.DescribeCreatePath())
+	} else {
 		changes := plan.Changes()
 		if len(changes) == 0 {
 			return printTableApplyResult(cmd, &datasets.ApplyResult{

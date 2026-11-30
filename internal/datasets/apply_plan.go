@@ -41,8 +41,45 @@ type TableApplyPlan struct {
 	changes     []TableFieldChange
 }
 
+// The create endpoints a Table apply sends, as CreatePath names them.
+const (
+	CreatePathQuick = "quick"
+	CreatePathFull  = "full"
+)
+
 // IsCreate reports whether applying the plan creates a new table.
 func (p *TableApplyPlan) IsCreate() bool { return p != nil && p.existing == nil }
+
+// CreatePath is CreatePathQuick for a plan that creates through
+// POST /orgs/{organization_id}/datasets/quick, CreatePathFull for one that
+// creates through POST /orgs/{organization_id}/datasets, and "" for an update.
+func (p *TableApplyPlan) CreatePath() string {
+	switch {
+	case !p.IsCreate():
+		return ""
+	case p.quickCreate != nil:
+		return CreatePathQuick
+	default:
+		return CreatePathFull
+	}
+}
+
+// DescribeCreatePath returns the lines diff and apply print about a create
+// plan's endpoint, each ending in a newline, or "" for an update. A full create
+// names the manifest keys that chose it.
+func (p *TableApplyPlan) DescribeCreatePath() string {
+	switch p.CreatePath() {
+	case CreatePathQuick:
+		return "Create path: quick create (POST /orgs/{organization_id}/datasets/quick)\n"
+	case CreatePathFull:
+		return "Create path: full create (POST /orgs/{organization_id}/datasets), because the manifest sets " +
+			strings.Join(fullCreateKeys(p.manifest.Spec), ", ") + "\n" +
+			"Note: a full create gives each spec.settings_model key the manifest leaves out another default than a " +
+			"quick create does, date formats among them: qctl explain table --grep \"full create\"\n"
+	default:
+		return ""
+	}
+}
 
 // Existing returns the table snapshot the update plan was built from. It is nil
 // for a create plan.
@@ -257,11 +294,12 @@ func (c *Client) ApplyPrepared(accessToken string, plan *TableApplyPlan) (*Apply
 			return nil, fmt.Errorf("table created, but %w", err)
 		}
 		return &ApplyResult{
-			Status:  "applied",
-			Name:    created.Name,
-			ID:      created.ID,
-			Action:  "created",
-			Message: "table created successfully",
+			Status:     "applied",
+			Name:       created.Name,
+			ID:         created.ID,
+			Action:     "created",
+			Message:    "table created successfully",
+			CreatePath: plan.CreatePath(),
 		}, nil
 	}
 

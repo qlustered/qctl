@@ -110,7 +110,7 @@ func TestApplyShortTableManifestCreatesQuicklyAndReappliesUnchanged(t *testing.T
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			outputs := applyShortTableManifestTwice(t, tc.args, tc.process)
-			for i, want := range []string{"table/orders created\n", "table/orders unchanged\n"} {
+			for i, want := range []string{quickCreatePath + "table/orders created\n", "table/orders unchanged\n"} {
 				if outputs[i] != want {
 					t.Errorf("apply %d output = %q, want %q", i+1, outputs[i], want)
 				}
@@ -325,7 +325,8 @@ spec:
 	if received.DestinationID != 3 {
 		t.Fatalf("expected destination_id 3, got %d", received.DestinationID)
 	}
-	if stdout.String() != "table/orders created\n" {
+	if stdout.String() != fullCreatePath("spec.schema_name", "spec.migration_policy", "spec.backup_key_format",
+		"spec.max_retry_count", "spec.max_tries_to_fix_json")+"table/orders created\n" {
 		t.Fatalf("unexpected output: %s", stdout.String())
 	}
 }
@@ -379,7 +380,7 @@ spec:
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("apply table --yes should succeed, got %v", err)
 	}
-	if stdout.String() != "table/orders created\n" {
+	if stdout.String() != fullCreatePath("spec.schema_name", "spec.migration_policy")+"table/orders created\n" {
 		t.Fatalf("unexpected output: %s", stdout.String())
 	}
 }
@@ -547,7 +548,7 @@ status:
 		t.Fatalf("apply table with status section should succeed, got: %v", err)
 	}
 
-	if stdout.String() != "table/orders created\n" {
+	if stdout.String() != fullCreatePath("spec.schema_name", "spec.migration_policy")+"table/orders created\n" {
 		t.Fatalf("unexpected output: %s", stdout.String())
 	}
 }
@@ -716,7 +717,7 @@ spec:
 	}
 
 	if got := stdout.String(); strings.ContainsRune(got, '\x1b') ||
-		got != `table/orders\x1b[31m created`+"\n" {
+		got != fullCreatePath("spec.schema_name", "spec.migration_policy")+`table/orders\x1b[31m created`+"\n" {
 		t.Errorf("server name was not sanitized: %q", got)
 	}
 }
@@ -818,5 +819,69 @@ spec:
 	}
 	if got := body.SettingsModel.DefaultValueForFieldWhenCastingError["account_id"]; got != big {
 		t.Errorf("settings_model.default_value_for_field_when_casting_error.account_id = %v, want %s", got, big)
+	}
+}
+
+// quickCreatePath and fullCreatePath are the lines apply prints before a
+// table create's result.
+const quickCreatePath = "Create path: quick create (POST /orgs/{organization_id}/datasets/quick)\n"
+
+func fullCreatePath(keys ...string) string {
+	return "Create path: full create (POST /orgs/{organization_id}/datasets), because the manifest sets " +
+		strings.Join(keys, ", ") + "\n" +
+		"Note: a full create gives each spec.settings_model key the manifest leaves out another default than a " +
+		"quick create does, date formats among them: qctl explain table --grep \"full create\"\n"
+}
+
+// Under -o json the create-path line is prose, so it moves to stderr, and the
+// result document carries the path as create_path.
+func TestApplyTableCreateJSONCarriesCreatePath(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	defer env.Cleanup()
+	mock := testutil.NewMockAPIServer()
+	defer mock.Close()
+	env.SetupConfigWithOrg(mock.URL(), "test@example.com", testOrgID)
+	endpointKey, _ := config.NormalizeEndpointKey(mock.URL())
+	env.SetupCredential(endpointKey, testOrgID, "token")
+
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, datasets.DatasetsPage{
+			Results: []datasets.DatasetTiny{}, Page: testutil.IntPtr(1), TotalRows: testutil.IntPtr(0),
+		})
+	})
+	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/datasets/quick", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, map[string]any{"id": 1, "data_source_model_id": 7})
+	})
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, sampleDatasetFullForApply())
+	})
+	path := env.CreateFile("short-table.yaml", `apiVersion: qluster.ai/v1
+kind: Table
+metadata:
+  name: orders
+spec:
+  destination_id: 3
+  database_name: analytics
+  table_name: orders
+  backup_settings_id: 1
+`)
+
+	root := setupApplyRoot()
+	var stdout, stderr bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	root.SetArgs([]string{"apply", "-f", path, "-o", "json"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	var result map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%s", err, stdout.String())
+	}
+	if result["create_path"] != "quick" || result["action"] != "created" {
+		t.Errorf("result = %v, want action created and create_path quick", result)
+	}
+	if !strings.Contains(stderr.String(), quickCreatePath) {
+		t.Errorf("stderr = %q, want the create-path line", stderr.String())
 	}
 }

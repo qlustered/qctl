@@ -66,16 +66,77 @@ func TestBuildSchemaOverrides_OverlayKeepsUnstatedLiveProperties(t *testing.T) {
 	if got["is_nullable"] != true {
 		t.Errorf("is_nullable = %v, want true carried over from live; a minimal delta would drop the nullability override", got["is_nullable"])
 	}
-	args, _ := got["args"].([]int)
-	if len(args) != 1 || args[0] != 64 {
-		t.Errorf("args = %v, want [64] carried over from live", got["args"])
-	}
 	if got["display_decimals"] != 0 {
 		t.Errorf("display_decimals = %v, want 0 carried over from live; a minimal delta would drop the display override", got["display_decimals"])
 	}
-	if len(changes) != 1 || changes[0].Field != "amount" || len(changes[0].Props) != 1 ||
-		changes[0].Props[0].Property != "type" {
-		t.Errorf("only the stated, differing property is a change; got %+v", changes)
+	if len(changes) != 1 || changes[0].Field != "amount" || len(changes[0].Props) != 2 ||
+		changes[0].Props[0].Property != "type" || changes[0].Props[1].Property != "args" {
+		t.Errorf("want the stated type change and the args the retype leaves behind; got %+v", changes)
+	}
+}
+
+// A retype does not carry live's args onto the new type: they sized the old
+// one, and String(265) -> Date sent as Date [265] is DDL Postgres refuses. The
+// block's own args win; an omitted args sends none and previews as "default".
+func TestBuildSchemaOverrides_RetypeDropsLiveArgs(t *testing.T) {
+	cases := []struct {
+		name     string
+		body     string
+		wantArgs any // nil: no args key in the override
+		wantProp *SchemaPropChange
+	}{
+		{"retype without args sends none", "    amount:\n      type: Date\n", nil,
+			&SchemaPropChange{Property: "args", Old: "[64]", New: "default"}},
+		{"args: null on a retype reads as omitted", "    amount:\n      type: Date\n      args: null\n", nil,
+			&SchemaPropChange{Property: "args", Old: "[64]", New: "default"}},
+		{"retype with its own args sends them", "    amount:\n      type: Decimal\n      args: [12, 4]\n", []int{12, 4},
+			&SchemaPropChange{Property: "args", Old: "[64]", New: "[12,4]"}},
+		{"same type keeps live args", "    amount:\n      type: String\n      is_nullable: false\n", []int{64}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			overrides, changes, err := BuildSchemaOverrides(schemaDetailFixture(), specFromYAML(t, tc.body), "f.yaml")
+			if err != nil {
+				t.Fatalf("translate: %v", err)
+			}
+			got, ok := overrides["amount"].(map[string]any)
+			if !ok {
+				t.Fatalf("amount override = %T, want map[string]any", overrides["amount"])
+			}
+			args, present := got["args"]
+			if tc.wantArgs == nil {
+				if present {
+					t.Errorf("args = %v, want no args key: live's args sized the old type", args)
+				}
+			} else if !reflect.DeepEqual(args, tc.wantArgs) {
+				t.Errorf("args = %#v, want %#v", args, tc.wantArgs)
+			}
+			var gotProp *SchemaPropChange
+			for _, c := range changes {
+				for i := range c.Props {
+					if c.Props[i].Property == "args" {
+						gotProp = &c.Props[i]
+					}
+				}
+			}
+			if !reflect.DeepEqual(gotProp, tc.wantProp) {
+				t.Errorf("args change = %+v, want %+v", gotProp, tc.wantProp)
+			}
+		})
+	}
+}
+
+// The preview names the args a retype leaves behind, so diff -f shows them
+// before apply sends the type change without them.
+func TestFormatSchemaFieldChanges_RetypeShowsArgsGoingToDefault(t *testing.T) {
+	_, changes, err := BuildSchemaOverrides(schemaDetailFixture(), specFromYAML(t, "    amount:\n      type: Date\n"), "f.yaml")
+	if err != nil {
+		t.Fatalf("translate: %v", err)
+	}
+	got := FormatSchemaFieldChanges(changes, "")
+	want := "amount:\n  type: String → Date\n  args: [64] → default\n"
+	if got != want {
+		t.Errorf("preview =\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -708,7 +769,7 @@ func TestBuildSchemaOverrides_IsDeletedRefusalNamesOthersAndTheWayOut(t *testing
 		// lands in props alongside type.
 		{
 			name:    "is_deleted newly set on a live column",
-			body:    "    currency:\n      type: Decimal\n      is_deleted: true\n",
+			body:    "    currency:\n      type: Decimal\n      args: [3]\n      is_deleted: true\n",
 			want:    []string{removeTheLine, "To delete the column: state `is_deleted: true`"},
 			notWant: []string{unDeleteFirst, removingIsRefused},
 		},
@@ -864,7 +925,7 @@ func TestBuildSchemaOverrides_DeletedColumnTakesOnlyARestore(t *testing.T) {
 		// nothing, so nothing is sent for the live column beside it either.
 		{"a deleted column's edit beside a live column's edit", schemaDetailFixture(),
 			"    amount:\n      type: Decimal\n    legacy:\n      type: Text\n",
-			[]string{"spec.fields.legacy (f.yaml) changes type on a deleted column"}},
+			[]string{"spec.fields.legacy (f.yaml) changes type, args on a deleted column"}},
 	}
 	for _, tc := range refused {
 		t.Run("refused/"+tc.name, func(t *testing.T) {

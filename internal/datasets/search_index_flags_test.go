@@ -146,7 +146,7 @@ func TestBuildSchemaOverrides_IndexFlagsTheBackendSets(t *testing.T) {
 		wantProps         []string
 	}{
 		{"a retype between trigram types keeps the emitted line",
-			"    name:\n      type: Integer\n      trgm_indexed: true\n", "name", []string{"type"}},
+			"    name:\n      type: Integer\n      trgm_indexed: true\n", "name", []string{"type", "args"}},
 		{"indexed false on a type the backend leaves alone",
 			"    code:\n      type: String\n      args: [8]\n      indexed: false\n", "code", []string{"indexed"}},
 		{"a retype off a forced-index type keeps a stated indexed true",

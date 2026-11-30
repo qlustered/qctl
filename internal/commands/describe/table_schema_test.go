@@ -696,3 +696,43 @@ func TestDescribeTableSchema_StructuredKeyFields(t *testing.T) {
 		}
 	}
 }
+
+// describeSchemaNoValuesJSON is the draft fixture with one header left out for
+// having no values and one added field whose type was not inferred.
+var describeSchemaNoValuesJSON = strings.NewReplacer(
+	`"fields": {`, `"empty_fields": ["cat_event_code"],
+  "fields": {`,
+	`"notable_values": ["1.50", "99.99"]`, `"notable_values": ["1.50", "99.99"], "type_not_inferred": true`,
+).Replace(describeSchemaDraftJSON)
+
+func TestDescribeTableSchema_FieldsWithoutValues(t *testing.T) {
+	out, err := runDescribeTableSchemaServing(t, describeSchemaNoValuesJSON, "table-schema", "42", "-v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Empty fields: cat_event_code (no values in the file; left out of the draft)",
+		"Not inferred: amount (no values seen; type not inferred, added as nullable Text)",
+		"type_not_inferred",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q; got:\n%s", want, out)
+		}
+	}
+
+	for _, format := range []string{"json", "yaml"} {
+		out, err := runDescribeTableSchemaServing(t, describeSchemaNoValuesJSON, "table-schema", "42", "-o", format)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload := structuredPayload(t, format, out)
+		if got, _ := payload["empty_fields"].([]any); len(got) != 1 || got[0] != "cat_event_code" {
+			t.Errorf("%s empty_fields = %v, want [cat_event_code]", format, payload["empty_fields"])
+		}
+		fields, _ := payload["fields"].(map[string]any)
+		amount, _ := fields["amount"].(map[string]any)
+		if amount["type_not_inferred"] != true {
+			t.Errorf("%s fields.amount.type_not_inferred = %v, want true", format, amount["type_not_inferred"])
+		}
+	}
+}

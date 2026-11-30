@@ -287,8 +287,8 @@ func TestTheClaudeCodeTreeIsOneFileAndCarriesNoAgentPolicy(t *testing.T) {
 // changing the pin here in the same commit.
 func TestEachTargetsBundledVersionIsPinned(t *testing.T) {
 	pins := map[Target]string{
-		TargetCodex:      "d47a86b92a7e",
-		TargetClaudeCode: "fecd3ca1287e",
+		TargetCodex:      "a7bc0ab78931",
+		TargetClaudeCode: "c425147f1372",
 	}
 	for _, target := range Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -375,8 +375,8 @@ func TestSkillFrontmatter(t *testing.T) {
 			if len([]rune(desc)) > 1024 {
 				t.Error("description exceeds the host's 1024-character routing limit")
 			}
-			if len(skillBody(t, target)) > 7*1024 {
-				t.Error("SKILL.md body exceeds the 7 KiB operating-policy budget")
+			if len(skillBody(t, target)) > 10*1024 {
+				t.Error("SKILL.md body exceeds the 10 KiB operating-policy budget")
 			}
 			for key := range front {
 				if key != "name" && key != "description" {

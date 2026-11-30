@@ -75,7 +75,7 @@ spec:
 	if received.Name != "orders" {
 		t.Fatalf("expected name orders, got %s", received.Name)
 	}
-	if stdout.String() != "table/orders created\n" {
+	if stdout.String() != fullCreatePath("spec.schema_name", "spec.migration_policy")+"table/orders created\n" {
 		t.Fatalf("unexpected output: %s", stdout.String())
 	}
 }

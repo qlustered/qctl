@@ -32,13 +32,29 @@ spec:
 ```
 
 Required `spec` fields: `destination_id`, `database_name`, `table_name`,
-`backup_settings_id`. This short form uses quick create; the server supplies
-`schema_name`, `migration_policy`, and `data_loading_process` defaults. You can
-set `data_loading_process` to `append`, `append_skip_identical_rows`, or `mirror` while
-still using quick create. If you set other fields on a new table, include all
-three of `schema_name`, `migration_policy`, and `data_loading_process` for a
-full create. On an existing table, leaving them out keeps the current values.
-More optional fields exist — discover them with the schema commands below.
+`backup_settings_id`. This short form takes the **quick create**, the create
+the web app's new-table wizard sends: the server supplies `schema_name`,
+`migration_policy` and the settings model. `data_loading_process` (`append`,
+`append_skip_identical_rows` or `mirror`) and `table_kinds` keep a manifest on
+the quick create.
+
+Any other `spec` key on a new table, `spec.settings_model.key_columns` alone
+included, takes the **full create** instead. It needs all three of
+`schema_name`, `migration_policy` and `data_loading_process`, and its settings
+model starts from other defaults than the quick create's, date formats among
+them (`qctl explain table --grep "full create"`). Diff and apply print the
+path a create takes and the keys that chose it.
+
+To keep the quick create's defaults, create the table from the short form and
+apply the other settings afterwards as an update, leaving out `schema_name`,
+which cannot change. Key columns are best chosen in the first schema review
+(`qctl guide onboard-series --section "first schema review"`). On an existing table,
+leaving a key out keeps its current value. More optional fields exist —
+discover them with the schema commands below.
+
+The destination and backup-settings IDs come from `qctl get destinations` and
+`qctl get backup-settings`, which the `agent` role cannot list (exit 4): copy them from
+an existing table's `qctl get table <table> -o yaml`, or ask a person.
 
 ## 2. Discover the full schema
 
@@ -64,9 +80,10 @@ qctl apply -f table-orders.yaml --yes
 ```
 
 Applying ends with one line naming the table and what happened to it. The
-first apply creates the table:
+first apply creates the table, after a line naming the create path:
 
 ```
+Create path: quick create (POST /orgs/{organization_id}/datasets/quick)
 table/orders created
 ```
 
@@ -90,6 +107,7 @@ A new table has no data yet. Feed it one of two ways:
 
 - `qctl guide manage-files` — upload a file into the table.
 - `qctl guide connect-sources` — connect a bucket, SFTP server or URL the table pulls files from.
+- `qctl guide onboard-series` — make the table the template of a table series with one intake per sender.
 
 Then:
 

@@ -3,6 +3,15 @@
 User-facing changes in each qctl release. A release `X.Y.Z` supports the
 Qluster server minor `X.Y`.
 
+## 2.142.0
+
+For Qluster server 2.142.
+
+- TableSchema apply: a type change sends no args the block does not state
+- get rule-suggestions: print the List envelope under -o json|yaml
+- describe table-schema: show headers left out for having no values and fields with no inferred type
+- Skill and guides: teach agents the Cosmosview workflows (series, per-sender intakes, first schema review); diff/apply name the Table create path
+
 ## 2.141.0
 
 For Qluster server 2.141.

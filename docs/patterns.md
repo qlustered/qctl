@@ -206,6 +206,7 @@ Re-stamp after adding or renaming a command:
 discover-capabilities      Start here: find the command, resource or guide for a task
 check-inbox                Read and clear your notification inbox
 onboard-table              Create or update a table (dataset) from a manifest
+onboard-series             Set up a table series: one intake per sender, first review, history and live periods
 standard-field-vocabulary  Define standard fields, tag tables and columns, find matching rules
 manage-files               Upload a file, follow its first ingest, download or ignore it
 connect-sources            Connect a cloud storage bucket as a data source and ingest from it

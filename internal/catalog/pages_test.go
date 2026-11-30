@@ -848,8 +848,8 @@ func TestEveryResourceHasAGuideOrAReason(t *testing.T) {
 
 // TestGuideCountMatchesThePlan pins the number of shipped guides.
 func TestGuideCountMatchesThePlan(t *testing.T) {
-	if got := len(guide.TopicNames()); got != 29 {
-		t.Errorf("%d guide topics, want 29", got)
+	if got := len(guide.TopicNames()); got != 30 {
+		t.Errorf("%d guide topics, want 30", got)
 	}
 }
 

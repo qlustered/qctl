@@ -187,6 +187,11 @@ func TestDiffTableCreateShowsAbsentValuesAndDoesNotPost(t *testing.T) {
 		`metadata.name: <absent> → "orders"`,
 		"spec.destination_id: <absent> → 3",
 		`spec.database_name: <absent> → "analytics"`,
+		// data_loading_process: append fits the quick create, so it is not named.
+		"Create path: full create (POST /orgs/{organization_id}/datasets), because the manifest sets " +
+			"spec.schema_name, spec.migration_policy, spec.max_retry_count\n",
+		"Note: a full create gives each spec.settings_model key the manifest leaves out another default than a quick create does",
+		`qctl explain table --grep "full create"`,
 	} {
 		if !strings.Contains(stdout, line) {
 			t.Errorf("create diff is missing %q:\n%s", line, stdout)
@@ -226,6 +231,12 @@ spec:
 	}
 	if strings.Contains(stdout, "spec.schema_name:") || strings.Contains(stdout, "spec.migration_policy:") || strings.Contains(stdout, "spec.data_loading_process:") {
 		t.Errorf("diff shows fields the manifest omitted:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "\nCreate path: quick create (POST /orgs/{organization_id}/datasets/quick)\n\nrequest body:\n") {
+		t.Errorf("diff does not name the quick create before the request body:\n%s", stdout)
+	}
+	if strings.Contains(stdout, "full create") {
+		t.Errorf("a quick create diff mentions the full create:\n%s", stdout)
 	}
 	_, rawBody, ok := strings.Cut(stdout, "request body:\n")
 	if !ok {

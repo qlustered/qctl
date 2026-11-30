@@ -133,6 +133,7 @@ func SchemaFieldsToDisplay(detail *TableSchemaDetail) []SchemaFieldDisplay {
 				tags.TagPair{Label: "trgm_indexed", Active: def.TrgmIndexed != nil && *def.TrgmIndexed},
 				tags.TagPair{Label: "deleted", Active: def.IsDeleted != nil && *def.IsDeleted},
 				tags.TagPair{Label: "rule_output", Active: ruleOutputOwner(def) != ""},
+				tags.TagPair{Label: "type_not_inferred", Active: info.TypeNotInferred != nil && *info.TypeNotInferred},
 			)
 		}
 		rows = append(rows, row)
@@ -196,6 +197,12 @@ func FormatSchemaHeader(detail *TableSchemaDetail) string {
 	}
 	fmt.Fprintf(&b, "%-13s %s (%s)\n", "State:", detail.State, confirmed)
 	fmt.Fprintf(&b, "%-13s %s\n", "Fields:", formatDiffSummary(detail))
+	if names := emptyFieldsLeftOut(detail); len(names) > 0 {
+		fmt.Fprintf(&b, "%-13s %s (no values in the file; left out of the draft)\n", "Empty fields:", keyColumnsCell(names))
+	}
+	if names := typeNotInferredFields(detail); len(names) > 0 {
+		fmt.Fprintf(&b, "%-13s %s (no values seen; type not inferred, added as nullable Text)\n", "Not inferred:", keyColumnsCell(names))
+	}
 	fmt.Fprintf(&b, "%-13s %s\n", "Created:", timeutil.FormatRelative(detail.CreatedAt))
 	fmt.Fprintf(&b, "%-13s %s\n", "Updated:", timeutil.FormatRelative(detail.UpdatedAt))
 	b.WriteString(formatKeyHeader(detail))
@@ -215,6 +222,35 @@ func formatDiffSummary(detail *TableSchemaDetail) string {
 		intPtrValue(detail.DiffSummary.AddedCount),
 		intPtrValue(detail.DiffSummary.ModifiedCount),
 		intPtrValue(detail.DiffSummary.RemovedCount))
+}
+
+// emptyFieldsLeftOut returns, sorted, the names in empty_fields that the
+// draft carries no definition for.
+func emptyFieldsLeftOut(detail *TableSchemaDetail) []string {
+	if detail.EmptyFields == nil {
+		return nil
+	}
+	var names []string
+	for _, name := range *detail.EmptyFields {
+		if info, ok := detail.Fields[name]; ok && info.New != nil {
+			continue
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// typeNotInferredFields returns, sorted, the fields flagged type_not_inferred.
+func typeNotInferredFields(detail *TableSchemaDetail) []string {
+	var names []string
+	for name, info := range detail.Fields {
+		if info.TypeNotInferred != nil && *info.TypeNotInferred {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 func intPtrValue(p *int) int {

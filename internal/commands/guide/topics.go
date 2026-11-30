@@ -41,6 +41,12 @@ var topics = []topic{
 		File:    "topics/onboard-table.md",
 	},
 	{
+		Name:    "onboard-series",
+		Summary: "Set up a table series: one intake per sender, first review, history and live periods",
+		File:    "topics/onboard-series.md",
+		Aliases: []string{"table-series-setup", "per-sender-intakes"},
+	},
+	{
 		Name:    "standard-field-vocabulary",
 		Summary: "Define standard fields, tag tables and columns, find matching rules",
 		File:    "topics/standard-field-vocabulary.md",

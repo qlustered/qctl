@@ -19,6 +19,7 @@ import (
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/testutil"
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 )
 
 func TestGetRuleSuggestionsShowParamsReadsOnlyTheSelectedPage(t *testing.T) {
@@ -345,26 +346,80 @@ func TestGetRuleSuggestionsPaginationHint(t *testing.T) {
 	}
 }
 
-func TestGetRuleSuggestionsRawJSON(t *testing.T) {
-	mock := newRuleSuggestionsTestEnv(t)
-	candidate := sampleSuggestionTiny()
-	yes := true
-	candidate.IsRevalidationCandidate = &yes
-	mock.RegisterHandler("GET", "/api/orgs/"+suggestionsTestOrgID+"/datasets/8/rule-suggestions",
-		func(w http.ResponseWriter, r *http.Request) {
-			testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
-				Results: []api.DatasetRuleSuggestionTinySchema{candidate},
+// -o json|yaml print the List envelope every paged get list prints, its
+// items the raw list rows, so a script reads .items[] here as it does for
+// `get table-rules`. The server holds 5 rows and sends 2.
+func TestGetRuleSuggestionsPrintsAList(t *testing.T) {
+	register := func(t *testing.T) {
+		t.Helper()
+		mock := newRuleSuggestionsTestEnv(t)
+		candidate := sampleSuggestionTiny()
+		yes := true
+		candidate.IsRevalidationCandidate = &yes
+		total := 5
+		mock.RegisterHandler("GET", "/api/orgs/"+suggestionsTestOrgID+"/datasets/8/rule-suggestions",
+			func(w http.ResponseWriter, r *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, api.DatasetRuleSuggestionListSchema{
+					Results:   []api.DatasetRuleSuggestionTinySchema{candidate, sampleSuggestionTiny()},
+					TotalRows: &total,
+				})
 			})
-		})
+	}
 
-	out, _, err := runGetRuleSuggestions(t, "--table-id", "8", "-o", "json")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !strings.Contains(out, `"results"`) || !strings.Contains(out, `"instance_name"`) ||
-		!strings.Contains(out, `"is_revalidation_candidate": true`) {
-		t.Errorf("-o json must emit the raw list\n%s", out)
-	}
+	t.Run("json", func(t *testing.T) {
+		register(t)
+		out, errOut, err := runGetRuleSuggestions(t, "--table-id", "8", "--limit", "2", "-o", "json")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		var items []map[string]any
+		decodeListItems(t, []byte(out), &items)
+		if len(items) != 2 {
+			t.Fatalf("items = %d, want 2:\n%s", len(items), out)
+		}
+		if items[0]["instance_name"] == nil || items[0]["is_revalidation_candidate"] != true {
+			t.Errorf("items must be the raw list rows:\n%s", out)
+		}
+		var list struct {
+			Page, Limit, Total *int
+			Results            any
+		}
+		if err := json.Unmarshal([]byte(out), &list); err != nil {
+			t.Fatal(err)
+		}
+		if deref(list.Page) != 1 || deref(list.Limit) != 2 || deref(list.Total) != 5 || list.Results != nil {
+			t.Errorf("page %v limit %v total %v results %v, want 1 2 5 absent:\n%s",
+				deref(list.Page), deref(list.Limit), deref(list.Total), list.Results, out)
+		}
+		assertEnvelopeNextPage(t, []byte(out), errOut, 2)
+	})
+
+	t.Run("yaml", func(t *testing.T) {
+		register(t)
+		out, _, err := runGetRuleSuggestions(t, "--table-id", "8", "--limit", "2", "-o", "yaml")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		var list map[string]any
+		if err := yaml.Unmarshal([]byte(out), &list); err != nil {
+			t.Fatal(err)
+		}
+		if items, _ := list["items"].([]any); list["kind"] != "List" || len(items) != 2 {
+			t.Errorf("-o yaml must print a List of 2 items:\n%s", out)
+		}
+	})
+
+	t.Run("table", func(t *testing.T) {
+		register(t)
+		_, errOut, err := runGetRuleSuggestions(t, "--table-id", "8", "--limit", "2")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		want := "Showing 1-2 of 5 rule suggestions (page 1 of 3). More available: use --page 2 or add filters.\n"
+		if !strings.HasSuffix(errOut, want) {
+			t.Errorf("stderr = %q, want it to end %q", errOut, want)
+		}
+	})
 }
 
 func TestGetRuleSuggestionsShowsDatasetColumns(t *testing.T) {
@@ -793,7 +848,7 @@ func TestGetRuleSuggestionsShowKindLabelsANonPendingCandidate(t *testing.T) {
 }
 
 // Under -o json|yaml|name --show-kind is inert because those formats emit the
-// raw response (which now carries is_revalidation_candidate itself).
+// List of raw rows (which carry is_revalidation_candidate themselves).
 func TestGetRuleSuggestionsShowKindIsInertForStructuredOutput(t *testing.T) {
 	for _, format := range []string{"json", "yaml", "name"} {
 		t.Run(format, func(t *testing.T) {

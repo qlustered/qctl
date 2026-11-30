@@ -63,9 +63,8 @@ before it starts, naming its limit.
 `{kind: List, items, page, limit, total, next_page}`: iterate `.items[]`, and
 pass `next_page` back as `--page` until it is `null`. Under `table` and `name`
 a stderr line says "More available" instead. `get history`, `get
-notifications`, `get rule-suggestions`, `get rule-reviews`, `get
-data-review-groups`, `get change-proposals` and the privilege lists print their
-own paged object.
+notifications`, `get rule-reviews`, `get data-review-groups`, `get
+change-proposals` and the privilege lists print their own paged object.
 
 `name` prints one `kind/<id>` per line (`table/42`). Every argument or id flag
 of that kind takes it back (`--table-id table/42`); a wrong prefix exits 2.

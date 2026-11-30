@@ -45,6 +45,9 @@ func diffTable(cmd *cobra.Command, filePath string) error {
 
 	out := cmd.OutOrStdout()
 	fmt.Fprint(out, datasets.FormatTableFieldChanges(changes, ""))
+	if path := plan.DescribeCreatePath(); path != "" {
+		fmt.Fprint(out, "\n"+path)
+	}
 	for _, request := range []struct {
 		label string
 		body  any

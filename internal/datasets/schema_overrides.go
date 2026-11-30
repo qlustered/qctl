@@ -62,6 +62,10 @@ type SchemaFieldChange struct {
 // null is an omitted line, because unset is not a state the backend gives them
 // a meaning for.
 //
+// One omitted line does not keep the live value: `args` in a block that
+// changes `type`. Live's args sized the old type, so none are sent, and the
+// change list reports args going to "default".
+//
 // WHY THE COMPLETE OVERRIDE AND NOT A DELTA. Two merges run server-side and
 // they are different. merge_schema_overrides
 // (atlas cettings/cettings/controllers/migration_model_controller.py)
@@ -254,12 +258,7 @@ func overlayFieldOverride(name string, f *FieldOverride, live *FieldSchemaDetail
 	}
 	override["type"] = f.Type
 
-	if f.Args != nil {
-		if !equalIntSlices(f.Args, live.Args) {
-			add("args", formatIntSlice(live.Args), formatIntSlice(f.Args))
-		}
-		override["args"] = copyInts(*f.Args)
-	}
+	props = append(props, overlayArgs(override, f, live)...)
 	props = append(props, overlayDisplayDecimals(override, f, live.DisplayDecimals)...)
 	for _, p := range []struct {
 		name  string
@@ -454,6 +453,24 @@ func overlayDisplayDecimals(override map[string]any, f *FieldOverride, live *int
 	}}
 }
 
+// overlayArgs writes the block's stated args to override and reports them when
+// they differ from live. A block that leaves args out and changes the type
+// writes none, since liveOverrideBase left live's out of the base, and reports
+// live's args going to "default".
+func overlayArgs(override map[string]any, f *FieldOverride, live *FieldSchemaDetail) []SchemaPropChange {
+	if f.Args == nil {
+		if live.Args == nil || f.Type == SchemaTypeName(live) {
+			return nil
+		}
+		return []SchemaPropChange{{Property: "args", Old: formatIntSlice(live.Args), New: "default"}}
+	}
+	override["args"] = copyInts(*f.Args)
+	if equalIntSlices(f.Args, live.Args) {
+		return nil
+	}
+	return []SchemaPropChange{{Property: "args", Old: formatIntSlice(live.Args), New: formatIntSlice(f.Args)}}
+}
+
 // displayDecimalsText renders one side of a display_decimals change. Unset is
 // spelled out rather than left as the grid's "-", because a manifest can ask
 // for it: "0 → -" reads like a value the renderer did not have, where
@@ -467,9 +484,9 @@ func displayDecimalsText(n *int) string {
 
 // liveOverrideBase seeds a field's override with live's effective definition,
 // which is what makes the complete override safe to send (see
-// BuildSchemaOverrides). It omits a forced indexed flag when targetType
-// changes: that flag belongs to the old type, and leaving it out lets the
-// backend discard its index method before deriving the new type's flags.
+// BuildSchemaOverrides). When targetType differs from live's type it omits
+// two properties that belong to the old type: its args, and a forced indexed
+// flag, which the backend then discards before deriving the new type's flags.
 //
 // Two writable-looking properties are deliberately NOT copied.
 //
@@ -486,11 +503,11 @@ func displayDecimalsText(n *int) string {
 // every edit of a previously-deleted column into a silent no-op.
 func liveOverrideBase(live *FieldSchemaDetail, targetType string) map[string]any {
 	base := map[string]any{}
-	if live.Args != nil {
+	liveType := SchemaTypeName(live)
+	if live.Args != nil && liveType == targetType {
 		base["args"] = copyInts(*live.Args)
 	}
 	putBool(base, "is_nullable", live.IsNullable)
-	liveType := SchemaTypeName(live)
 	if liveType == targetType || !typeIndexFlags[liveType].forcedIndex {
 		putBool(base, "indexed", live.Indexed)
 	}

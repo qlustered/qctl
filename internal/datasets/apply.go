@@ -21,6 +21,8 @@ type ApplyResult struct {
 	Message string `json:"message,omitempty"`
 	Action  string `json:"action,omitempty"` // "created", "updated" or "unchanged"
 	ID      int    `json:"id,omitempty"`
+	// CreatePath is CreatePathQuick or CreatePathFull on a create, else empty.
+	CreatePath string `json:"create_path,omitempty"`
 }
 
 // GetDatasetByName retrieves a dataset by exact name.
@@ -169,20 +171,37 @@ func (c *Client) createDatasetFull(apiClient *client.Client, body api.DataSetPos
 // Quick create is used when the manifest only contains fields available in
 // DataSetCreateQuickPostRequest.
 func canUseQuickCreate(manifest *TableManifest) bool {
-	spec := manifest.Spec
-
-	// Check if any fields outside of quick create are set
-	// Quick create also carries append, append_skip_identical_rows, or mirror loading process.
-	return !hasNonQuickCreateShapeFields(spec) &&
-		!hasNonQuickCreateTuningFields(spec) &&
-		!hasNonQuickCreateAdvancedFields(spec)
+	return len(fullCreateKeys(manifest.Spec)) == 0
 }
 
-func hasNonQuickCreateShapeFields(spec TableSpec) bool {
-	return spec.SchemaName != "" ||
-		spec.MigrationPolicy != "" ||
-		!quickCreateLoadingProcess(spec.DataLoadingProcess) ||
-		spec.BackupKeyFormat != ""
+// fullCreateKeys lists, as spec.<key> in TableSpec order, the keys spec sets
+// that DataSetCreateQuickPostRequest cannot carry. Quick create carries an
+// unset data_loading_process and append, append_skip_identical_rows or mirror.
+func fullCreateKeys(spec TableSpec) []string {
+	var keys []string
+	add := func(set bool, key string) {
+		if set {
+			keys = append(keys, "spec."+key)
+		}
+	}
+	add(spec.SchemaName != "", "schema_name")
+	add(spec.MigrationPolicy != "", "migration_policy")
+	add(!quickCreateLoadingProcess(spec.DataLoadingProcess), "data_loading_process")
+	add(spec.BackupKeyFormat != "", "backup_key_format")
+	add(spec.CompressionTypeOfBackupData != nil, "compression_type_of_backup_data")
+	add(spec.MaxRetryCount != nil, "max_retry_count")
+	add(spec.MaxTriesToFixJSON != nil, "max_tries_to_fix_json")
+	add(spec.StrictlyOneDatetimeFormatInAColumn != nil, "strictly_one_datetime_format_in_a_column")
+	add(spec.GuessDatetimeFormatInIngestion != nil, "guess_datetime_format_in_ingestion")
+	add(spec.EnableCellMoveSuggestions != nil, "enable_cell_move_suggestions")
+	add(spec.EncryptRawDataDuringBackup != nil, "encrypt_raw_data_during_backup")
+	add(spec.QuarantineRowsUntilApproved != nil, "quarantine_rows_until_approved")
+	add(spec.RemoveOutliersWhenRecommendingNumericValidators != nil, "remove_outliers_when_recommending_numeric_validators")
+	add(spec.ColumnsForEntityResolution != nil, "columns_for_entity_resolution")
+	add(spec.PiiColumns != nil, "pii_columns")
+	add(spec.ModelLabels != nil, "model_labels")
+	add(spec.SettingsModel != nil, "settings_model")
+	return keys
 }
 
 func quickCreateLoadingProcess(process DataLoadingProcess) bool {
@@ -195,25 +214,6 @@ func quickCreateLoadingProcess(process DataLoadingProcess) bool {
 	default:
 		return false
 	}
-}
-
-func hasNonQuickCreateTuningFields(spec TableSpec) bool {
-	return spec.MaxRetryCount != nil ||
-		spec.MaxTriesToFixJSON != nil ||
-		spec.StrictlyOneDatetimeFormatInAColumn != nil ||
-		spec.GuessDatetimeFormatInIngestion != nil
-}
-
-func hasNonQuickCreateAdvancedFields(spec TableSpec) bool {
-	return spec.EnableCellMoveSuggestions != nil ||
-		spec.EncryptRawDataDuringBackup != nil ||
-		spec.QuarantineRowsUntilApproved != nil ||
-		spec.RemoveOutliersWhenRecommendingNumericValidators != nil ||
-		spec.ColumnsForEntityResolution != nil ||
-		spec.PiiColumns != nil ||
-		spec.ModelLabels != nil ||
-		spec.CompressionTypeOfBackupData != nil ||
-		spec.SettingsModel != nil
 }
 
 // manifestToQuickPostRequest converts a TableManifest to DataSetCreateQuickPostRequest.

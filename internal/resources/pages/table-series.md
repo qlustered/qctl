@@ -3,7 +3,7 @@ summary: a named set of tables, one for each explicit reporting period
 aliases:
 kind: TableSeries
 schema: openapi:TableSeriesSchema
-guide: deliverables
+guide: onboard-series
 signature: adfff43
 ---
 

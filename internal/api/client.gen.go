@@ -17170,6 +17170,9 @@ type FieldMigrationInfo struct {
 	Diffs         *[]FieldDiff                   `json:"diffs"`
 	New           *FieldDatabaseDetailDict       `json:"new,omitempty"`
 	NotableValues *FieldNotableValuesForResponse `json:"notable_values,omitempty"`
+
+	// TypeNotInferred Whether this is a draft migration field with no values seen in the profiled files, added as nullable Text without an inferred type.
+	TypeNotInferred *bool `json:"type_not_inferred,omitempty"`
 }
 
 // FieldNameResolutionOperator defines model for FieldNameResolutionOperator.
@@ -18551,7 +18554,10 @@ type MigrationDetailResponse struct {
 	DatasetName string    `json:"dataset_name"`
 
 	// DiffSummary Summary of changes in a migration
-	DiffSummary           MigrationDiffSummary          `json:"diff_summary"`
+	DiffSummary MigrationDiffSummary `json:"diff_summary"`
+
+	// EmptyFields Fields the profiled files have no values for, left out of the draft migration. Empty when there is no draft migration.
+	EmptyFields           *[]string                     `json:"empty_fields,omitempty"`
 	Fields                map[string]FieldMigrationInfo `json:"fields"`
 	IncompatibleOverrides *[]IncompatibleFieldTypesDict `json:"incompatible_overrides"`
 

@@ -376,3 +376,65 @@ func TestFormatSchemaChanges(t *testing.T) {
 		t.Errorf("changes should skip unchanged fields; got:\n%s", out)
 	}
 }
+
+// schemaDetailNoValuesJSON is a draft with two headers left out for having no
+// values, one of which (Cat Event Code) the draft has since gained, and one
+// field added as nullable Text with no values seen.
+const schemaDetailNoValuesJSON = `{
+  "confirmed": false,
+  "created_at": "2026-11-30T10:00:00Z",
+  "updated_at": "2026-11-30T10:00:00Z",
+  "dataset_id": 42,
+  "dataset_name": "claims",
+  "diff_summary": {"added_count": 3, "total_fields": 3},
+  "empty_fields": ["zone_note", "cat_event_code", "adjuster"],
+  "fields": {
+    "claim_id": {"action": "added", "new": {"type": "Integer", "is_nullable": false}, "type_not_inferred": false},
+    "cat_event_code": {"action": "added", "new": {"type": "Text", "is_nullable": true}},
+    "loss_note": {"action": "added", "new": {"type": "Text", "is_nullable": true}, "type_not_inferred": true}
+  },
+  "migration_id": 5,
+  "migration_model_version_id": 9,
+  "settings_model_version_id": 12,
+  "migration_state": "draft_only",
+  "state": "draft"
+}`
+
+func TestFormatSchemaHeader_FieldsWithoutValues(t *testing.T) {
+	out := FormatSchemaHeader(schemaDetailFromJSON(t, schemaDetailNoValuesJSON))
+	for _, want := range []string{
+		"Empty fields: adjuster, zone_note (no values in the file; left out of the draft)\n",
+		"Not inferred: loss_note (no values seen; type not inferred, added as nullable Text)\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("header missing %q; got:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "cat_event_code") {
+		t.Errorf("a name the draft defines is not left out of it; got:\n%s", out)
+	}
+}
+
+func TestFormatSchemaHeader_NoFieldsWithoutValuesPrintsNeitherLine(t *testing.T) {
+	out := FormatSchemaHeader(schemaDetailFromJSON(t, schemaDetailDraftJSON))
+	for _, label := range []string{"Empty fields:", "Not inferred:"} {
+		if strings.Contains(out, label) {
+			t.Errorf("header has %q with nothing to list; got:\n%s", label, out)
+		}
+	}
+}
+
+func TestSchemaFieldsToDisplay_TypeNotInferredFlag(t *testing.T) {
+	flags := map[string]string{}
+	for _, row := range SchemaFieldsToDisplay(schemaDetailFromJSON(t, schemaDetailNoValuesJSON)) {
+		flags[row.Field] = row.Flags
+	}
+	if !strings.Contains(flags["loss_note"], "type_not_inferred") {
+		t.Errorf("loss_note flags = %q, want type_not_inferred", flags["loss_note"])
+	}
+	for _, name := range []string{"claim_id", "cat_event_code"} {
+		if strings.Contains(flags[name], "type_not_inferred") {
+			t.Errorf("%s flags = %q, want no type_not_inferred", name, flags[name])
+		}
+	}
+}
