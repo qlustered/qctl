@@ -63,6 +63,7 @@ func paginatedCommands() []paginatedCommand {
 		{name: "deleted-rows", build: NewDeletedRowsCommand, args: []string{"42"}},
 		{name: "corrected-lines", build: NewCorrectedLinesCommand, args: []string{"311"}},
 		{name: "dropped-lines", build: NewDroppedLinesCommand, args: []string{"311"}},
+		{name: "skipped-total-lines", build: NewSkippedTotalLinesCommand, args: []string{"311"}},
 	}
 }
 

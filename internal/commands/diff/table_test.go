@@ -190,8 +190,6 @@ func TestDiffTableCreateShowsAbsentValuesAndDoesNotPost(t *testing.T) {
 		// data_loading_process: append fits the quick create, so it is not named.
 		"Create path: full create (POST /orgs/{organization_id}/datasets), because the manifest sets " +
 			"spec.schema_name, spec.migration_policy, spec.max_retry_count\n",
-		"Note: a full create gives each spec.settings_model key the manifest leaves out another default than a quick create does",
-		`qctl explain table --grep "full create"`,
 	} {
 		if !strings.Contains(stdout, line) {
 			t.Errorf("create diff is missing %q:\n%s", line, stdout)

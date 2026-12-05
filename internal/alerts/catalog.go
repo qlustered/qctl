@@ -44,14 +44,18 @@ func CatalogNote(entry api.ActionCatalogEntry) string {
 	return b.String()
 }
 
-// ProposeNote is the note under a propose line for an issue of kind noun
-// ("alert" or "warning"). It names the holder when cp is non-nil, because
-// proposing an issue a live proposal holds is refused.
-func ProposeNote(cp *api.ChangeProposalSummarySchema, noun string) string {
+// ProposeNote is the note under a propose line for an issue of kind noun. It
+// names each holder of h, because proposing an issue or row a live proposal
+// holds is refused.
+func ProposeNote(h Holders, noun string) string {
 	note := "    the table's change review policy lets you propose this, not resolve it;\n" +
 		"    an approver applies it\n"
-	if cp != nil {
+	if cp := h.Whole; cp != nil {
 		note += fmt.Sprintf("    refused while change proposal %s holds this %s (409 CHANGE_PROPOSAL_ACTIVE)\n", cp.ID, noun)
+	}
+	for _, cp := range h.Rows {
+		note += fmt.Sprintf("    change proposal %s holds %s of this %s: proposing the whole %s, or one of\n"+
+			"    those rows, is refused (409 CHANGE_PROPOSAL_ACTIVE)\n", cp.ID, RowCount(cp.HeldRowCount), noun, noun)
 	}
 	return note
 }

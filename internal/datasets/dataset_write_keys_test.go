@@ -14,7 +14,7 @@ import (
 // compressionAndLabelsManifest builds a manifest that sets both of the dataset-level keys
 // TableSpec gained for qctl-r4h, on top of the minimum a create needs.
 func compressionAndLabelsManifest() *TableManifest {
-	compression := api.CompressionTypeSnappyStream
+	compression := api.CompressionTypeTgz
 	labels := map[string]string{"cust_email": "Customer Email", "amt": "Amount"}
 
 	return &TableManifest{
@@ -51,7 +51,7 @@ func compressionAndLabelsManifest() *TableManifest {
 // wire types have carried these fields all along, so a struct-level check passes
 // against the version where nothing put a value in them.
 func TestBothNewDatasetKeysReachEveryWriteBody(t *testing.T) {
-	wantCompression := "snappy_stream"
+	wantCompression := "tgz"
 	wantLabels := map[string]any{"cust_email": "Customer Email", "amt": "Amount"}
 
 	bodies := map[string]func(t *testing.T) map[string]any{
@@ -386,5 +386,57 @@ spec:
 	}
 	if !strings.Contains(err.Error(), "spec.pii_columns") {
 		t.Errorf("error = %v, want it to name spec.pii_columns", err)
+	}
+}
+
+func TestMarkedValidValuesDecodeHint(t *testing.T) {
+	const yamlHeader = `apiVersion: qluster.ai/v1
+kind: Table
+metadata: {name: orders}
+spec:
+  settings_model:
+    data_marked_as_valid_for_db_field: `
+	const jsonHeader = `{"apiVersion":"qluster.ai/v1","kind":"Table","metadata":{"name":"orders"},"spec":{"settings_model":{`
+
+	for _, tc := range []struct {
+		name     string
+		manifest string
+		wantHint bool
+		wantOK   bool
+	}{
+		{"legacy YAML", yamlHeader + `{amount: ["1.5"]}`, true, false},
+		{"mixed YAML", yamlHeader + `{42: [{value: "1.5", form: stored}, "N/A"], note: []}`, true, false},
+		{"legacy JSON", jsonHeader + `"data_marked_as_valid_for_db_field":{"amount":["1.5"]}}}}`, true, false},
+		{"current YAML", yamlHeader + `{amount: [{value: "1.5", form: stored}, {value: "N/A", form: as_sent}]}`, false, true},
+		{"current JSON", jsonHeader + `"data_marked_as_valid_for_db_field":{"amount":[{"value":"1.5","form":"stored"}]}}}}`, false, true},
+		{"unknown YAML field", yamlHeader + `{amount: [{value: "1.5", typo: stored}]}`, false, false},
+		{"other string list", jsonHeader + `"null_values":["N/A"],"decimal_field_padding":"wrong"}}}`, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ParseTableManifest([]byte(tc.manifest))
+			if tc.wantOK {
+				if err != nil {
+					t.Fatalf("ParseTableManifest: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("expected a decode error")
+			}
+			hint := strings.Contains(err.Error(), "Hint:")
+			if hint != tc.wantHint {
+				t.Fatalf("decode hint present = %t, want %t (err: %v)", hint, tc.wantHint, err)
+			}
+			if tc.wantHint {
+				if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+					t.Errorf("exit code = %d, want %d", code, qerrors.ExitBadUsage)
+				}
+				for _, detail := range []string{"cannot unmarshal", "spec.settings_model.data_marked_as_valid_for_db_field", "{value, form}", "stored", "as_sent"} {
+					if !strings.Contains(err.Error(), detail) {
+						t.Errorf("error %q does not contain %q", err, detail)
+					}
+				}
+			}
+		})
 	}
 }

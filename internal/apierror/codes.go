@@ -202,6 +202,12 @@ var classifications = map[string]Classification{
 	CodePeriodLocked:         {Hint: staticHint(periodLockedHint)},
 	"PERIOD_HAS_ACTIVE_JOBS": {Hint: staticHint("Wait for the table's active ingestion, worker, deduper and migration jobs to finish before retrying the lock.")},
 
+	// atlas capi/capi/controllers/demo_terms_controller.py
+	// decide_cli_demo_terms_async (403 on a CLI exchange) and
+	// capi/capi/auth/identity.py (401 on a token whose demo_terms_version
+	// claim is not current), both with context {version, url}.
+	CodeDemoTermsRequired: {Hint: demoTermsRequiredHint},
+
 	// atlas capi/capi/controllers/series_period_blockers.py raise_if_blocked,
 	// with context.blockers [{kind, msg, refs}]; raised by the period delete
 	// and recreate routes only.

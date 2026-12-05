@@ -31,7 +31,7 @@ func NewFilesCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "files",
 		Short: "List files (stored items)",
-		Long: `List all files in the current organization. Files are stored items that have been uploaded for ingestion.
+		Long: `List files you can access in the current organization.
 
 Only active files are listed by default. --deleted switches the listing to
 deleted files ONLY: the server filter is exclusive, so active and deleted files

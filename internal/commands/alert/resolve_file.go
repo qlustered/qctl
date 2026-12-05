@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/alerts"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/cmdutil"
@@ -17,6 +18,9 @@ import (
 	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
 	"github.com/spf13/cobra"
 )
+
+// commentThreadIDFlag is the resolve flag that sends comment_thread_id.
+const commentThreadIDFlag = "comment-thread-id"
 
 // resolveInput is the one place the flag matrix is decided, so every refusal
 // is spelled once and every arm downstream can assume a coherent combination.
@@ -40,6 +44,14 @@ type resolveInput struct {
 	set map[string]string
 	// reason is --reason, nil when it was not given.
 	reason *string
+	// commentThreadID is --comment-thread-id, nil when it was not given or
+	// the command has no such flag.
+	commentThreadID *uuid.UUID
+	// uploadFile is --upload-file, "" when it was not given or the command
+	// has no such flag.
+	uploadFile string
+	// uploads reports whether the command has --upload-file.
+	uploads bool
 }
 
 // valueFlag names the first of --row-id, --set and --reason given, "" when
@@ -96,6 +108,7 @@ func (in resolveInput) spec() alerts.AlertResolutionSpec {
 	spec.IDs = in.rowIDs
 	spec.FieldNameToValue = in.set
 	spec.Reason = in.reason
+	spec.CommentThreadID = in.commentThreadID
 	return spec
 }
 
@@ -110,6 +123,9 @@ func resolveInputs(cmd *cobra.Command, args []string) (resolveInput, error) {
 	in.dryRun, _ = cmd.Flags().GetBool("dry-run")
 	failFast, _ := cmd.Flags().GetBool("fail-fast")
 	if err := in.readValueFlags(cmd); err != nil {
+		return in, err
+	}
+	if err := in.checkSuggestionFlag(cmd); err != nil {
 		return in, err
 	}
 
@@ -141,7 +157,8 @@ func resolveInputs(cmd *cobra.Command, args []string) (resolveInput, error) {
 	return in.withAlertID(args[0])
 }
 
-// readValueFlags reads --file-id, the key flags and --comment into in.
+// readValueFlags reads --file-id, the key flags, --comment,
+// --comment-thread-id, --upload-file and the row flags into in.
 func (in *resolveInput) readValueFlags(cmd *cobra.Command) error {
 	if cmd.Flags().Lookup("file-id") != nil {
 		id, _, err := cmdutil.PositiveIDFlag(cmd, "file-id")
@@ -159,6 +176,21 @@ func (in *resolveInput) readValueFlags(cmd *cobra.Command) error {
 			return err
 		}
 		in.comment = &comment
+	}
+	if cmd.Flags().Changed(commentThreadIDFlag) {
+		value, _ := cmd.Flags().GetString(commentThreadIDFlag)
+		id, err := cmdutil.ParseUUIDArg(value, "--"+commentThreadIDFlag)
+		if err != nil {
+			return err
+		}
+		in.commentThreadID = &id
+	}
+	if cmd.Flags().Lookup(uploadFileFlag) != nil {
+		in.uploads = true
+		in.uploadFile, _ = cmd.Flags().GetString(uploadFileFlag)
+		if cmd.Flags().Changed(uploadFileFlag) && in.uploadFile == "" {
+			return qerrors.NewBadUsage("--upload-file names no file: give the path of the file to upload")
+		}
 	}
 	return in.readRowFlags(cmd)
 }
@@ -251,6 +283,13 @@ func (in resolveInput) checkFileFlags() error {
 	case in.valueFlag() != "":
 		return qerrors.NewBadUsagef(
 			"%s cannot be combined with -f: set spec.%s in each document", in.valueFlag(), valueFlagField(in.valueFlag()))
+	case in.commentThreadID != nil:
+		return qerrors.NewBadUsage(
+			"--comment-thread-id cannot be combined with -f: set spec.comment_thread_id in each document")
+	case in.uploadFile != "":
+		return qerrors.NewBadUsage(
+			"--upload-file cannot be combined with -f: a manifest cannot carry a file to upload; " +
+				"use qctl alert resolve <alert-id> --action upload_file_again --upload-file <path>")
 	}
 	return nil
 }
@@ -275,6 +314,12 @@ func (in resolveInput) checkDryRunFlags() error {
 		return qerrors.NewBadUsagef(
 			"%s cannot be combined with --dry-run: set spec.%s in the manifest it writes",
 			in.valueFlag(), valueFlagField(in.valueFlag()))
+	case in.commentThreadID != nil:
+		return qerrors.NewBadUsage(
+			"--comment-thread-id cannot be combined with --dry-run: set spec.comment_thread_id in the manifest it writes")
+	case in.uploadFile != "":
+		return qerrors.NewBadUsage(
+			"--upload-file cannot be combined with --dry-run: upload_file_again takes no manifest")
 	}
 	return nil
 }
@@ -309,21 +354,58 @@ func (in resolveInput) withAlertID(value string) (resolveInput, error) {
 			"--file-id names one file of the alert, and action %q takes no file (it does not read stored_item_id)",
 			in.action)
 	}
-	fields := api.AlertActionFields[in.action]
-	switch {
-	case in.comment != nil && !fields.Accepts("comment"):
-		return in, qerrors.NewBadUsagef(
-			"--comment says why files are trashed, and action %q takes no comment", in.action)
-	case in.comment == nil && slices.Contains(fields.Required, "comment"):
-		return in, qerrors.NewBadUsagef(
-			"action %q needs --comment: why the files are trashed, recorded with each one\n"+
-				"  qctl alert %s %d --action %s --comment <text>", in.action, in.verb, id, in.action)
+	if err := in.checkCommentFlags(); err != nil {
+		return in, err
+	}
+	if err := in.checkUploadFlag(); err != nil {
+		return in, err
 	}
 	if flag := in.keyFlag(); flag != "" && !api.AlertActionFields[in.action].Accepts("key_columns") {
 		return in, qerrors.NewBadUsagef(
 			"%s chooses a table's key columns on apply_migration, and action %q takes no key choice", flag, in.action)
 	}
 	return in, in.checkValueFlagsRead()
+}
+
+// checkCommentFlags refuses, with exit 2, a --comment the action does not
+// read, a missing --comment the action requires, and a --comment-thread-id
+// neither severity's contract for the action reads.
+func (in resolveInput) checkCommentFlags() error {
+	fields := api.AlertActionFields[in.action]
+	switch {
+	case in.comment != nil && !fields.Accepts("comment"):
+		return qerrors.NewBadUsagef(
+			"--comment says why files are trashed, and action %q takes no comment", in.action)
+	case in.comment == nil && slices.Contains(fields.Required, "comment"):
+		return qerrors.NewBadUsagef(
+			"action %q needs --comment: why the files are trashed, recorded with each one\n"+
+				"  qctl alert %s %d --action %s --comment <text>", in.action, in.verb, in.alertID, in.action)
+	case in.commentThreadID != nil && !fields.Accepts("comment_thread_id") &&
+		!api.WarningActionFields[in.action].Accepts("comment_thread_id"):
+		return qerrors.NewBadUsagef(
+			"--comment-thread-id names the note a keep or a fix follows, and action %q does not read comment_thread_id", in.action)
+	}
+	return nil
+}
+
+// checkUploadFlag refuses, with exit 2, a --upload-file with an action other
+// than upload_file_again, and, on a command that has the flag,
+// upload_file_again with --dry-run or without --upload-file.
+func (in resolveInput) checkUploadFlag() error {
+	switch {
+	case in.uploadFile != "" && in.action != uploadFileAgain:
+		return qerrors.NewBadUsagef(
+			"--upload-file sends a file for action %s, and action %q uploads none", uploadFileAgain, in.action)
+	case in.dryRun && in.action == uploadFileAgain && in.uploads:
+		return qerrors.NewBadUsagef(
+			"action %s takes no manifest, so --dry-run has nothing to write; run it with the file:\n"+
+				"  qctl alert resolve %d --action %s --upload-file <path>", uploadFileAgain, in.alertID, uploadFileAgain)
+	case in.uploadFile == "" && in.action == uploadFileAgain && in.uploads:
+		return qerrors.NewBadUsagef(
+			"action %s uploads the alert's file again: give the file with --upload-file\n"+
+				"  qctl alert resolve %d --action %s --upload-file <path>", uploadFileAgain, in.alertID, uploadFileAgain)
+	}
+	return nil
 }
 
 // checkValueFlagsRead refuses, with exit 2, a --row-id, --set or --reason
@@ -437,7 +519,7 @@ func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 	if err != nil {
 		return "", resolvedAlert{}, err
 	}
-	if err := res.Spec.Validate(); err != nil {
+	if err := validateDocumentSpec(cmd, alertID, &res.Spec); err != nil {
 		return "", resolvedAlert{}, err
 	}
 
@@ -458,7 +540,7 @@ func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 	if err := checkDependentAlert(alert); err != nil {
 		return "", resolvedAlert{}, err
 	}
-	if err := confirmResolution(cmd, ctx, alert, res.Spec, alerts.KeyChoiceManifest); err != nil {
+	if err := confirmResolution(cmd, ctx, alert, &res.Spec, alerts.KeyChoiceManifest); err != nil {
 		return "", resolvedAlert{}, err
 	}
 
@@ -475,6 +557,21 @@ func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 		return strings.TrimRight(report, "\n"), result, nil
 	}
 	return outcomeLine(alertID, res.Spec, after, readErr), result, nil
+}
+
+// validateDocumentSpec checks the spec of a document naming alert alertID
+// before any request.
+func validateDocumentSpec(cmd *cobra.Command, alertID int, spec *alerts.AlertResolutionSpec) error {
+	if err := refuseUploadInManifest(alertID, spec.Action); err != nil {
+		return err
+	}
+	if err := spec.Validate(); err != nil {
+		return err
+	}
+	if alerts.ActionPrompts(spec.Action) && cmd.Flags().Changed(suggestionsFlag) && hasSuggestionIDs(spec) {
+		return qerrors.NewBadUsage("--suggestions cannot be combined with spec.accept_suggestion_ids or spec.dismiss_suggestion_ids")
+	}
+	return nil
 }
 
 // outcomeLine is the one-line outcome of spec sent to alert alertID, from the
@@ -504,15 +601,15 @@ func resolutionDescription(action string) string {
 // proposal, then runs the protected-context gate for a destructive action,
 // then the action's confirmation. An apply_migration first runs the key
 // pre-flight (alerts.KeyChoicePreflight), naming the key fields as keyForm.
-func confirmResolution(cmd *cobra.Command, ctx *cmdutil.CommandContext, alert *alerts.AlertFull, spec alerts.AlertResolutionSpec,
+func confirmResolution(cmd *cobra.Command, ctx *cmdutil.CommandContext, alert *alerts.AlertFull, spec *alerts.AlertResolutionSpec,
 	keyForm alerts.KeyChoiceForm,
 ) error {
-	migration, err := alerts.KeyChoicePreflight(ctx, cmd.ErrOrStderr(), alert.DatasetID, spec, keyForm)
+	migration, err := alerts.KeyChoicePreflight(ctx, cmd.ErrOrStderr(), alert.DatasetID, *spec, keyForm)
 	if err != nil {
 		return err
 	}
 	action := spec.Action
-	fmt.Fprint(cmd.ErrOrStderr(), alerts.HeldByResolveWarning(alert.ChangeProposal, "alert", alert.ID))
+	fmt.Fprint(cmd.ErrOrStderr(), alerts.HeldByResolveWarning(alerts.AlertHolders(alert), "alert", alert.ID))
 	if cmdutil.IsDestructiveAction(action) {
 		what := fmt.Sprintf("`%s` with action %s", cmd.CommandPath(), action)
 		if err := cmdutil.RequireNamedContext(cmd, what); err != nil {
@@ -549,7 +646,7 @@ func asDeclinedDocument(err error) error {
 
 // promptForResolution raises the gate for one action, or none. migration is
 // the alert's table read for the key pre-flight, nil when it made none.
-func promptForResolution(cmd *cobra.Command, ctx *cmdutil.CommandContext, alert *alerts.AlertFull, spec alerts.AlertResolutionSpec,
+func promptForResolution(cmd *cobra.Command, ctx *cmdutil.CommandContext, alert *alerts.AlertFull, spec *alerts.AlertResolutionSpec,
 	migration *alerts.MigrationRead,
 ) error {
 	action := spec.Action
@@ -560,15 +657,25 @@ func promptForResolution(cmd *cobra.Command, ctx *cmdutil.CommandContext, alert 
 	if migration == nil {
 		migration = alerts.ReadMigration(ctx, alert.DatasetID)
 	}
-	gate, err := loadSuggestionGate(cmdutil.NewResultWriter(cmd).Human, ctx, alert, migration)
+	choice, _ := cmd.Flags().GetString(suggestionsFlag)
+	out := cmdutil.NewResultWriter(cmd).Human
+	gate, err := loadSuggestionGate(out, ctx, alert, migration, choice == suggestionsDismiss)
 	if err != nil {
 		return err
 	}
 	if err := gate.CheckAccepts(spec.AcceptSuggestionIDs); err != nil {
 		return err
 	}
+	needsChoice := choice == "" && !hasSuggestionIDs(spec) && !gate.Empty()
+	if choice == suggestionsDismiss {
+		gate, spec.DismissSuggestionIDs = gate.DismissAll()
+	} else {
+		gate = gate.WithDecisions(spec.AcceptSuggestionIDs, spec.DismissSuggestionIDs)
+	}
 	fmt.Fprint(cmd.ErrOrStderr(), migrationRuleWarning(ctx, alert, migration))
 	cmdutil.WarnRunningMigrationJobs(cmd, ctx, alert.DatasetID)
-	return confirmMigration(cmd, gate.WithDecisions(spec.AcceptSuggestionIDs, spec.DismissSuggestionIDs), alert, yes,
-		spec.KeyOutcome(migration.Detail))
+	if err := confirmMigration(cmd, gate, alert, yes, needsChoice, spec.KeyOutcome(migration.Detail)); err != nil {
+		return err
+	}
+	return dismissMigrationJobSuggestions(out, ctx, alert, gate.JobDismiss)
 }

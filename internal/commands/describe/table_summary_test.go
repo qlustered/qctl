@@ -137,8 +137,7 @@ func TestDescribeTable_WaitingCountIsShownOnlyWhenSent(t *testing.T) {
 	}
 }
 
-// The breakdown is absent — no line, no key — whenever it is unknown: nothing
-// quarantined (no request), the counter forbidden, or a counter that answers
+// The breakdown is absent with a zero bad-row count, a forbidden counter, or a counter that answers
 // without the hold buckets. The last one keeps the validation clause: the two
 // projections come from one response but stand or fall separately.
 func TestDescribeTable_UnknownHoldBreakdownIsOmitted(t *testing.T) {
@@ -284,20 +283,20 @@ func TestDescribeTable_NotLoadedCountIsShownWhenAboveZero(t *testing.T) {
 // placeholder_rows gets a line of its own only when it is above zero, and the
 // payload carries it whenever the server sent it.
 func TestDescribeTable_PlaceholderRowsAreShownWhenAboveZero(t *testing.T) {
-	const counts = `{"on_hold":2,"approved":7,"waiting_for_approval":4,"held_for_approval":20,` +
-		`"passed_validation":6,"failed_validation":35`
+	const counts = `{"on_hold":0,"approved":0,"waiting_for_approval":0,"held_for_approval":0,` +
+		`"passed_validation":0,"failed_validation":0,"not_loaded":0`
 	for _, tc := range []struct {
 		name     string
 		body     string
 		wantLine bool
 		wantKey  string // "" = the key must be absent
 	}{
-		{"three rows", counts + `,"placeholder_rows":3}`, true, "3"},
+		{"placeholders only", counts + `,"placeholder_rows":3}`, true, "3"},
 		{"none", counts + `,"placeholder_rows":0}`, false, "0"},
 		{"a server without the count", counts + `}`, false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			mock, env := describeTableMock(t)
+			mock, env := describeTableMockWithNoBadRows(t)
 			defer mock.Close()
 			defer env.Cleanup()
 			mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/12/quarantine/count-by-status",

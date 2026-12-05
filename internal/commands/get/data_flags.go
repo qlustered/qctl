@@ -11,12 +11,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// dataFlagDenylist holds GetDataParams wire names that must never become user-facing flags.
+// dataFlagDenylist holds GetDataParams wire names excluded from flag derivation.
 var dataFlagDenylist = map[string]bool{
 	"full_values":   true, // narrow-request-only; backend-gated (see spec Backend Contract)
 	"oauth_session": true, // internal
-	// --alert-item-id is hand-registered by RegisterDataFlags and reaches the
-	// wire through datasets.WithAlertItemID.
+	// RegisterDataFlags registers the union field's flag explicitly.
 	"alert_item_id": true,
 }
 
@@ -60,9 +59,7 @@ func helpFor(wireName string) string {
 	return fmt.Sprintf("Set the %s query parameter (passed through to the backend)", wireName)
 }
 
-// RegisterDataFlags registers one cobra flag per derivable GetDataParams field,
-// plus the one denylisted parameter that still gets a flag: --alert-item-id,
-// which is hand-registered because its generated field cannot carry a value.
+// RegisterDataFlags registers the derived GetDataParams flags and --alert-item-id.
 func RegisterDataFlags(cmd *cobra.Command) {
 	paramflags.Register(cmd, dataFlags(), helpFor)
 	paramflags.RegisterAlertItemIDFlag(cmd)
@@ -72,9 +69,19 @@ func RegisterDataFlags(cmd *cobra.Command) {
 // user changed are set (preserving backend defaults), except page/limit which default to 1/20 —
 // see pinPageAndLimit.
 func BuildDataParams(cmd *cobra.Command) (*api.GetDataParams, error) {
+	alertItemID, set, err := paramflags.AlertItemIDFilter(cmd)
+	if err != nil {
+		return nil, err
+	}
 	params := &api.GetDataParams{}
 	if err := paramflags.Build(cmd, params, dataFlags(), pinPageAndLimit); err != nil {
 		return nil, err
+	}
+	if set {
+		params.AlertItemID = &api.GetDataParamsAlertItemID{}
+		if err := params.AlertItemID.FromGetDataParamsAlertItemID0(alertItemID); err != nil {
+			return nil, fmt.Errorf("failed to encode --alert-item-id: %w", err)
+		}
 	}
 	return params, nil
 }

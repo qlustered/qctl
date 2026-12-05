@@ -27,6 +27,8 @@ Read status.schema_change_blocks_enable and status.validation_blocks_enable
 for the server's schema and recorded-validation enable blockers.
 Read status.newer_release_available, status.newest_release and
 status.newest_revision_id for release availability and the target revision.
+When the rule has a predecessor, status.upgraded_from_id identifies it and
+status.inherits_predecessor_name shows whether the current name is temporary.
 See qctl guide instantiate-rule for the upgrade workflow.
 
 Verbosity levels:

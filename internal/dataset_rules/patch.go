@@ -112,6 +112,9 @@ func ValidatePatchManifest(manifest *TableRuleApplyManifest, source string) erro
 	if manifest.Spec.UpgradedFrom != "" {
 		return qerrors.NewBadUsagef("spec.upgradedFrom is instantiate-only and has no effect in patch mode (metadata.id is set) in %s", source)
 	}
+	if manifest.Spec.UnmappedFields != nil {
+		return qerrors.NewBadUsagef("spec.unmapped_fields is instantiate-only and has no effect in patch mode (metadata.id is set) in %s", source)
+	}
 	// diff sends no patch and could preview one without it. It is required
 	// here anyway: diff previews what apply would do, and apply needs it in
 	// the request path.

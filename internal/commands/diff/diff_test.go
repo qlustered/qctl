@@ -308,7 +308,7 @@ spec:
 	// TableRule qualifier only -- TableSchema has no instantiate mode to be
 	// distinguished from. Pinned so the suffix cannot silently re-generalise
 	// over a kind it is not true of.
-	if !strings.Contains(err.Error(), "(supported: Deliverable, LinkedTable, StandardField, Table, TableKind, TableRule, TableRuleTemplate, TableSchema, TableSeries; TableRule in patch mode only)") {
+	if !strings.Contains(err.Error(), "(supported: CloudSource, Deliverable, LinkedTable, StandardField, Table, TableKind, TableRule, TableRuleTemplate, TableSchema, TableSeries; TableRule in patch mode only)") {
 		t.Errorf("wrong supported-kinds suffix: %v", err)
 	}
 	if got := qerrors.GetExitCode(err); got != 2 {
@@ -521,18 +521,16 @@ spec:
 	}
 }
 
-// TestGenericDiff_MultiDocumentFileIsRefused pins the guard that closes the
-// gap between the two verbs: pkgmanifest.StrictUnmarshal decodes ONE document,
-// so before the guard `diff -f` previewed document 1 of a five-document file
-// while `apply -f` on the same file applied all five.
-//
-// Both kinds are covered because the refusal lives in genericDiff, above the
-// dispatch table -- a per-kind fix would have left the other kind exposed.
+// TestGenericDiff_UnsplittableFileIsRefused pins the refusal of a file whose
+// document after the first will not parse: pkgmanifest.LoadBytes decodes
+// exactly one document, so without it diff would preview document 1 of a
+// file `apply -f` refuses outright. Both kinds carry the case, because the
+// refusal sits above the dispatch table.
 //
 // The assertions are on qerrors.GetExitCode, not on the message: a message
 // substring matches just as happily when the error carries no exit code at
 // all, which is the failure mode the repo's Unwrap contract exists to stop.
-func TestGenericDiff_MultiDocumentFileIsRefused(t *testing.T) {
+func TestGenericDiff_UnsplittableFileIsRefused(t *testing.T) {
 	tableRuleDoc := `apiVersion: qluster.ai/v1
 kind: TableRule
 metadata:
@@ -550,20 +548,11 @@ spec:
       type: Decimal
       args: [12, 2]
 `
-	// A document AFTER THE FIRST that will not parse is the case the guard's
-	// first form missed: SplitDocuments fails, so a count-only guard is skipped,
-	// and pkgmanifest.LoadBytes then succeeds because it decodes exactly one
-	// document -- leaving diff confidently previewing document 1 of a file
-	// `apply -f` refuses outright. Both kinds carry the case, because the guard
-	// sits above the dispatch table.
 	const brokenSecondDoc = "apiVersion: qluster.ai/v1\nkind: TableSchema\n  metadata: broken: here\n"
 
 	cases := []struct{ name, body string }{
-		{"TableRule", tableRuleDoc + "---\n" + tableRuleDoc},
-		{"TableSchema", tableSchemaDoc + "---\n" + tableSchemaDoc},
-		{"mixed kinds", tableSchemaDoc + "---\n" + tableRuleDoc},
-		{"second document will not parse", tableSchemaDoc + "---\n" + brokenSecondDoc},
-		{"second document will not parse, TableRule first", tableRuleDoc + "---\n" + brokenSecondDoc},
+		{"TableSchema first", tableSchemaDoc + "---\n" + brokenSecondDoc},
+		{"TableRule first", tableRuleDoc + "---\n" + brokenSecondDoc},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -572,21 +561,21 @@ spec:
 			registerSchemaDetail(mock)
 			stdout, _, err := execDiff(t, env.CreateFile("multi.yaml", tc.body))
 			if err == nil {
-				t.Fatal("a multi-document file must be refused, not previewed")
+				t.Fatal("a file that will not split must be refused, not previewed")
 			}
 			if code := qerrors.GetExitCode(err); code != 2 {
 				t.Errorf("GetExitCode = %d, want 2", code)
 			}
-			if stdout != "" {
-				t.Errorf("a refused file must print no preview; got %q", stdout)
+			if stdout != "" || len(mock.Requests()) != 0 {
+				t.Errorf("a refused file must print and send nothing; stdout=%q requests=%v", stdout, mock.Requests())
 			}
 		})
 	}
 }
 
-// A trailing "---" and a comment-only document are not extra documents. The
-// count comes from pkgmanifest.SplitDocuments, the very function apply splits
-// by, so the two verbs cannot disagree about how many documents a file holds.
+// A trailing "---" and a comment-only document are not extra documents: diff
+// splits with pkgmanifest.SplitDocuments, the very function apply splits by,
+// so the two verbs cannot disagree about how many documents a file holds.
 func TestGenericDiff_EmptyTrailingDocumentIsStillOneDocument(t *testing.T) {
 	_, mock := newDiffTestEnv(t)
 	registerSchemaDetail(mock)

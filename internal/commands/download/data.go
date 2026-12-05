@@ -138,11 +138,6 @@ func (o *exportOptions) runExport(cmd *cobra.Command, target string) error {
 	if err != nil {
 		return err
 	}
-	queryOpts, err := exportQueryOptions(cmd)
-	if err != nil {
-		return err
-	}
-
 	ctx, err := cmdutil.Bootstrap(cmd)
 	if err != nil {
 		return err
@@ -174,7 +169,7 @@ func (o *exportOptions) runExport(cmd *cobra.Command, target string) error {
 		label:        "export",
 		otherRequest: "change the filters to request a different one",
 		send: func() (string, error) {
-			return dsClient.PutDataForDownload(token, datasetID, params, queryOpts...)
+			return dsClient.PutDataForDownload(token, datasetID, params)
 		},
 	}, notifications.WaitOptions{
 		DatasetID: datasetID,

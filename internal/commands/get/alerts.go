@@ -485,9 +485,9 @@ func printAlertsResults(cmd *cobra.Command, data any, defaultColumns string) err
 
 // issueCellRows returns rows as a slice of structs with the same fields,
 // except that Count is text, "<count>+" when CountCapped is true, and a
-// ChangeProposal summary is text, "<id> <state>" or "" when nil. Rows come
-// back unchanged when T is not a struct, has an unexported field, or has no
-// int Count field of its own.
+// ChangeProposal summary is text naming the row's holders (proposalCell).
+// Rows come back unchanged when T is not a struct, has an unexported field,
+// or has no int Count field of its own.
 func issueCellRows[T any](rows []T) any {
 	src := reflect.TypeOf((*T)(nil)).Elem()
 	if src.Kind() != reflect.Struct {
@@ -509,6 +509,7 @@ func issueCellRows[T any](rows []T) any {
 		capped = f.Index
 	}
 	proposal := proposalFieldIndex(src)
+	rowHolders := rowHoldersFieldIndex(src)
 
 	text := reflect.TypeOf("")
 	fields[count.Index[0]].Type = text
@@ -525,7 +526,7 @@ func issueCellRows[T any](rows []T) any {
 		}
 		to.Field(count.Index[0]).SetString(countCell(from, count.Index[0], capped))
 		if proposal >= 0 {
-			to.Field(proposal).SetString(proposalCell(from.Field(proposal)))
+			to.Field(proposal).SetString(proposalCell(from, proposal, rowHolders))
 		}
 	}
 	return out.Interface()
@@ -553,14 +554,35 @@ func proposalFieldIndex(t reflect.Type) int {
 	return f.Index[0]
 }
 
-// proposalCell renders a *api.ChangeProposalSummarySchema value as
-// "<id> <state>", or "" when nil.
-func proposalCell(v reflect.Value) string {
-	cp, _ := v.Interface().(*api.ChangeProposalSummarySchema)
-	if cp == nil {
-		return ""
+// rowHoldersFieldIndex is the index of t's RowChangeProposals field of type
+// *[]api.RowChangeProposalSummarySchema, or nil.
+func rowHoldersFieldIndex(t reflect.Type) []int {
+	f, ok := t.FieldByName("RowChangeProposals")
+	if !ok || f.Type != reflect.TypeOf((*[]api.RowChangeProposalSummarySchema)(nil)) {
+		return nil
 	}
-	return cp.ID.String() + " " + string(cp.State)
+	return f.Index
+}
+
+// proposalCell renders the holders of row as "<id> <state>" for the
+// *api.ChangeProposalSummarySchema field at index, then "<id> <state> (<n>
+// rows)" for each entry of the *[]api.RowChangeProposalSummarySchema field at
+// rowHolders when that is non-nil, joined by ", "; "" when there are none.
+func proposalCell(row reflect.Value, index int, rowHolders []int) string {
+	whole, _ := row.Field(index).Interface().(*api.ChangeProposalSummarySchema)
+	var rows *[]api.RowChangeProposalSummarySchema
+	if rowHolders != nil {
+		rows, _ = row.FieldByIndex(rowHolders).Interface().(*[]api.RowChangeProposalSummarySchema)
+	}
+	h := alerts.HoldersOf(whole, rows)
+	var cells []string
+	if h.Whole != nil {
+		cells = append(cells, h.Whole.ID.String()+" "+string(h.Whole.State))
+	}
+	for _, cp := range h.Rows {
+		cells = append(cells, fmt.Sprintf("%s %s (%s)", cp.ID, cp.State, alerts.RowCount(cp.HeldRowCount)))
+	}
+	return strings.Join(cells, ", ")
 }
 
 // completeAlertIssueType completes --issue-type from api.IssueTypeAlertActions,

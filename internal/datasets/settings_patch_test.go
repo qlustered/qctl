@@ -65,6 +65,9 @@ func TestPatchCarriesSettingsModelVersion(t *testing.T) {
 // with its stored value rather than as null.
 func TestPatchPreservesUnsetSettingsFields(t *testing.T) {
 	formats := []string{"%Y-%m-%d"}
+	validForField := map[string][]api.MarkedValidValueSchema{
+		"status": {{Value: "ok", Form: api.MarkedValidValueSchemaFormAsSent}},
+	}
 	existing := &DatasetFull{
 		ID:        3,
 		VersionID: 1,
@@ -73,7 +76,7 @@ func TestPatchPreservesUnsetSettingsFields(t *testing.T) {
 			VersionID:                   2,
 			DatetimeFormats:             &[]string{"%d/%m/%Y"},
 			FieldsToExpand:              &[]string{"payload"},
-			DataMarkedAsValidForDBField: &map[string][]string{"status": {"ok"}},
+			DataMarkedAsValidForDBField: &validForField,
 			KeyColumns:                  &[]string{"order_id"},
 			IgnoreColumnNames:           []string{"internal_"},
 			ValueMapping:                map[string]string{"Y": "yes"},
@@ -442,6 +445,55 @@ spec:
 		t.Error("limit_fields_in_signature_calculation_to: [] decoded to nil, so it would be treated as absent and would not clear")
 	} else if len(*sm.LimitFieldsInSignatureCalculationTo) != 0 {
 		t.Errorf("limit_fields_in_signature_calculation_to = %v, want an empty list", *sm.LimitFieldsInSignatureCalculationTo)
+	}
+}
+
+// TestYAMLMarkedValidValuesRoundTrip checks that data_marked_as_valid_for_db_field
+// entries encode and decode under their wire keys, value and form.
+func TestYAMLMarkedValidValuesRoundTrip(t *testing.T) {
+	var m TableManifestWithStatus
+	if err := pkgmanifest.StrictUnmarshal([]byte(`
+apiVersion: qluster.ai/v1
+kind: Table
+metadata:
+  name: orders
+spec:
+  settings_model:
+    data_marked_as_valid_for_db_field:
+      amount:
+        - value: "1.5"
+          form: stored
+        - value: n/a
+          form: as_sent
+`), &m); err != nil {
+		t.Fatalf("StrictUnmarshal: %v", err)
+	}
+
+	sm := m.Spec.SettingsModel
+	if sm == nil || sm.DataMarkedAsValidForDBField == nil {
+		t.Fatal("data_marked_as_valid_for_db_field missing from the decoded manifest")
+	}
+	want := []api.MarkedValidValueSchema{
+		{Value: "1.5", Form: api.MarkedValidValueSchemaFormStored},
+		{Value: "n/a", Form: api.MarkedValidValueSchemaFormAsSent},
+	}
+	if got := (*sm.DataMarkedAsValidForDBField)["amount"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("amount = %+v, want %+v", got, want)
+	}
+
+	out, err := jsonnum.MarshalYAML(sm)
+	if err != nil {
+		t.Fatalf("MarshalYAML: %v", err)
+	}
+	var back SettingsModel
+	if err := pkgmanifest.StrictUnmarshal(out, &back); err != nil {
+		t.Fatalf("re-decoding the encoded settings model: %v\n%s", err, out)
+	}
+	if !reflect.DeepEqual(back.DataMarkedAsValidForDBField, sm.DataMarkedAsValidForDBField) {
+		t.Errorf("round trip changed the entries:\n%s", out)
+	}
+	if !strings.Contains(string(out), "form: stored") {
+		t.Errorf("encoded settings model does not key the form as form:\n%s", out)
 	}
 }
 

@@ -193,8 +193,11 @@ func unattendedViolation(leaf *cobra.Command, line string) string {
 		return ""
 	}
 	for _, tok := range strings.Fields(line) {
-		name, _, _ := strings.Cut(tok, "=")
+		name, value, _ := strings.Cut(tok, "=")
 		if name == "--yes" || name == "-y" || slices.Contains(previewFlags, name) {
+			return ""
+		}
+		if leaf.CommandPath() == "qctl submit rules" && name == "--status" && (value == "" || value == "true") {
 			return ""
 		}
 	}
@@ -283,6 +286,8 @@ func TestUnattendedChecksCanFail(t *testing.T) {
 		{"qctl alert resolve 9 --action apply_migration --yes", false},
 		{"qctl rows search-replace orders --search x --replace y --field f --dry-run", false},
 		{"qctl run ingestion-job --dry-list --filter table-id=5", false},
+		{"qctl submit rules -f rules.py --status", false},
+		{"qctl submit rules -f rules.py --status=false", true},
 		{"qctl auth switch-org acme", false},
 		{"qctl get tables", false},
 	} {

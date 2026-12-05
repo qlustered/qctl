@@ -100,6 +100,8 @@ qctl get rule-suggestions --limit
 qctl get rule-suggestions --page
 qctl get rules --limit
 qctl get rules --page
+qctl get skipped-total-lines --limit
+qctl get skipped-total-lines --page
 qctl get standard-fields --limit
 qctl get standard-fields --page
 qctl get table --timeout

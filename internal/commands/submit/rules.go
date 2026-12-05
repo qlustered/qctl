@@ -46,6 +46,7 @@ func NewRulesCommand() *cobra.Command {
 		force     bool
 		yes       bool
 		check     bool
+		status    bool
 		filePaths []string
 	)
 
@@ -56,8 +57,8 @@ func NewRulesCommand() *cobra.Command {
 		Long: `Submit rule definitions from Python files into the org rule library.
 
 The Python files are parsed server-side, and only the extracted rule
-versions are kept. Submitting and --check need the ops role (Qluster
-operations staff); any other role gets a 403.
+versions are kept. Submitting and --check need rule:create. Deployments
+without the WebAssembly sandbox reserve that permission for operations staff.
 
 Each -f takes one path: a .py file, or a directory, which contributes the
 regular .py files directly inside it other than __init__.py, in name
@@ -77,9 +78,16 @@ unchanged, skipped), and writes nothing. A file submit would reject exits
 non-zero with the error submit prints, so --check fits CI and pre-commit
 hooks.
 
+The --status flag compares each rule with the org catalog using rule:list.
+It reports the local release, catalog status, and available code diffs
+without submitting. Use -v for full diffs in the table view. Exit 0 means
+every rule is in_sync, and exit 1 means at least one has another status.
+--status cannot be combined with --check, --force, or --yes.
+
 Under -o json or yaml, the server's answer is printed: {message, added,
-not_changed}, each rule a [name, release] pair, or under --check
-{message, rules}; several files print one List. The prose goes to stderr.
+not_changed}, each rule a [name, release] pair, {message, rules} under
+--check, or {rules} under --status. Several files print one List. Submit
+and check progress goes to stderr.
 
 Examples:
   # Submit a single rule file
@@ -97,13 +105,24 @@ Examples:
   # Ask whether the server would accept the file; write nothing
   qctl submit rules -f rules.py --check
 
+  # Compare local rules with the org catalog
+  qctl submit rules -f rules.py --status
+
   # Skip confirmation prompt
   qctl submit rules -f rules.py --yes
 
 Submitting rules that need review? Run:
   qctl guide request-review`,
 		Annotations: cmdutil.WithFormats(catalog.For("rule"), "table", "json", "yaml"),
-		Args:        rulesArgs,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if status {
+				if err := cmdutil.ValidateConflictingFlags(cmd,
+					[]string{"status", "check"}, []string{"status", "force"}, []string{"status", "yes"}); err != nil {
+					return err
+				}
+			}
+			return rulesArgs(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(filePaths) == 0 {
 				return qerrors.NewBadUsage("at least one file is required (-f or --filename)")
@@ -128,6 +147,9 @@ Submitting rules that need review? Run:
 				return fmt.Errorf("failed to create client: %w", err)
 			}
 			token := ctx.Credential.AccessToken
+			if status {
+				return runRuleFileStatus(cmd, client, token, files, ctx.Verbosity >= 1)
+			}
 
 			opts := rulesSubmitOptions{
 				force:   force,
@@ -167,6 +189,7 @@ Submitting rules that need review? Run:
 	cmd.Flags().BoolVar(&force, "force", false, "Skip, instead of rejecting, rules whose enabled/disabled revision at the same release has different code")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip confirmation prompt")
 	cmd.Flags().BoolVar(&check, "check", false, "Ask the server whether it would accept the files, and write nothing")
+	cmd.Flags().BoolVar(&status, "status", false, "Compare the local rules with the org catalog without submitting")
 
 	return cmd
 }

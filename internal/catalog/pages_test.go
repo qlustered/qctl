@@ -129,7 +129,7 @@ func TestCatalogHasEveryExpectedResource(t *testing.T) {
 		"data-review", "data-review-group", "data-review-policy", "deliverable", "deliverable-revision", "deliverable-run", "deliverable-template", "destination", "dry-run-job", "duplicate-group", "email-sender", "error-incident",
 		"file", "history", "inbound-email", "ingestion-job", "latest-alert", "linked-table", "notification", "notification-preference", "org",
 		"pii-access-request", "pii-grant", "pii-reveal", "privilege-request", "profiling-job", "rule", "rule-merge", "rule-review", "rule-review-policy", "rule-revision",
-		"release", "rule-run", "rule-run-replay", "rule-suggestion", "rule-upgrade", "session", "slack-config", "soft-deleted-tables", "standard-field", "submission-status", "table", "table-config", "table-copy",
+		"release", "rule-run", "rule-run-replay", "rule-suggestion", "rule-upgrade", "sender-note", "session", "slack-config", "soft-deleted-tables", "standard-field", "submission-status", "table", "table-config", "table-copy",
 		"queue-message", "table-kind", "table-member", "table-rule", "table-rule-template",
 		"table-schema", "table-series", "tables-overview",
 	}

@@ -11,8 +11,6 @@ import (
 	"github.com/qlustered/qctl/internal/testutil"
 )
 
-// --alert-item-id is not derived from PutDataForDownloadParams (its field is
-// the unsendable union), so the assertion has to be on the POST's query string.
 func TestDownloadDataSendsAlertItemIDQueryParam(t *testing.T) {
 	f := newDataTestServer(t)
 
@@ -26,10 +24,8 @@ func TestDownloadDataSendsAlertItemIDQueryParam(t *testing.T) {
 	if !strings.Contains(query, "alert_item_id=8817") {
 		t.Errorf("the POST did not carry the alert filter, query = %q", query)
 	}
-	// The request editor rewrites the whole query string; the derived filters
-	// must survive it.
 	if !strings.Contains(query, "is_bad_data=true") {
-		t.Errorf("the editor dropped the derived filter, query = %q", query)
+		t.Errorf("the POST did not carry the quarantine filter, query = %q", query)
 	}
 }
 
@@ -127,10 +123,7 @@ func TestDownloadDataRefusesNonPositiveAlertItemID(t *testing.T) {
 	}
 }
 
-// The denylist keeps alert_item_id out of the params struct -- writing that
-// field is what panics the generated request builder -- while the flag itself
-// is hand-registered.
-func TestExportFlagsKeepAlertItemIDOutOfTheParams(t *testing.T) {
+func TestBuildExportParamsSetsAlertItemID(t *testing.T) {
 	cmd := NewDataCommand()
 	if cmd.Flags().Lookup(paramflags.AlertItemIDFlag) == nil {
 		t.Fatalf("--%s must be hand-registered even though it is denylisted", paramflags.AlertItemIDFlag)
@@ -142,8 +135,10 @@ func TestExportFlagsKeepAlertItemIDOutOfTheParams(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildExportParams: %v", err)
 	}
-	if params.AlertItemID != nil {
-		t.Error("buildExportParams wrote PutDataForDownloadParams.AlertItemID; that field is " +
-			"unsendable and the generated builder panics on it")
+	if params.AlertItemID == nil {
+		t.Fatal("buildExportParams omitted AlertItemID")
+	}
+	if id, err := params.AlertItemID.AsPutDataForDownloadParamsAlertItemID0(); err != nil || id != 8817 {
+		t.Errorf("AlertItemID = %d, %v, want 8817", id, err)
 	}
 }

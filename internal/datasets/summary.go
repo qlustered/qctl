@@ -302,7 +302,7 @@ type TableSummary struct {
 	Period             *PeriodSummary  `json:"period,omitempty" yaml:"period,omitempty"`
 
 	// QuarantineByValidation is the validation breakdown of BadRowsCount, or nil
-	// when the counter was unavailable or not worth a request.
+	// when the counter was unavailable or BadRowsCount is unknown or zero.
 	//
 	// These are STRICT counts — `passes_validation_ IS TRUE` and `IS FALSE`
 	// (atlas cettings/cettings/controllers/data_controller/quarantine.py
@@ -321,8 +321,7 @@ type TableSummary struct {
 	QuarantineByValidation *QuarantineValidation `json:"quarantine_by_validation,omitempty" yaml:"quarantine_by_validation,omitempty"`
 
 	// QuarantineByHold is the hold-state breakdown of BadRowsCount, or nil when
-	// the counter was unavailable, not worth a request, or answered without
-	// on_hold, approved or held_for_approval.
+	// BadRowsCount is unknown or zero, or the response lacks a required bucket.
 	//
 	// The four buckets are disjoint: keep_in_quarantine_ IS TRUE, IS FALSE, IS
 	// NULL in a non-closed submitted data review, and IS NULL outside one with
@@ -334,14 +333,12 @@ type TableSummary struct {
 	QuarantineByHold *QuarantineHolds `json:"quarantine_by_hold,omitempty" yaml:"quarantine_by_hold,omitempty"`
 
 	// QuarantineNotLoaded is the count of quarantined rows that are duplicate
-	// copies a reviewer did not keep, or nil when the counter was unavailable,
-	// not worth a request, or answered without it. It overlaps the
-	// QuarantineByHold buckets.
+	// copies a reviewer did not keep. It is set when BadRowsCount is positive
+	// and the response includes it.
 	QuarantineNotLoaded *int `json:"quarantine_not_loaded,omitempty" yaml:"quarantine_not_loaded,omitempty"`
 
 	// QuarantinePlaceholderRows is the count of live placeholder rows, or nil
-	// when the counter was unavailable, not worth a request, or answered
-	// without it. BadRowsCount and the other quarantine counts leave them out.
+	// when the response has no placeholder count.
 	QuarantinePlaceholderRows *int `json:"quarantine_placeholder_rows,omitempty" yaml:"quarantine_placeholder_rows,omitempty"`
 
 	Schema            SchemaSection          `json:"schema" yaml:"schema"`

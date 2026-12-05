@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/pkg/timeutil"
@@ -37,11 +38,11 @@ func TestRowsReason(t *testing.T) {
 	reason, blank := "Broker closed for the month", ""
 	rows := Rows([]Row{
 		{BoardStatus: api.SubmissionBoardStatusExpected},
-		{BoardStatus: api.SubmissionBoardStatusWaived, Declaration: &api.SubmissionDeclarationSchema{
+		{BoardStatus: api.SubmissionBoardStatusWaived, Declaration: &api.SubmissionBoardDeclarationSchema{
 			Kind: api.SubmissionDeclarationKindWaived, Reason: &reason}},
-		{BoardStatus: api.SubmissionBoardStatusNil, Declaration: &api.SubmissionDeclarationSchema{
+		{BoardStatus: api.SubmissionBoardStatusNil, Declaration: &api.SubmissionBoardDeclarationSchema{
 			Kind: api.SubmissionDeclarationKindNil}},
-		{BoardStatus: api.SubmissionBoardStatusWaived, Declaration: &api.SubmissionDeclarationSchema{
+		{BoardStatus: api.SubmissionBoardStatusWaived, Declaration: &api.SubmissionBoardDeclarationSchema{
 			Kind: api.SubmissionDeclarationKindWaived, Reason: &blank}},
 	})
 	for i, want := range []string{none, reason, none, none} {
@@ -56,20 +57,70 @@ func TestRowsTimes(t *testing.T) {
 	declared := time.Now().Add(-73 * time.Hour)
 	rows := Rows([]Row{
 		{BoardStatus: api.SubmissionBoardStatusLate, LastRemindedAt: &reminded},
-		{BoardStatus: api.SubmissionBoardStatusWaived, Declaration: &api.SubmissionDeclarationSchema{
-			Kind: api.SubmissionDeclarationKindWaived, DeclaredAt: declared}},
+		{BoardStatus: api.SubmissionBoardStatusWaived, Declaration: &api.SubmissionBoardDeclarationSchema{
+			Kind: api.SubmissionDeclarationKindWaived, DeclaredAt: declared, DeclaredByName: "Ann Lee"}},
 	})
 	if got, want := rows[0].LastReminded, timeutil.FormatRelative(reminded); got != want || got == "" {
 		t.Errorf("LastReminded = %q, want %q", got, want)
 	}
-	if rows[0].DeclaredAt != none {
-		t.Errorf("DeclaredAt with no declaration = %q, want %q", rows[0].DeclaredAt, none)
+	if rows[0].DeclaredAt != none || rows[0].DeclaredBy != none {
+		t.Errorf("DeclaredAt, DeclaredBy with no declaration = %q, %q, want %q", rows[0].DeclaredAt, rows[0].DeclaredBy, none)
 	}
 	if rows[1].LastReminded != none {
 		t.Errorf("LastReminded with none sent = %q, want %q", rows[1].LastReminded, none)
 	}
 	if got, want := rows[1].DeclaredAt, timeutil.FormatRelative(declared); got != want || got == "" {
 		t.Errorf("DeclaredAt = %q, want %q", got, want)
+	}
+	if got := rows[1].DeclaredBy; got != "Ann Lee" {
+		t.Errorf("DeclaredBy = %q, want %q", got, "Ann Lee")
+	}
+}
+
+// IntakeRows marks only the default period, and SeriesRows carries every
+// field the two row types share.
+func TestIntakeRows(t *testing.T) {
+	late := 4
+	rows := IntakeRows([]IntakeRow{
+		{PeriodKey: "2026-11", BoardStatus: api.SubmissionBoardStatusExpected},
+		{PeriodKey: "2026-10", BoardStatus: api.SubmissionBoardStatusLate, DaysLate: &late, IsDefaultPeriod: true,
+			ChangeProposalsAwaitingReview: 2, SenderNotesAwaitingReview: 1},
+	})
+	if rows[0].Default != "" || rows[1].Default != "*" {
+		t.Errorf("Default = %q, %q, want \"\", \"*\"", rows[0].Default, rows[1].Default)
+	}
+	if rows[1].PeriodKey != "2026-10" || rows[1].DaysLate != "4" || rows[1].Proposals != 2 || rows[1].SenderNotes != 1 {
+		t.Errorf("row 1 = %+v, want the late 2026-10 period with 2 proposals and 1 note", rows[1])
+	}
+}
+
+// Every field of a series row has a same-named field of the same type on an
+// intake row, so SeriesRows copies all of them; a regen that breaks that
+// panics here, not on a user's board.
+func TestSeriesRowsCopiesEveryField(t *testing.T) {
+	var in IntakeRow
+	src := reflect.ValueOf(&in).Elem()
+	for i := range src.NumField() {
+		f := src.Field(i)
+		switch f.Kind() {
+		case reflect.Bool:
+			f.SetBool(true)
+		case reflect.Int:
+			f.SetInt(int64(i + 1))
+		case reflect.String:
+			f.SetString(src.Type().Field(i).Name)
+		case reflect.Ptr:
+			f.Set(reflect.New(f.Type().Elem()))
+		}
+	}
+	in.PeriodStart = openapi_types.Date{Time: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
+	out := SeriesRows([]IntakeRow{in})[0]
+	dst := reflect.ValueOf(out)
+	for i := range dst.NumField() {
+		name := dst.Type().Field(i).Name
+		if !reflect.DeepEqual(dst.Field(i).Interface(), src.FieldByName(name).Interface()) {
+			t.Errorf("SeriesRows dropped %s: got %v, want %v", name, dst.Field(i).Interface(), src.FieldByName(name).Interface())
+		}
 	}
 }
 
@@ -276,19 +327,79 @@ func TestDeliverableLines(t *testing.T) {
 	day := func(d int) openapi_types.Date {
 		return openapi_types.Date{Time: time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC)}
 	}
-	run, signed := 31, time.Now().Add(-50*time.Hour)
-	got := DeliverableLines(&Board{Deliverables: []api.SubmissionBoardDeliverableSchema{
+	run, signed, reissue, rendered := 31, time.Now().Add(-50*time.Hour), 35, 40
+	board := &Board{Deliverables: []api.SubmissionBoardDeliverableSchema{
 		{Name: "Pack", ReceiverLabel: "Lloyd's", State: api.DeliverableDueStateAtRisk, Due: day(5), AtRisk: day(1)},
 		{Name: "Bdx\x1b", State: api.DeliverableDueStateSignedOff, Due: day(5), AtRisk: day(1),
-			SignedOffRunID: &run, SignedOffAt: &signed},
-	}})
+			SignedOffRunID: &run, SignedOffAt: &signed, CurrentRunID: &run},
+		{Name: "Reissue", State: api.DeliverableDueStateSignedOff, Due: day(5), AtRisk: day(1),
+			SignedOffRunID: &run, CurrentRunID: &reissue},
+		{Name: "Claims", State: api.DeliverableDueStateUpcoming, Due: day(5), AtRisk: day(1),
+			CurrentRunID: &rendered, ReadyForMySignOff: true},
+	}}
 	want := []string{
 		`Deliverable "Pack" to Lloyd's: at_risk, due 2026-12-05, at risk from 2026-12-01`,
 		`Deliverable "Bdx\\x1b": signed_off, due 2026-12-05, at risk from 2026-12-01, run 31 signed off ` +
 			timeutil.FormatRelative(signed),
+		`Deliverable "Reissue": signed_off, due 2026-12-05, at risk from 2026-12-01, run 31 signed off, current run 35`,
+		`Deliverable "Claims": upcoming, due 2026-12-05, at risk from 2026-12-01, current run 40 ready for your sign-off`,
 	}
-	if !reflect.DeepEqual(got, want) {
+	if got := DeliverableLines(board); !reflect.DeepEqual(got, want) {
 		t.Errorf("DeliverableLines =\n%q\nwant\n%q", got, want)
+	}
+	if d := ReadyForSignOff(board); d == nil || d.Name != "Claims" {
+		t.Errorf("ReadyForSignOff = %+v, want the Claims deliverable", d)
+	}
+	if d := ReadyForSignOff(&Board{Deliverables: board.Deliverables[:3]}); d != nil {
+		t.Errorf("ReadyForSignOff with none ready = %+v, want nil", d)
+	}
+}
+
+func TestAwaitingReviewLine(t *testing.T) {
+	for _, tc := range []struct {
+		proposals, notes int
+		want             string
+	}{
+		{0, 0, ""},
+		{1, 0, "1 change proposal awaits your review on X"},
+		{0, 1, "1 sender note awaits your review on X"},
+		{0, 3, "3 sender notes await your review on X"},
+		{2, 1, "2 change proposals and 1 sender note await your review on X"},
+	} {
+		if got := AwaitingReviewLine(tc.proposals, tc.notes, "X"); got != tc.want {
+			t.Errorf("AwaitingReviewLine(%d, %d) = %q, want %q", tc.proposals, tc.notes, got, tc.want)
+		}
+	}
+	p, n := AwaitingReviewCounts([]Row{
+		{ChangeProposalsAwaitingReview: 2}, {SenderNotesAwaitingReview: 3}, {ChangeProposalsAwaitingReview: 1, SenderNotesAwaitingReview: 1},
+	})
+	if p != 3 || n != 4 {
+		t.Errorf("AwaitingReviewCounts = %d, %d, want 3, 4", p, n)
+	}
+}
+
+// AwaitingReviewCommand opens the oldest first_awaiting_review across rows,
+// by its kind.
+func TestAwaitingReviewCommand(t *testing.T) {
+	proposal, thread := uuid.MustParse("11111111-1111-1111-1111-111111111111"), uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	older, newer := time.Now().Add(-48*time.Hour), time.Now().Add(-time.Hour)
+	note := &api.SubmissionAwaitingAnswerSchema{Kind: api.SubmissionAwaitingAnswerSchemaKindNote, CommentThreadID: &thread, CreatedAt: older}
+	prop := &api.SubmissionAwaitingAnswerSchema{Kind: api.SubmissionAwaitingAnswerSchemaKindChangeProposal, ChangeProposalID: &proposal, CreatedAt: newer}
+	for _, tc := range []struct {
+		name string
+		rows []Row
+		want string
+	}{
+		{"none", []Row{{}}, ""},
+		{"the older note wins", []Row{{FirstAwaitingReview: prop}, {}, {FirstAwaitingReview: note}},
+			"qctl get sender-notes"},
+		{"a proposal alone", []Row{{FirstAwaitingReview: prop}}, "qctl describe change-proposal " + proposal.String()},
+		{"a note without its thread", []Row{{FirstAwaitingReview: &api.SubmissionAwaitingAnswerSchema{
+			Kind: api.SubmissionAwaitingAnswerSchemaKindNote, CreatedAt: older}}}, "qctl get sender-notes"},
+	} {
+		if got := AwaitingReviewCommand(tc.rows); got != tc.want {
+			t.Errorf("%s: AwaitingReviewCommand = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 

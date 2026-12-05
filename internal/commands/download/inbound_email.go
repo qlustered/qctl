@@ -207,7 +207,7 @@ func optionalText(v *string) string {
 func attachmentError(err error, id, index int) error {
 	switch inbound_emails.StatusCode(err) {
 	case http.StatusConflict:
-		return fmt.Errorf("%w\n\nThe server refuses an attachment when the email did not pass the virus scan or the part cannot be read from the message", err)
+		return fmt.Errorf("%w\n\nThe server refuses an attachment when the email did not pass the virus scan, the part is not a data attachment, or the part cannot be read from the message", err)
 	case http.StatusGone:
 		return fmt.Errorf("%w\n\nThe raw message of inbound email %d is no longer stored, so its attachments cannot be downloaded", err, id)
 	case http.StatusNotFound:

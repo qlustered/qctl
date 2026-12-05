@@ -2,6 +2,8 @@ package datasets
 
 import (
 	"fmt"
+	"iter"
+	"maps"
 
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
@@ -43,10 +45,10 @@ type TableSpec struct {
 	BackupSettingsID int    `yaml:"backup_settings_id" json:"backup_settings_id"`
 	BackupKeyFormat  string `yaml:"backup_key_format,omitempty" json:"backup_key_format,omitempty"`
 
-	// CompressionTypeOfBackupData is gzip, zip, snappy_stream or tgz. The column
-	// is nullable, but neither write schema carries the key when it is absent
-	// (both declare omitempty), so a manifest can choose a compression and
-	// cannot clear one back to null.
+	// CompressionTypeOfBackupData is gzip, zip or tgz. The column is nullable,
+	// but neither write schema carries the key when it is absent (both declare
+	// omitempty), so a manifest can choose a compression and cannot clear one
+	// back to null.
 	CompressionTypeOfBackupData *CompressionType `yaml:"compression_type_of_backup_data,omitempty" json:"compression_type_of_backup_data,omitempty"`
 
 	MaxRetryCount     *int `yaml:"max_retry_count,omitempty" json:"max_retry_count,omitempty"`
@@ -158,6 +160,11 @@ func ParseTableManifest(data []byte) (*TableManifest, error) {
 		if hasSettingsModelPiiColumns(data) {
 			return nil, qerrors.NewBadUsage("spec.settings_model.pii_columns has moved to spec.pii_columns: the list now belongs to the table, not its settings model, so move the key up one level")
 		}
+		if hasBareMarkedValidValues(generic.Spec) {
+			const hint = "Replace each bare string in spec.settings_model.data_marked_as_valid_for_db_field with a {value, form} object. " +
+				"For example, {value: \"1.5\", form: stored}. Use stored for a number in storage units (a percent as a fraction) or as_sent for text."
+			return nil, qerrors.Wrap(qerrors.ExitBadUsage, fmt.Errorf("%w\nHint: %s", err, hint), "")
+		}
 		return nil, err
 	}
 	spec := tolerant.Spec.TableSpec
@@ -175,6 +182,29 @@ func ParseTableManifest(data []byte) (*TableManifest, error) {
 		status:          tolerant.Status,
 		clearKeyColumns: settingsModelKeyColumnsNull(data),
 	}, nil
+}
+
+func hasBareMarkedValidValues(spec any) bool {
+	fields, _ := spec.(map[string]any)
+	settings, _ := fields["settings_model"].(map[string]any)
+	var lists iter.Seq[any]
+	switch columns := settings["data_marked_as_valid_for_db_field"].(type) {
+	case map[string]any:
+		lists = maps.Values(columns)
+	case map[any]any:
+		lists = maps.Values(columns)
+	default:
+		return false
+	}
+	for list := range lists {
+		values, _ := list.([]any)
+		for _, value := range values {
+			if _, ok := value.(string); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // settingsModelKeyColumnsNull reports whether data writes

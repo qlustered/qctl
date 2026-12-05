@@ -17,8 +17,7 @@ import (
 const (
 	droppedLineColumns = "line,values,delete_id,deleted,deleted_by,reason,undone"
 
-	// maxDroppedLinesLimit is the route's largest page.
-	maxDroppedLinesLimit = 100
+	maxFileLinesLimit = 100
 )
 
 // NewDroppedLinesCommand creates the get dropped-lines command.
@@ -58,16 +57,13 @@ most 100.`,
 }
 
 func runDroppedLines(cmd *cobra.Command, fileArg string) error {
-	fileID, err := strconv.Atoi(fileArg)
-	if err != nil || fileID <= 0 {
-		return qerrors.NewBadUsagef("invalid file ID %q: file IDs are positive integers", fileArg)
-	}
-	page, limit, err := paginationFlags(cmd)
+	fileID, err := parseFileLineID(fileArg)
 	if err != nil {
 		return err
 	}
-	if limit > maxDroppedLinesLimit {
-		return qerrors.NewBadUsagef("--limit must be at most %d, got %d", maxDroppedLinesLimit, limit)
+	page, limit, err := fileLinePaginationFlags(cmd)
+	if err != nil {
+		return err
 	}
 	ctx, err := cmdutil.Bootstrap(cmd)
 	if err != nil {
@@ -100,6 +96,25 @@ func runDroppedLines(cmd *cobra.Command, fileArg string) error {
 		}
 		return tableui.PrintFromCmd(cmd, data, droppedLineColumns)
 	})
+}
+
+func parseFileLineID(arg string) (int, error) {
+	id, err := strconv.Atoi(arg)
+	if err != nil || id <= 0 {
+		return 0, qerrors.NewBadUsagef("invalid file ID %q: file IDs are positive integers", arg)
+	}
+	return id, nil
+}
+
+func fileLinePaginationFlags(cmd *cobra.Command) (page, limit int, err error) {
+	page, limit, err = paginationFlags(cmd)
+	if err != nil {
+		return 0, 0, err
+	}
+	if limit > maxFileLinesLimit {
+		return 0, 0, qerrors.NewBadUsagef("--limit must be at most %d, got %d", maxFileLinesLimit, limit)
+	}
+	return page, limit, nil
 }
 
 // droppedLineRow is one dropped line as the table view shows it.
@@ -148,11 +163,14 @@ func droppedLineValues(values []stored_items.DroppedLineValue) string {
 	}
 	parts := make([]string, len(values))
 	for i, v := range values {
-		value := ""
-		if v.Value != nil {
-			value = strings.Join(strings.Fields(*v.Value), " ")
-		}
-		parts[i] = v.FieldName + "=" + value
+		parts[i] = fileLineCell(v.FieldName, v.Value)
 	}
 	return strings.Join(parts, ", ")
+}
+
+func fileLineCell(field string, value *string) string {
+	if value == nil {
+		return field + "="
+	}
+	return field + "=" + strings.Join(strings.Fields(*value), " ")
 }

@@ -131,7 +131,7 @@ func runGetData(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	params, queryOpts, err := dataRequestOptions(cmd)
+	params, err := dataRequestOptions(cmd)
 	if err != nil {
 		return err
 	}
@@ -163,7 +163,7 @@ func runGetData(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	resp, body, err := dsClient.GetDataWithBody(ctx.Credential.AccessToken, datasetID, params, queryOpts...)
+	resp, body, err := dsClient.GetDataWithBody(ctx.Credential.AccessToken, datasetID, params)
 	if err != nil {
 		return dataRequestError(cmd, datasetID, params, err)
 	}
@@ -171,35 +171,31 @@ func runGetData(cmd *cobra.Command, args []string) error {
 	return printDataResult(cmd, ctx, datasetID, params, resp, body)
 }
 
-func dataRequestOptions(cmd *cobra.Command) (*api.GetDataParams, []datasets.DataQueryOption, error) {
+func dataRequestOptions(cmd *cobra.Command) (*api.GetDataParams, error) {
 	// Refused before ResolveID, which can spend an API call resolving
 	// a table name.
 	if err := validateDataPagination(cmd); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err := validateOverlayFlags(cmd); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	// Also before ResolveID: a value outside an enum parameter's
 	// declared set and any quarantine-only option without --is-bad-data
 	// are refused outright -- so a bad command line costs neither the
 	// get_data request nor the name-resolution request below it.
 	if err := paramflags.ValidateDataFilterFlags(cmd, dataFlags()); err != nil {
-		return nil, nil, err
-	}
-	queryOpts, err := dataQueryOptions(cmd)
-	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	params, err := BuildDataParams(cmd)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err := validateDataParams(params); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	return params, queryOpts, nil
+	return params, nil
 }
 
 // dataRequestError adds the anchor's selection to a not-found diagnostic.
@@ -409,18 +405,4 @@ type ruleAliasAdapter struct {
 
 func (a ruleAliasAdapter) Alias(uuid string) (string, error) {
 	return a.store.Allocate(a.serverKey, aliasstore.ResourceDatasetRule, uuid)
-}
-
-// dataQueryOptions collects the query parameters api.GetDataParams cannot
-// carry. Today that is only --alert-item-id, whose generated field is an
-// unsendable union (internal/datasets/alert_item_filter.go).
-func dataQueryOptions(cmd *cobra.Command) ([]datasets.DataQueryOption, error) {
-	alertItemID, ok, err := paramflags.AlertItemIDFilter(cmd)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, nil
-	}
-	return []datasets.DataQueryOption{datasets.WithAlertItemID(alertItemID)}, nil
 }

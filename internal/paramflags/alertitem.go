@@ -24,12 +24,7 @@ const sharedFlag = "shared"
 // alertItemIDHelp is one line so it reads the same in both commands' --help.
 const alertItemIDHelp = "Filter rows to those carrying this alert, blocker or warning (a blocker requires --is-bad-data)"
 
-// RegisterAlertItemIDFlag hand-registers --alert-item-id.
-//
-// The spec declares alert_item_id as an `int | str` union, which oapi-codegen
-// emits as a struct, so KindForField classifies it KindUnsupported and both
-// commands keep it on their denylist. The value reaches the wire through
-// datasets.WithAlertItemID.
+// RegisterAlertItemIDFlag registers --alert-item-id.
 func RegisterAlertItemIDFlag(cmd *cobra.Command) {
 	cmdutil.RefInt(cmd.Flags(), AlertItemIDFlag, "alert", alertItemIDHelp)
 }

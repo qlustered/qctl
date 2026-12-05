@@ -44,7 +44,11 @@ keyring that is up, and still answering other reads, refuses the write.
 commands use the newer of the file and keyring credentials. Set
 QCTL_ALLOW_PLAINTEXT_TOKENS=1 to skip the keyring on later reads too.
 Without that environment opt-in, login warns if an older keyring entry is
-readable. The flag does not stop 'auth logout' from trying to clear that entry.`,
+readable. The flag does not stop 'auth logout' from trying to clear that entry.
+
+On a server that requires its demo terms to be accepted, login prints the
+terms' URL and version and asks you to accept them before it stores a token.
+Only an answer typed in a terminal accepts them; no flag does.`,
 		Annotations: cmdutil.WithFormats(catalog.For("session"), "table"),
 		Args:        cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -466,30 +470,37 @@ func addLoginFlags(cmd *cobra.Command, tokenName *string, allowPlaintextStore *b
 	cmd.Flags().BoolVar(allowPlaintextStore, "allow-plaintext-token-store", false, "Store the token in a 0600 file without writing to the OS keyring; check for an older entry unless QCTL_ALLOW_PLAINTEXT_TOKENS is set")
 }
 
-// exchangeWithRetry attempts the token exchange and prompts for retry on transient failures.
-// Permanent errors (4xx, auth issues, account setup errors) are returned immediately
-// without offering retry, since retrying won't help.
+// exchangeWithRetry runs the token exchange, answering a DEMO_TERMS_REQUIRED
+// refusal through exchangeAcceptingDemoTerms and prompting for retry on
+// transient failures. Permanent errors (4xx, auth issues, account setup
+// errors) are returned immediately without offering retry, since retrying
+// won't help.
 func exchangeWithRetry(ctx context.Context, stdout, stderr io.Writer, authClient *auth.Client, kindeAccessToken, tokenName string) (*auth.CLIExchangeResponse, error) {
-	for {
-		resp, err := authClient.ExchangeForCLIToken(ctx, kindeAccessToken, tokenName)
-		if err == nil {
-			return resp, nil
-		}
+	return exchangeAcceptingDemoTerms(stdout, func(acceptedVersion string) (*auth.CLIExchangeResponse, error) {
+		for {
+			resp, err := authClient.ExchangeForCLIToken(ctx, kindeAccessToken, tokenName, acceptedVersion)
+			if err == nil {
+				return resp, nil
+			}
+			if _, ok := apierror.DemoTermsRequiredOf(err); ok {
+				return nil, err
+			}
 
-		fmt.Fprintf(stderr, "Error: %v\n", err)
+			fmt.Fprintf(stderr, "Error: %v\n", err)
 
-		// Only offer retry for transient errors (network issues, server 5xx).
-		// Permanent errors (4xx → bad usage / not found / unauthorized) won't
-		// be fixed by retrying from the client.
-		if !isRetryable(err) {
-			return nil, err
-		}
+			// Only offer retry for transient errors (network issues, server 5xx).
+			// Permanent errors (4xx → bad usage / not found / unauthorized) won't
+			// be fixed by retrying from the client.
+			if !isRetryable(err) {
+				return nil, err
+			}
 
-		if !promptRetry(stdout) {
-			return nil, err
+			if !promptRetry(stdout) {
+				return nil, err
+			}
+			fmt.Fprintln(stdout, "Retrying...")
 		}
-		fmt.Fprintln(stdout, "Retrying...")
-	}
+	})
 }
 
 // isRetryable returns true for transient errors worth retrying (network failures,

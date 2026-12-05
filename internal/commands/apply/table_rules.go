@@ -629,6 +629,9 @@ func applyTableRuleInstantiate(out, promptOut io.Writer, client *dataset_rules.C
 		return nil, err
 	}
 	bindings := newInstantiateBindings(manifest, revDetail, colMapping)
+	if err := bindings.validateUnmappedFields(revDetail, doc.Source); err != nil {
+		return nil, err
+	}
 	if err := bindings.refuseUnbound(doc, manifest.Spec.DatasetID); err != nil {
 		return nil, err
 	}
@@ -638,7 +641,7 @@ func applyTableRuleInstantiate(out, promptOut io.Writer, client *dataset_rules.C
 	}
 
 	// Before the prompt, so --yes cannot skip it.
-	forcedRuleID, err := checkTableRuleDuplicates(promptOut, client, opts.suggestions, token, doc, manifest, revDetail, colMapping, bindings.auto(), upgradedFromID)
+	forcedRuleID, err := checkTableRuleDuplicates(promptOut, client, opts.suggestions, token, doc, manifest, revDetail, colMapping, bindings.auto(revDetail), upgradedFromID)
 	if err != nil {
 		return nil, err
 	}
@@ -653,6 +656,7 @@ func applyTableRuleInstantiate(out, promptOut io.Writer, client *dataset_rules.C
 		DatasetID:         manifest.Spec.DatasetID,
 		InstanceName:      manifest.Spec.InstanceName,
 		RuleColumnMapping: mappingBody,
+		UnmappedFields:    manifest.Spec.UnmappedFields,
 		Params:            manifest.Spec.Params,
 		// Omitted rather than defaulted client-side: a nil severity takes the
 		// rule revision's declared default_severity on the server

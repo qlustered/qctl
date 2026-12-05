@@ -31,9 +31,9 @@ func newAddCommand() *cobra.Command {
 		Long: `Assign a person to a cloud source's email intake and send them a welcome
 email. The cloud source must be a portal source in a table series.
 
-The server creates an external user for the address, or reuses the existing
-account for it, which keeps the first and last names it already has; qctl
-warns when the names it returns differ from those given.
+An existing account keeps its saved first and last names. qctl warns when
+a supplied name differs from the saved one. For a new account, supply both
+--first-name and --last-name. The server returns 422 if either is missing.
 
 Prints the sender, then what became of the welcome email. Every outcome exits
 0; all but the first warn on stderr:
@@ -50,16 +50,16 @@ its welcome outcome. -o name prints email-sender/<user-id>.
 
 --dry-run renders the welcome email this person would get, and adds nobody and
 sends nothing. It prints the subject and the text body; -o json and -o yaml
-print the subject, html and text, and -o name is refused (exit 2). The names
-are still required, so removing --dry-run gives the real command. The preview
-does not check that the address can be added: an operations user's address
-previews fine and the add is refused (409), and so does an address a dev or
-sandbox server's MAIL_DEV_ALLOWED_RECIPIENTS refuses (422). On an inactive
-cloud source the preview is refused (409), while an add that passes those
-checks succeeds and sends no welcome email.
+print the subject, html and text, and -o name is refused (exit 2). The preview
+uses only the email address. It can render for an operations user's address
+(add returns 409) or an address refused by a dev or sandbox server's
+MAIL_DEV_ALLOWED_RECIPIENTS (add returns 422). On an inactive cloud source,
+the preview returns 409. An add that passes the sender checks succeeds and
+sends no welcome email.
 
 Examples:
-  qctl email-sender add carol@example.com --first-name Carol --last-name Smith --cloud-source-id 42 --dry-run
+  qctl email-sender add carol@example.com --cloud-source-id 42 --dry-run
+  qctl email-sender add alex@example.com --cloud-source-id 42
   qctl email-sender add carol@example.com --first-name Carol --last-name Smith --cloud-source-id 42`,
 		Annotations: cmdutil.WithArgKinds(
 			cmdutil.WithFormats(catalog.For("email-sender"), "table", "json", "yaml", "name"), "-"),
@@ -67,12 +67,10 @@ Examples:
 		RunE: addRun,
 	}
 	cmdutil.RefInt(cmd.Flags(), "cloud-source-id", "cloud-source", "Cloud source ID (required)")
-	cmd.Flags().String("first-name", "", "Sender's first name (required)")
-	cmd.Flags().String("last-name", "", "Sender's last name (required)")
+	cmd.Flags().String("first-name", "", "Sender's first name (required for new accounts)")
+	cmd.Flags().String("last-name", "", "Sender's last name (required for new accounts)")
 	cmd.Flags().Bool("dry-run", false, "Render the welcome email without adding the sender or sending anything")
 	_ = cmd.MarkFlagRequired("cloud-source-id")
-	_ = cmd.MarkFlagRequired("first-name")
-	_ = cmd.MarkFlagRequired("last-name")
 	return cmd
 }
 
@@ -173,10 +171,7 @@ func addPrintResult(out io.Writer, format string, sourceID int, added *email_int
 // account kept, and every welcome outcome other than scheduled.
 func addWarnOutcome(errOut io.Writer, in addInput, added *email_intake.AddedSender) {
 	email := terminal.Sanitize(added.Email)
-	if added.FirstName != in.firstName || added.LastName != in.lastName {
-		fmt.Fprintf(errOut, "warning: %s already has an account named %q; it keeps that name, not %q\n",
-			email, terminal.Sanitize(added.FirstName+" "+added.LastName), terminal.Sanitize(in.firstName+" "+in.lastName))
-	}
+	addWarnName(errOut, email, in, added)
 	w := added.Welcome
 	switch w.Status {
 	case email_intake.WelcomeScheduled:
@@ -198,6 +193,25 @@ func addWarnOutcome(errOut io.Writer, in addInput, added *email_intake.AddedSend
 			email, terminal.Sanitize(reason))
 	default:
 		fmt.Fprintf(errOut, "warning: sender added; unrecognized welcome email outcome %q\n", terminal.Sanitize(string(w.Status)))
+	}
+}
+
+func addWarnName(errOut io.Writer, email string, in addInput, added *email_intake.AddedSender) {
+	firstDiffers := in.firstName != "" && added.FirstName != in.firstName
+	lastDiffers := in.lastName != "" && added.LastName != in.lastName
+	if !firstDiffers && !lastDiffers {
+		return
+	}
+	switch {
+	case in.firstName != "" && in.lastName != "":
+		fmt.Fprintf(errOut, "warning: %s already has an account named %q; it keeps that name, not %q\n",
+			email, terminal.Sanitize(added.FirstName+" "+added.LastName), terminal.Sanitize(in.firstName+" "+in.lastName))
+	case firstDiffers:
+		fmt.Fprintf(errOut, "warning: %s keeps its saved first name %q (given %q)\n",
+			email, terminal.Sanitize(added.FirstName), terminal.Sanitize(in.firstName))
+	case lastDiffers:
+		fmt.Fprintf(errOut, "warning: %s keeps its saved last name %q (given %q)\n",
+			email, terminal.Sanitize(added.LastName), terminal.Sanitize(in.lastName))
 	}
 }
 

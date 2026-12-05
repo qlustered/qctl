@@ -32,11 +32,12 @@ func explainResolveError(ctx *cmdutil.CommandContext, err error, alert *alerts.A
 		return explained
 	}
 	if refusedSuggestionDecisions(err, action) {
-		return fmt.Errorf("%w\n\nThe migration did not run — nothing was applied.\n"+
+		return fmt.Errorf("%w\n\nThe migration did not run. In the resolve request, nothing was applied.\n"+
 			"Every ID in spec.accept_suggestion_ids and spec.dismiss_suggestion_ids must still be pending on this draft migration.\n"+
 			"Inspect the current suggestions: qctl get rule-suggestions --table-id %d --show-kind\n"+
 			"Check each ID's state and migration: qctl describe rule-suggestion <id> --table-id %d -o json\n"+
 			"Remove or replace the IDs named in the error in the resolution manifest, then send it again.\n"+
+			"If you used --suggestions dismiss, review the current suggestions and rerun the command to refresh the dismissal list.\n"+
 			"For a change proposal, replace its payload with qctl change-proposal edit <proposal-id> -f <file> --submit, then have it reviewed again",
 			err, alert.DatasetID, alert.DatasetID)
 	}
@@ -65,7 +66,7 @@ func explainResolveError(ctx *cmdutil.CommandContext, err error, alert *alerts.A
 		// — reachable via errors.As, so GetExitCode still maps this to
 		// ExitBadUsage instead of falling back to ExitGenericError.
 		return fmt.Errorf(
-			"%w\n\nThe migration did not run — nothing was applied.\n"+
+			"%w\n\nThe migration did not run. In the resolve request, nothing was applied.\n"+
 				"List the blocking suggestions with: qctl get rule-suggestions --table-id %d --show-kind\n"+
 				"Then: qctl suggestion accept|dismiss <id> --table-id %d\n"+
 				"(a row whose TYPE is 'candidate' must be dismissed — accept is refused for one with a 409)",

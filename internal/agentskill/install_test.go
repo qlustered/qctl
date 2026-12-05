@@ -287,8 +287,8 @@ func TestTheClaudeCodeTreeIsOneFileAndCarriesNoAgentPolicy(t *testing.T) {
 // changing the pin here in the same commit.
 func TestEachTargetsBundledVersionIsPinned(t *testing.T) {
 	pins := map[Target]string{
-		TargetCodex:      "a7bc0ab78931",
-		TargetClaudeCode: "c425147f1372",
+		TargetCodex:      "55fe20664985",
+		TargetClaudeCode: "f8c0545827ce",
 	}
 	for _, target := range Targets() {
 		t.Run(string(target), func(t *testing.T) {

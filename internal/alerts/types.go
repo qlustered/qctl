@@ -122,9 +122,14 @@ type AlertBodyInfo struct {
 	// reporting period, or why an inbound_email_held alert holds an emailed
 	// file (auth_failed or multiple_data_files). PeriodKey is the routing
 	// alert's period when one is known, or a late_file alert's period.
+	// IntakeEndPeriodKey is, on an after_intake_end routing alert, the last
+	// period the file's intake takes. ReceivedAt is when an
+	// inbound_email_held alert's email was received.
 	Reason                string `yaml:"reason,omitempty" json:"reason,omitempty"`
 	FromAddress           string `yaml:"from_address,omitempty" json:"from_address,omitempty"`
+	ReceivedAt            string `yaml:"received_at,omitempty" json:"received_at,omitempty"`
 	PeriodKey             string `yaml:"period_key,omitempty" json:"period_key,omitempty"`
+	IntakeEndPeriodKey    string `yaml:"intake_end_period_key,omitempty" json:"intake_end_period_key,omitempty"`
 	PipelineValue         *any   `yaml:"pipeline_value,omitempty" json:"pipeline_value,omitempty"`
 	PipelineValueIsNumber *bool  `yaml:"pipeline_value_is_number,omitempty" json:"pipeline_value_is_number,omitempty"`
 	BaseDisplacedValue    *any   `yaml:"base_displaced_value,omitempty" json:"base_displaced_value,omitempty"`
@@ -291,6 +296,9 @@ type AlertStatus struct {
 	// ChangeProposal is the change proposal holding the alert; nil when none
 	// does.
 	ChangeProposal *AlertChangeProposal `yaml:"change_proposal,omitempty" json:"change_proposal,omitempty"`
+	// RowChangeProposals are the change proposals each holding some rows of
+	// the alert, oldest first.
+	RowChangeProposals []AlertRowChangeProposal `yaml:"row_change_proposals,omitempty" json:"row_change_proposals,omitempty"`
 }
 
 // AlertAffectedFile is one file linked to an alert.
@@ -304,6 +312,14 @@ type AlertAffectedFile struct {
 type AlertChangeProposal struct {
 	ID    string `yaml:"id" json:"id"`
 	State string `yaml:"state" json:"state"`
+}
+
+// AlertRowChangeProposal is the id and state of a change proposal holding
+// some rows of an alert, and how many.
+type AlertRowChangeProposal struct {
+	ID           string `yaml:"id" json:"id"`
+	State        string `yaml:"state" json:"state"`
+	HeldRowCount int    `yaml:"held_row_count" json:"held_row_count"`
 }
 
 // AlertManifestWithStatus is the manifest format for displaying alerts
@@ -551,6 +567,13 @@ func buildAlertStatus(resp *AlertFull, stats *IssueStats, verbosity int) *AlertS
 	if cp := resp.ChangeProposal; cp != nil {
 		status.ChangeProposal = &AlertChangeProposal{ID: cp.ID.String(), State: string(cp.State)}
 	}
+	if resp.RowChangeProposals != nil {
+		for _, cp := range *resp.RowChangeProposals {
+			status.RowChangeProposals = append(status.RowChangeProposals, AlertRowChangeProposal{
+				ID: cp.ID.String(), State: string(cp.State), HeldRowCount: cp.HeldRowCount,
+			})
+		}
+	}
 
 	// Expired at (Tier 2+ only)
 	if verbosity >= 1 {
@@ -709,7 +732,9 @@ func populateBodyCollections(info *AlertBodyInfo, body *api.AlertBodySchema) boo
 		info.PrefixCandidates = always.PrefixCandidates
 		info.Reason = always.Reason
 		info.FromAddress = always.FromAddress
+		info.ReceivedAt = always.ReceivedAt
 		info.PeriodKey = always.PeriodKey
+		info.IntakeEndPeriodKey = always.IntakeEndPeriodKey
 		info.PipelineValue = always.PipelineValue
 		info.PipelineValueIsNumber = always.PipelineValueIsNumber
 		info.BaseDisplacedValue = always.BaseDisplacedValue
@@ -744,24 +769,35 @@ func defaultTierBody(body *api.AlertBodySchema) *AlertBodyInfo {
 	if body.PrefixCandidates != nil && len(*body.PrefixCandidates) > 0 {
 		info.PrefixCandidates = append([]string(nil), (*body.PrefixCandidates)...)
 	}
+	hasReason := populateReasonBody(&info, body)
+	hasConflict := populateConflictBody(&info, body)
+	hasHeld := populateHeldFileBody(&info, body)
+	if info.RelatedAlertIDs == nil && info.PrefixCandidates == nil && !hasReason && !hasConflict && !hasHeld {
+		return nil
+	}
+	return &info
+}
+
+// populateReasonBody copies the body's reason and period keys into info and
+// reports whether it set any of them.
+func populateReasonBody(info *AlertBodyInfo, body *api.AlertBodySchema) bool {
 	if body.Reason != nil {
 		info.Reason = unionReason(*body.Reason)
 	}
 	if body.PeriodKey != nil {
 		info.PeriodKey = *body.PeriodKey
 	}
-	hasConflict := populateConflictBody(&info, body)
-	hasHeld := populateHeldFileBody(&info, body)
-	if info.RelatedAlertIDs == nil && info.PrefixCandidates == nil && info.Reason == "" && info.PeriodKey == "" && !hasConflict && !hasHeld {
-		return nil
+	if body.IntakeEndPeriodKey != nil {
+		info.IntakeEndPeriodKey = *body.IntakeEndPeriodKey
 	}
-	return &info
+	return info.Reason != "" || info.PeriodKey != "" || info.IntakeEndPeriodKey != ""
 }
 
 func populateHeldFileBody(info *AlertBodyInfo, body *api.AlertBodySchema) bool {
 	if body.FromAddress != nil {
 		info.FromAddress = *body.FromAddress
 	}
+	info.ReceivedAt = formatTime(body.ReceivedAt)
 	if body.Findings != nil {
 		for _, f := range *body.Findings {
 			info.Findings = append(info.Findings, preloadCheckFindingInfo(f))
@@ -788,7 +824,7 @@ func populateHeldFileBody(info *AlertBodyInfo, body *api.AlertBodySchema) bool {
 
 // hasHeldFileBody reports whether populateHeldFileBody set any field of info.
 func hasHeldFileBody(info *AlertBodyInfo) bool {
-	return info.FromAddress != "" || info.Findings != nil || info.AskedUserID != "" || info.NotAskedReason != "" || info.OfferedPeriodKeys != nil ||
+	return info.FromAddress != "" || info.ReceivedAt != "" || info.Findings != nil || info.AskedUserID != "" || info.NotAskedReason != "" || info.OfferedPeriodKeys != nil ||
 		info.RemovedRowCount != nil || info.SentToPeriodKey != ""
 }
 

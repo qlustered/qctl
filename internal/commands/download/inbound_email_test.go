@@ -284,13 +284,14 @@ func TestDownloadInboundEmailAttachmentRouteErrors(t *testing.T) {
 		exit   int
 		want   string
 	}{
-		{http.StatusConflict, "The message did not pass the virus scan.", qerrors.ExitBadUsage, "virus scan or the part cannot be read"},
+		{http.StatusConflict, "The message did not pass the virus scan.", qerrors.ExitBadUsage, "the part is not a data attachment"},
+		{http.StatusConflict, "The attachment is not a data attachment.", qerrors.ExitBadUsage, "virus scan, the part is not a data attachment"},
 		{http.StatusGone, "The raw message is no longer stored.", qerrors.ExitBadUsage, "no longer stored, so its attachments"},
 		{http.StatusNotFound, "Attachment not found.", qerrors.ExitNotFound, inbound_emails.NotOpsNote},
 		{http.StatusBadGateway, "The raw message could not be read.", qerrors.ExitGenericError, "retry later"},
 	}
 	for _, tc := range cases {
-		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+		t.Run(tc.msg, func(t *testing.T) {
 			f := newInboundFixture(t)
 			f.attachmentStatus, f.attachmentBody = tc.status, tc.msg
 			stdout, _, err := runInboundEmail(t, "download", "inbound-email", "42", "--attachment", "1")

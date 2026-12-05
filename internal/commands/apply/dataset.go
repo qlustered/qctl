@@ -31,8 +31,7 @@ with the same file produces the same result.
 
 A create prints its path first: the quick create for a manifest holding only
 the required keys, data_loading_process and table_kinds, else the full create,
-naming the keys that chose it. A full create's settings model starts from other
-defaults: qctl explain table --grep "full create".
+naming the keys that chose it.
 
 SCHEMA
 ======

@@ -150,11 +150,12 @@ func TestDownloadAttachmentErrorsKeepTheirStatus(t *testing.T) {
 	}{
 		{http.StatusNotFound, "Attachment not found.", qerrors.ExitNotFound},
 		{http.StatusConflict, "The message did not pass the virus scan.", qerrors.ExitBadUsage},
+		{http.StatusConflict, "The attachment is not a data attachment.", qerrors.ExitBadUsage},
 		{http.StatusGone, "The raw message is no longer stored.", qerrors.ExitBadUsage},
 		{http.StatusBadGateway, "The raw message could not be read.", qerrors.ExitGenericError},
 	}
 	for _, tc := range cases {
-		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+		t.Run(tc.msg, func(t *testing.T) {
 			mock := testutil.NewMockAPIServer()
 			defer mock.Close()
 			mock.RegisterHandler(http.MethodGet, opsPath+"/9/attachments/0", func(w http.ResponseWriter, _ *http.Request) {

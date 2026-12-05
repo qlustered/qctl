@@ -4,7 +4,9 @@
 package email_intake //nolint:revive // Established package-path style in this repo (rule_reviews, comment_threads, value_mapping).
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -157,16 +159,23 @@ func (c *Client) ListSenders(accessToken string, sourceID int) ([]Sender, error)
 	return *resp.JSON200, nil
 }
 
-// AddSender assigns a sender to the source and schedules their welcome.
+// AddSender assigns a sender to the source. Empty names are omitted.
 func (c *Client) AddSender(accessToken string, sourceID int, email, firstName, lastName string) (*AddedSender, error) {
 	const msg = "add email sender failed"
 	apiClient, err := c.newAPIClient(accessToken)
 	if err != nil {
 		return nil, err
 	}
-	body := api.EmailIntakeSenderPostSchema{Email: email, FirstName: firstName, LastName: lastName}
-	resp, err := apiClient.API.CreateSourceEmailIntakeSenderWithResponse(
-		context.Background(), c.organizationID, sourceID, &api.CreateSourceEmailIntakeSenderParams{}, body)
+	body, err := json.Marshal(struct {
+		Email     string `json:"email"`
+		FirstName string `json:"first_name,omitempty"`
+		LastName  string `json:"last_name,omitempty"`
+	}{Email: email, FirstName: firstName, LastName: lastName})
+	if err != nil {
+		return nil, fmt.Errorf("encode email sender: %w", err)
+	}
+	resp, err := apiClient.API.CreateSourceEmailIntakeSenderWithBodyWithResponse(
+		context.Background(), c.organizationID, sourceID, &api.CreateSourceEmailIntakeSenderParams{}, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return nil, comments.WrapAPIError(apiClient, err, msg)
 	}

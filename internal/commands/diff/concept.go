@@ -3,7 +3,6 @@ package diff
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/concepts"
@@ -12,11 +11,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func diffConcept(cmd *cobra.Command, filePath string) error {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return fmt.Errorf("read StandardField manifest: %w", err)
-	}
+func diffConcept(cmd *cobra.Command, doc document) error {
+	data := doc.Data
 	m, err := concepts.ParseManifest(data)
 	if err != nil {
 		return err

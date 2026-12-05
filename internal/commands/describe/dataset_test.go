@@ -279,10 +279,7 @@ func describeTableMock(t *testing.T) (*testutil.MockAPIServer, *testutil.TestEnv
 		testutil.RespondJSON(w, http.StatusOK, json.RawMessage(summaryAlertsJSON))
 	})
 
-	// The quarantine counter belongs in the SHARED mock, not in the one test
-	// that reads it: it is fetched whenever bad_rows_count > 0, which this
-	// fixture has, so leaving it unregistered would put a soft-degrade warning
-	// on the stderr of every other test in this file.
+	// The summary always reads the quarantine counter.
 	mock.RegisterHandler("GET", base+"/datasets/12/quarantine/count-by-status",
 		func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, json.RawMessage(summaryQuarantineCountsJSON))
@@ -299,8 +296,10 @@ const summaryQuarantineCountsJSON = `{"on_hold":2,"approved":7,"waiting_for_appr
 	`"held_for_approval_by_reason":{"possible_duplicate":5,"review_policy":15,"table_setting":0},` +
 	`"passed_validation":6,"failed_validation":35,"not_loaded":0}`
 
-// describeTableMockWithNoBadRows is describeTableMock with an empty quarantine,
-// which is the case that must not spend a request on the counter.
+const emptyQuarantineCountsJSON = `{"on_hold":0,"approved":0,"waiting_for_approval":0,"held_for_approval":0,` +
+	`"passed_validation":0,"failed_validation":0,"not_loaded":0,"placeholder_rows":0}`
+
+// describeTableMockWithNoBadRows reports zero quarantined rows.
 func describeTableMockWithNoBadRows(t *testing.T) (*testutil.MockAPIServer, *testutil.TestEnv) {
 	t.Helper()
 	mock, env := describeTableMock(t)
@@ -312,6 +311,9 @@ func describeTableMockWithNoBadRows(t *testing.T) (*testutil.MockAPIServer, *tes
 	// the same pair genuinely replaces the handler describeTableMock installed.
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/12", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, json.RawMessage(noBadRows))
+	})
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/12/quarantine/count-by-status", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, json.RawMessage(emptyQuarantineCountsJSON))
 	})
 	return mock, env
 }
@@ -1333,24 +1335,26 @@ func TestDescribeTable_CounterFailureLeavesTheRowsLineIntact(t *testing.T) {
 	}
 }
 
-// A table with nothing quarantined must not spend the request at all.
-func TestDescribeTable_NoQuarantinedRowsSkipsTheCounter(t *testing.T) {
+func TestDescribeTable_NoQuarantinedRowsStillFetchesTheCounter(t *testing.T) {
 	mock, env := describeTableMockWithNoBadRows(t)
 	defer mock.Close()
 	defer env.Cleanup()
 	hits := 0
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/12/quarantine/count-by-status",
-		func(w http.ResponseWriter, _ *http.Request) {
+		func(w http.ResponseWriter, r *http.Request) {
 			hits++
-			testutil.RespondJSON(w, http.StatusOK, json.RawMessage(`{"passed_validation":0,"failed_validation":0}`))
+			if r.URL.RawQuery != "" {
+				t.Errorf("table count request should be unscoped: %s", r.URL)
+			}
+			testutil.RespondJSON(w, http.StatusOK, json.RawMessage(emptyQuarantineCountsJSON))
 		})
 
-	out, _, err := runDescribeTable(t, "12")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	out, stderr, err := runDescribeTable(t, "12")
+	if err != nil || strings.Contains(stderr, "quarantine counts unavailable") {
+		t.Fatalf("err = %v, stderr = %q", err, stderr)
 	}
-	if hits != 0 {
-		t.Errorf("count-by-status hits = %d, want 0 for a table with no quarantined rows", hits)
+	if hits != 1 {
+		t.Errorf("count-by-status hits = %d, want 1", hits)
 	}
 	if !strings.Contains(out, "Rows:         9182 clean / 0 quarantined\n") {
 		t.Errorf("Rows line should carry no breakdown at all; got:\n%s", out)
@@ -1400,8 +1404,7 @@ func TestDescribeTable_StructuredPayloadCarriesTheValidationBreakdown(t *testing
 
 // The omitempty half, which is the one no existing test guards.
 //
-// The field is a POINTER with omitempty, so "the counter was not consulted" and
-// "the counter failed" both have to leave the key out entirely rather than emit
+// A zero bad-row count or a failed counter read leaves the key out rather than emitting
 // a zero-valued object. A caller reading `quarantine_by_validation.failed_
 // validation: 0` off a table whose counter 403'd would be reading an invention
 // — and unlike the human table, which simply renders no clause, a structured
@@ -1412,7 +1415,7 @@ func TestDescribeTable_StructuredPayloadOmitsAnUnknownBreakdown(t *testing.T) {
 		setup func(t *testing.T) (*testutil.MockAPIServer, *testutil.TestEnv)
 	}{
 		{
-			// Nothing quarantined: fetchTableSummary never spends the request.
+			// An empty quarantine omits the validation breakdown.
 			name:  "no quarantined rows",
 			setup: describeTableMockWithNoBadRows,
 		},

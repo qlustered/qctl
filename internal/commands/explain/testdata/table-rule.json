@@ -239,7 +239,16 @@
         {
           "name": "column_mapping",
           "type": "object",
-          "description": "Maps rule fields to existing table columns. On instantiate, an entry here always wins, and the server binds each rule field left out here and in produced_fields: on an upgrade to the column the spec.upgradedFrom rule maps it to while the table still has it, otherwise to the one unclaimed live column of a type the field accepts found by the first of these that matches -- carrying the field's standard field, an original header equal to the field's name, the name the table's field-name normalizer makes of it. So name your rule fields after the source headers and leave out the fields the server resolves; `qctl describe rule \u003crule\u003e --table \u003ct\u003e` previews each binding. A required field matching no column, or a field matching several, exits 2 and creates nothing, naming each with its ranked candidate columns and a column_mapping block to paste; a field in optional_columns matching none stays unbound. A builtin's input names (value, field, operand_1) are placeholders: when no column matches one, map it with spec.column or here. Keys must be input or validates/corrects/enriches fields of the revision (exit 2 otherwise). Patch mode sends the mapping as written."
+          "description": "Maps rule fields to existing table columns. On instantiate, an entry here always wins, and the server binds each rule field left out of column_mapping, produced_fields and unmapped_fields: on an upgrade to the column the spec.upgradedFrom rule maps it to while the table still has it, otherwise to the one unclaimed live column of a type the field accepts found by the first of these that matches -- carrying the field's standard field, an original header equal to the field's name, the name the table's field-name normalizer makes of it. So name your rule fields after the source headers and leave out the fields the server resolves; `qctl describe rule \u003crule\u003e --table \u003ct\u003e` previews each binding. A required field matching no column, or a field matching several, exits 2 and creates nothing, naming each with its ranked candidate columns and a column_mapping block to paste; a field in optional_columns matching none stays unbound. A builtin's input names (value, field, operand_1) are placeholders: when no column matches one, map it with spec.column or here. Keys must be input or validates/corrects/enriches fields of the revision (exit 2 otherwise). Patch mode sends the mapping as written."
+        },
+        {
+          "name": "unmapped_fields",
+          "type": "array",
+          "description": "Optional rule fields to leave unbound when instantiating. Listed fields skip automatic matching and inheritance from spec.upgradedFrom. Use names from the revision's optional_columns and keep them out of column_mapping and produced_fields. Patch manifests that set this list exit 2.",
+          "createOnly": true,
+          "items": {
+            "type": "string"
+          }
         },
         {
           "name": "force",

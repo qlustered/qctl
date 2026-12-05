@@ -34,11 +34,19 @@ intake) stands for a reporting period.
 STATUS is the board status, in the board's order: late, on_hold,
 received_not_loaded, received, expected, clean, nil, waived. WAITING-ON says
 who must act next on a file that has not loaded: you, broker or qluster.
+PROPOSALS and SENDER-NOTES (not shown by default) count the change proposals
+on the row's period table and the senders' notes on its files that await
+your review. With --cloud-source-id, DEFAULT marks the period the server
+opens the intake on: the oldest one with something awaiting your review or a
+file waiting on you, else the period being collected, else the newest.
 
 Under the table output, --series also writes to stderr, below the count line,
 how many of the series' files that have not loaded wait on you, how many
-change proposals on the series await your review, and each deliverable's
-state against its due date for the period.
+change proposals on the series and sender notes on the period's files await
+your review, and each deliverable's state against its due date for the
+period, with its current run and whether that run is ready for your
+sign-off. --cloud-source-id writes how many change proposals and sender
+notes await your review across its periods.
 
 JSON and YAML print the API records as qctl's generated client decodes them:
 the board object for --series, and a List envelope of rows or series
@@ -151,13 +159,16 @@ func printSeriesBoard(cmd *cobra.Command, ctx *cmdutil.CommandContext, c *submis
 }
 
 // printSeriesBoardFooter writes, below the count line, the board's files
-// needing the caller, its change proposals awaiting review and its
-// deliverables, then the next-step commands.
+// needing the caller, its change proposals and sender notes awaiting review
+// and its deliverables, then the next-step commands.
 func printSeriesBoardFooter(cmd *cobra.Command, board *submissions.Board) {
 	w := cmd.ErrOrStderr()
 	mine, others := submissions.NeedsYou(board)
-	for _, line := range append([]string{submissions.NeedsYouLine(mine, others), submissions.ProposalsLine(board)},
-		submissions.DeliverableLines(board)...) {
+	_, notes := submissions.AwaitingReviewCounts(board.Rows)
+	for _, line := range append([]string{
+		submissions.NeedsYouLine(mine, others), submissions.ProposalsLine(board),
+		submissions.AwaitingReviewLine(0, notes, "this period's files"),
+	}, submissions.DeliverableLines(board)...) {
 		if line != "" {
 			fmt.Fprintln(w, line)
 		}
@@ -168,6 +179,11 @@ func printSeriesBoardFooter(cmd *cobra.Command, board *submissions.Board) {
 	if board.ChangeProposalsAwaitingReview > 0 {
 		fmt.Fprintf(w, "Next: qctl get change-proposals --reviewable --series %s   # the proposals on this series you may decide\n",
 			board.SeriesID)
+	}
+	printAwaitingReviewHint(cmd, board.Rows)
+	if d := submissions.ReadyForSignOff(board); d != nil {
+		fmt.Fprintf(w, "Next: qctl deliverable-run sign-off %d   # deliverable %q is ready for your sign-off\n",
+			*d.CurrentRunID, terminal.Sanitize(d.Name))
 	}
 	printSubmissionReportHint(cmd, board.Rows)
 	printSubmissionAlertHint(cmd, board.Rows)
@@ -194,11 +210,17 @@ func printIntakeBoard(cmd *cobra.Command, ctx *cmdutil.CommandContext, c *submis
 			return printSubmissionNames(cmd, "table", "dataset_id", rows)
 		}
 		fmt.Fprintf(cmd.ErrOrStderr(), "Cloud source: %s (id: %d)\n\n", terminal.Sanitize(rows[0].BrokerName), cloudSourceID)
-		if err := tableui.PrintFromCmd(cmd, submissions.Rows(rows), submissions.IntakeBoardColumns); err != nil {
+		if err := tableui.PrintFromCmd(cmd, submissions.IntakeRows(rows), submissions.IntakeBoardColumns); err != nil {
 			return err
 		}
-		printSubmissionReportHint(cmd, rows)
-		printSubmissionAlertHint(cmd, rows)
+		series := submissions.SeriesRows(rows)
+		proposals, notes := submissions.AwaitingReviewCounts(series)
+		if line := submissions.AwaitingReviewLine(proposals, notes, "this cloud source"); line != "" {
+			fmt.Fprintln(cmd.ErrOrStderr(), line)
+		}
+		printAwaitingReviewHint(cmd, series)
+		printSubmissionReportHint(cmd, series)
+		printSubmissionAlertHint(cmd, series)
 		return nil
 	})
 }
@@ -244,6 +266,14 @@ func printSubmissionNames(cmd *cobra.Command, kind, field string, items any) err
 func printSubmissionReportHint(cmd *cobra.Command, rows []submissions.Row) {
 	if t := submissions.ReportToSend(rows); t != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "Next: qctl file send-issues-report %d   # email the broker the rows it can fix (REPORT-FILE-ID)\n", t.StoredItemID)
+	}
+}
+
+// printAwaitingReviewHint names the command that shows the oldest change
+// proposal or sender note awaiting the caller's review on rows.
+func printAwaitingReviewHint(cmd *cobra.Command, rows []submissions.Row) {
+	if c := submissions.AwaitingReviewCommand(rows); c != "" {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Next: %s   # the oldest change proposal or sender note awaiting your review\n", c)
 	}
 }
 

@@ -20,6 +20,10 @@ type Board = api.SubmissionBoardSchema
 // Row is one intake's submission for one period.
 type Row = api.SubmissionBoardRowSchema
 
+// IntakeRow is one period of an intake's board: a Row that also says whether
+// it is the period the server shows when none is named.
+type IntakeRow = api.IntakeSubmissionBoardRowSchema
+
 // SeriesCounts is one series' board counts for the period being collected.
 type SeriesCounts = api.SeriesSubmissionCountsSchema
 
@@ -83,7 +87,7 @@ func (c *Client) SeriesBoard(token string, seriesID uuid.UUID, periodKey string)
 
 // IntakeBoard reads series cloud source cloudSourceID's board rows, one per
 // period it is expected for, in the server's order.
-func (c *Client) IntakeBoard(token string, cloudSourceID int) ([]Row, error) {
+func (c *Client) IntakeBoard(token string, cloudSourceID int) ([]IntakeRow, error) {
 	apiClient, err := c.newAPIClient(token)
 	if err != nil {
 		return nil, err

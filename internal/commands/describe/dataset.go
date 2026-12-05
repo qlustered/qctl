@@ -25,7 +25,7 @@ number, it is treated as an ID. Otherwise, it is looked up by exact name match.
 The --table <name> / --table-id <id> pair is the unambiguous alternative; use
 --table for a name that looks numeric.
 
-This view makes at least eight requests. Pending suggestions are paginated,
+This view makes at least nine requests. Pending suggestions are paginated,
 and update/delete suggestions each need a detail read when a draft exists.
 For one column list, 'qctl get table-schema <table>' is one request.
 Sections you lack permission for degrade to "(unavailable)"

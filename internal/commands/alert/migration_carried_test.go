@@ -59,7 +59,7 @@ func TestApplyMigrationPreviewsCarriedFitsAndMisfits(t *testing.T) {
 				cmd := setupAlertTestCommand()
 				cmd.SetOut(&out)
 				cmd.SetErr(&errOut)
-				cmd.SetArgs(append(migrationResolveArgs(t, file), "--yes", "-o", format))
+				cmd.SetArgs(append(migrationResolveArgs(t, file), "--yes", "--suggestions", "accept", "-o", format))
 				if err := cmd.Execute(); err != nil || posts != 1 {
 					t.Fatalf("resolve: %v, posts = %d", err, posts)
 				}
@@ -143,7 +143,7 @@ func TestApplyMigrationDoesNotTrustUnavailableCarriedFits(t *testing.T) {
 				mock.RegisterHandler("GET", migrationSchemaPath, testutil.MockUnauthorizedHandler())
 			}
 			mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9", okResolve)
-			out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes")
+			out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes", "--suggestions", "accept")
 			if err != nil || !strings.Contains(out, "Could not check the fit of 2 carried suggestion(s)") || strings.Contains(out, "will be accepted") {
 				t.Fatalf("unavailable fit must not promise acceptance: %v, output = %s", err, out)
 			}

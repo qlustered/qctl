@@ -79,6 +79,8 @@ type TableRuleStatus struct {
 	NewerReleaseAvailable    bool                        `yaml:"newer_release_available" json:"newer_release_available"`
 	NewestRelease            *string                     `yaml:"newest_release,omitempty" json:"newest_release,omitempty"`
 	NewestRevisionID         *uuid.UUID                  `yaml:"newest_revision_id,omitempty" json:"newest_revision_id,omitempty"`
+	UpgradedFromID           *uuid.UUID                  `yaml:"upgraded_from_id,omitempty" json:"upgraded_from_id,omitempty"`
+	InheritsPredecessorName  *bool                       `yaml:"inherits_predecessor_name,omitempty" json:"inherits_predecessor_name,omitempty"`
 	// PendingMigrationID identifies the draft changing this rule's produced columns.
 	PendingMigrationID *int `yaml:"pending_migration_id,omitempty" json:"pending_migration_id,omitempty"`
 }
@@ -132,6 +134,10 @@ func APIResponseToManifest(resp *DatasetRuleDetail) *TableRuleManifest {
 		NewestRelease:            resp.NewestRelease,
 		NewestRevisionID:         resp.NewestRevisionID,
 		PendingMigrationID:       resp.PendingMigrationModelID,
+		UpgradedFromID:           resp.UpgradedFromID,
+	}
+	if resp.UpgradedFromID != nil {
+		status.InheritsPredecessorName = new(resp.InheritsPredecessorName)
 	}
 	if resp.CreatedByUser != nil {
 		status.InitiatedBy = resp.CreatedByUser.Email
@@ -204,6 +210,7 @@ type TableRuleApplyManifest struct {
 		Params         *map[string]interface{} `yaml:"params,omitempty" json:"params,omitempty"`
 		ColumnMapping  map[string]string       `yaml:"column_mapping,omitempty" json:"column_mapping,omitempty"`
 		Column         string                  `yaml:"column,omitempty" json:"column,omitempty"`
+		UnmappedFields *[]string               `yaml:"unmapped_fields,omitempty" json:"unmapped_fields,omitempty"`
 		// ProducedFields is a pointer because the empty list is an
 		// instruction, not an absence: on patch it asks to declare nothing,
 		// while an omitted key leaves the rule's declarations alone. The

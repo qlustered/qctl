@@ -22,6 +22,7 @@ var models = []Model{
 	api.ModelsWithHistoryDatasetRuleRowIgnore,
 	api.ModelsWithHistoryDestination,
 	api.ModelsWithHistoryExtendedContextAwareModel,
+	api.ModelsWithHistoryFieldMappingSubmission,
 	api.ModelsWithHistoryReviewPolicy,
 	api.ModelsWithHistoryRowDelete,
 	api.ModelsWithHistoryRuleRevision,

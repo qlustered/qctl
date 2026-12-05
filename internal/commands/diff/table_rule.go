@@ -3,7 +3,6 @@ package diff
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/dataset_rules"
@@ -14,20 +13,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// loadPatchManifest reads and strict-checks the one document a diff operates
-// on: parseable YAML, the apiVersion this CLI speaks, patch mode, and then
+// loadPatchManifest decodes data, the document filePath names in messages,
+// and strict-checks it: parseable YAML, the apiVersion this CLI speaks, patch mode, and then
 // every manifest-only verdict `qctl apply -f` passes the same manifest through
 // before its request (dataset_rules.ReconcileInstanceName and
 // dataset_rules.ValidatePatchManifest). Each refusal is
 // exit 2 and is reached before auth because none needs the server to decide;
 // the revision-dependent checks follow after bootstrap.
-func loadPatchManifest(filePath string) (dataset_rules.TableRuleApplyManifest, error) {
+func loadPatchManifest(data []byte, filePath string) (dataset_rules.TableRuleApplyManifest, error) {
 	var manifest dataset_rules.TableRuleApplyManifest
-	fileBytes, err := os.ReadFile(filePath)
-	if err != nil {
-		return manifest, fmt.Errorf("failed to read file %s: %w", filePath, err)
-	}
-	if err := yaml.Unmarshal(fileBytes, &manifest); err != nil {
+	if err := yaml.Unmarshal(data, &manifest); err != nil {
 		return manifest, qerrors.Wrap(qerrors.ExitBadUsage, err, fmt.Sprintf("failed to parse YAML manifest %s", filePath))
 	}
 	if err := dataset_rules.ValidateManifestAPIVersion(manifest.APIVersion, filePath); err != nil {
@@ -79,8 +74,9 @@ func prepareDiffRevisionFields(token string, rvClient *rule_versions.Client, man
 // per changed key the manifest sets, then the exact merge-patch body apply
 // would send. Returns ErrDiffDifferences (silent exit 1) when differences
 // exist, nil (exit 0, no output) when there are none.
-func diffTableRule(cmd *cobra.Command, filePath string) error {
-	manifest, err := loadPatchManifest(filePath)
+func diffTableRule(cmd *cobra.Command, doc document) error {
+	filePath := doc.Source
+	manifest, err := loadPatchManifest(doc.Data, filePath)
 	if err != nil {
 		return err
 	}

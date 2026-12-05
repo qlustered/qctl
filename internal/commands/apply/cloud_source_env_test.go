@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/qlustered/qctl/internal/cloud_sources"
+	"github.com/qlustered/qctl/internal/commands/cloudsource"
 	"github.com/qlustered/qctl/internal/pkg/secretmask"
 )
 
@@ -26,7 +27,7 @@ func cloudSourceStringFields(t *testing.T) (all map[string]int, credentials []st
 		secret := sm.IsSecret(key) || key == "simple_url"
 		if f.Type != stringPtr {
 			if secret {
-				t.Errorf("credential %s is %s, not *string: processCloudSourceEnv cannot expand it", key, f.Type)
+				t.Errorf("credential %s is %s, not *string: cloudsource.ExpandCredentialEnv cannot expand it", key, f.Type)
 			}
 			continue
 		}
@@ -59,7 +60,7 @@ func TestProcessCloudSourceEnvExpandsEveryCredential(t *testing.T) {
 		fields.Field(i).Set(reflect.ValueOf(&ref))
 	}
 
-	processCloudSourceEnv(&m)
+	cloudsource.ExpandCredentialEnv(&m)
 
 	for key, i := range all {
 		got := fields.Field(i).Interface().(*string)
@@ -97,7 +98,7 @@ func TestProcessCloudSourceEnvDropsAnEmptyCredential(t *testing.T) {
 				fields.Field(all[key]).Set(reflect.ValueOf(&value))
 			}
 
-			processCloudSourceEnv(&m)
+			cloudsource.ExpandCredentialEnv(&m)
 
 			for _, key := range credentials {
 				if got := fields.Field(all[key]).Interface().(*string); got != nil {

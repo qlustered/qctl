@@ -39,10 +39,8 @@ type manifestDoc struct {
 
 // splitYAMLDocuments cuts a YAML stream into one byte slice per document.
 //
-// The implementation lives in internal/pkg/manifest so that `qctl diff -f`,
-// which refuses a multi-document file, counts documents by exactly the rule
-// apply splits them by. This wrapper stays because the split is apply's
-// vocabulary and every caller and test in this package spells it this way.
+// The implementation lives in internal/pkg/manifest, which `qctl diff -f`
+// also splits with.
 func splitYAMLDocuments(data []byte) ([][]byte, error) {
 	return pkgmanifest.SplitDocuments(data)
 }

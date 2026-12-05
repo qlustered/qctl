@@ -2,7 +2,6 @@ package diff
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/qlustered/qctl/internal/cmdutil"
 	qerrors "github.com/qlustered/qctl/internal/errors"
@@ -10,11 +9,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func diffTableSeries(cmd *cobra.Command, path string) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read TableSeries manifest: %w", err)
-	}
+func diffTableSeries(cmd *cobra.Command, doc document) error {
+	data := doc.Data
 	m, err := table_series.ParseManifest(data)
 	if err != nil {
 		return err

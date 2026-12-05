@@ -127,7 +127,7 @@ func TestClient_ExchangeForCLIToken(t *testing.T) {
 
 			// Perform exchange
 			ctx := testContext()
-			resp, err := client.ExchangeForCLIToken(ctx, tt.kindeAccessToken, tt.tokenName)
+			resp, err := client.ExchangeForCLIToken(ctx, tt.kindeAccessToken, tt.tokenName, "")
 
 			// Check error expectation
 			if (err != nil) != tt.wantErr {
@@ -159,7 +159,7 @@ func TestClient_ExchangeForCLIToken_BackendDown(t *testing.T) {
 	})
 
 	client := NewClient(server.URL(), 0)
-	_, err := client.ExchangeForCLIToken(testContext(), "some-token", "")
+	_, err := client.ExchangeForCLIToken(testContext(), "some-token", "", "")
 	if err == nil {
 		t.Fatal("expected error for 502 response")
 	}

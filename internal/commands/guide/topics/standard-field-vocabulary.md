@@ -123,9 +123,9 @@ metadata = RuleMetadata(
 ```
 
 The complete class and submit workflow are in `qctl guide submit-rules`.
-Submit the file (`ops` role only; any other role gets a 403), then inspect
-the binding. The example below assumes your class is named
-`OrderIdCheckRule`; use the slug printed by submit if yours is different:
+Submit the file, then inspect the binding. The example below assumes your
+class is named `OrderIdCheckRule`; use the slug printed by submit if yours is
+different:
 
 ```bash
 qctl submit rules -f rules.py --yes

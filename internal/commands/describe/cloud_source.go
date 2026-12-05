@@ -28,9 +28,10 @@ A portal (qluster_ui) source in a table series also shows its email intake:
 on or off, its address, and whether each loaded file's issues report is sent
 automatically.
 
-For an ordinary source with quarantined rows, one additional request shows
-their validation and hold breakdowns. If that read fails, the summary still
-prints and a warning goes to stderr. Series sources omit these breakdowns.
+For a source outside a table series, one additional request counts placeholder
+rows and provides validation and hold breakdowns when the quarantined row count
+is positive. If that read fails, the summary still prints and a warning goes to
+stderr.
 
 This view otherwise makes two requests. For the manifest and table settings:
 
@@ -74,20 +75,22 @@ Examples:
 			if err != nil {
 				return err
 			}
-			if summary.TableSeriesID == nil && summary.BadRowsCount != nil && *summary.BadRowsCount > 0 {
+			if summary.TableSeriesID == nil {
 				dsClient := datasets.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
 				counts, err := dsClient.GetQuarantineCountByStatus(ctx.Credential.AccessToken, summary.TableID,
 					datasets.QuarantineCountScope{DataSourceModelID: &cloudSourceID})
 				if err != nil {
 					fmt.Fprintf(cmd.ErrOrStderr(), "warning: quarantine counts unavailable: %v\n", err)
 				} else {
-					summary.QuarantineByValidation = &datasets.QuarantineValidation{
-						PassedValidation: intOrZero(counts.PassedValidation),
-						FailedValidation: intOrZero(counts.FailedValidation),
-					}
-					summary.QuarantineByHold = quarantineHolds(counts)
-					summary.QuarantineNotLoaded = counts.NotLoaded
 					summary.QuarantinePlaceholders = counts.PlaceholderRows
+					if intOrZero(summary.BadRowsCount) > 0 {
+						summary.QuarantineByValidation = &datasets.QuarantineValidation{
+							PassedValidation: intOrZero(counts.PassedValidation),
+							FailedValidation: intOrZero(counts.FailedValidation),
+						}
+						summary.QuarantineByHold = quarantineHolds(counts)
+						summary.QuarantineNotLoaded = counts.NotLoaded
+					}
 				}
 			}
 

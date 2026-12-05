@@ -43,6 +43,9 @@ func NewClient(baseURL string, verbosity int) *Client {
 type CLIExchangeRequest struct {
 	AccessToken string `json:"access_token"`
 	TokenName   string `json:"token_name,omitempty"`
+	// AcceptedDemoTermsVersion is the demo terms version the user accepted
+	// for this login; empty sends none.
+	AcceptedDemoTermsVersion string `json:"accepted_demo_terms_version,omitempty"`
 }
 
 // CLIExchangeResponse is the response from the CLI token exchange endpoint
@@ -53,13 +56,16 @@ type CLIExchangeResponse struct {
 	OrganizationID string `json:"organization_id"`
 }
 
-// ExchangeForCLIToken exchanges a Kinde access token for an Atlas CLI bearer token
-func (c *Client) ExchangeForCLIToken(ctx context.Context, kindeAccessToken, tokenName string) (*CLIExchangeResponse, error) {
+// ExchangeForCLIToken exchanges a Kinde access token for an Atlas CLI bearer
+// token. acceptedDemoTermsVersion is sent as accepted_demo_terms_version when
+// non-empty.
+func (c *Client) ExchangeForCLIToken(ctx context.Context, kindeAccessToken, tokenName, acceptedDemoTermsVersion string) (*CLIExchangeResponse, error) {
 	exchangeURL := fmt.Sprintf("%s/api/auth/cli/exchange", c.baseURL)
 
 	reqBody := CLIExchangeRequest{
-		AccessToken: kindeAccessToken,
-		TokenName:   tokenName,
+		AccessToken:              kindeAccessToken,
+		TokenName:                tokenName,
+		AcceptedDemoTermsVersion: acceptedDemoTermsVersion,
 	}
 
 	bodyJSON, err := json.Marshal(reqBody)
@@ -108,18 +114,24 @@ type OpsExchangeRequest struct {
 	IDToken     string `json:"id_token"`
 	TargetOrgID string `json:"target_org_id"`
 	TokenName   string `json:"token_name,omitempty"`
+	// AcceptedDemoTermsVersion is the demo terms version the user accepted
+	// for this login; empty sends none.
+	AcceptedDemoTermsVersion string `json:"accepted_demo_terms_version,omitempty"`
 }
 
 // ExchangeForOpsToken exchanges Kinde access + id tokens for an Atlas CLI token
 // scoped to a target customer organization via POST /api/auth/cli/ops/exchange.
-func (c *Client) ExchangeForOpsToken(ctx context.Context, kindeAccessToken, idToken, targetOrgID, tokenName string) (*CLIExchangeResponse, error) {
+// acceptedDemoTermsVersion is sent as accepted_demo_terms_version when
+// non-empty.
+func (c *Client) ExchangeForOpsToken(ctx context.Context, kindeAccessToken, idToken, targetOrgID, tokenName, acceptedDemoTermsVersion string) (*CLIExchangeResponse, error) {
 	exchangeURL := fmt.Sprintf("%s/api/auth/cli/ops/exchange", c.baseURL)
 
 	reqBody := OpsExchangeRequest{
-		AccessToken: kindeAccessToken,
-		IDToken:     idToken,
-		TargetOrgID: targetOrgID,
-		TokenName:   tokenName,
+		AccessToken:              kindeAccessToken,
+		IDToken:                  idToken,
+		TargetOrgID:              targetOrgID,
+		TokenName:                tokenName,
+		AcceptedDemoTermsVersion: acceptedDemoTermsVersion,
 	}
 
 	bodyJSON, err := json.Marshal(reqBody)

@@ -828,9 +828,7 @@ const quickCreatePath = "Create path: quick create (POST /orgs/{organization_id}
 
 func fullCreatePath(keys ...string) string {
 	return "Create path: full create (POST /orgs/{organization_id}/datasets), because the manifest sets " +
-		strings.Join(keys, ", ") + "\n" +
-		"Note: a full create gives each spec.settings_model key the manifest leaves out another default than a " +
-		"quick create does, date formats among them: qctl explain table --grep \"full create\"\n"
+		strings.Join(keys, ", ") + "\n"
 }
 
 // Under -o json the create-path line is prose, so it moves to stderr, and the

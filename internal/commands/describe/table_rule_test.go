@@ -111,6 +111,8 @@ func TestDescribeTableRuleCommand_ReadOnlyStatus(t *testing.T) {
 	detail.NewerReleaseAvailable = true
 	detail.NewestRelease = new("1.10.0")
 	detail.NewestRevisionID = new(uuid.MustParse("aaaa0000-bbbb-cccc-dddd-eeeeeeee0002"))
+	detail.UpgradedFromID = new(uuid.MustParse("aaaa0000-bbbb-cccc-dddd-eeeeeeee0003"))
+	detail.InheritsPredecessorName = true
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/dataset-rules/"+testDatasetRuleID, func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, detail)
 	})
@@ -137,6 +139,7 @@ func TestDescribeTableRuleCommand_ReadOnlyStatus(t *testing.T) {
 			for key, want := range map[string]any{
 				"validation_state": string(state), "validation_dry_run_job_id": jobID,
 				"newer_release_available": true, "newest_release": *detail.NewestRelease, "newest_revision_id": detail.NewestRevisionID.String(),
+				"upgraded_from_id": detail.UpgradedFromID.String(), "inherits_predecessor_name": true,
 			} {
 				if got := doc.Status[key]; got != want {
 					t.Errorf("status.%s = %v, want %v", key, got, want)

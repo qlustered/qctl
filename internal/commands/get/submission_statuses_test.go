@@ -26,13 +26,13 @@ const (
 
 const submissionCountsJSON = `{"expected":1,"late":1,"on_hold":1,"received_not_loaded":0,"received":0,"clean":1,"nil":0,"waived":0,"total":4}`
 
-const submissionLateRow = `{"data_source_model_id":42,"period_key":"2026-09","period_start":"2026-09-01","period_end":"2026-09-30",
+const submissionLateRow = `{"change_proposals_awaiting_review":0,"sender_notes_awaiting_review":0,"first_awaiting_review":null,"data_source_model_id":42,"period_key":"2026-09","period_start":"2026-09-01","period_end":"2026-09-30",
  "dataset_id":7,"status":"expected","is_locked":false,"pending_file":null,"not_loaded_file":null,"declaration":null,
  "broker_name":"Acme Brokers","board_status":"late","broker_due":"2026-10-10","days_late":6,
  "last_reminded_at":"2026-10-12T09:00:00Z","latest_file":null,"file_count":0,"bad_row_count":null,
  "issues_report_sent_at":null,"issues_report_waiting_reason":null,"issues_report_target":null,"waiting_file":null}`
 
-const submissionHeldRow = `{"data_source_model_id":43,"period_key":"2026-09","period_start":"2026-09-01","period_end":"2026-09-30",
+const submissionHeldRow = `{"change_proposals_awaiting_review":0,"sender_notes_awaiting_review":1,"first_awaiting_review":{"kind":"note","created_at":"2026-10-06T08:00:00Z","change_proposal_id":null,"stored_item_id":900,"comment_thread_id":"eeeeeeee-ffff-4000-8111-222222222222"},"data_source_model_id":43,"period_key":"2026-09","period_start":"2026-09-01","period_end":"2026-09-30",
  "dataset_id":7,"status":"received_not_loaded","is_locked":false,
  "pending_file":null,"not_loaded_file":{"stored_item_id":901,"file_name":"held.csv","created_at":"2026-10-03T08:00:00Z","alert_item_id":812,
   "fix_owner":"broker_file","is_on_hold":true,"hold_reasons":["row_drop","period_mismatch"],"channel":"email","sender":null,
@@ -44,7 +44,7 @@ const submissionHeldRow = `{"data_source_model_id":43,"period_key":"2026-09","pe
   "recipient":{"id":"bbbbbbbb-cccc-4ddd-8eee-ffffffffffff","email":"ops@bolt.example","first_name":"Olive","last_name":"Bolt"},
   "recipient_refusal":null,"report_refusal":null},"waiting_file":null}`
 
-const submissionCleanRow = `{"data_source_model_id":44,"period_key":"2026-09","period_start":"2026-09-01","period_end":"2026-09-30",
+const submissionCleanRow = `{"change_proposals_awaiting_review":0,"sender_notes_awaiting_review":0,"first_awaiting_review":null,"data_source_model_id":44,"period_key":"2026-09","period_start":"2026-09-01","period_end":"2026-09-30",
  "dataset_id":7,"status":"clean","is_locked":false,"pending_file":null,"not_loaded_file":null,"declaration":null,
  "broker_name":"Cove Partners","board_status":"clean","broker_due":"2026-10-10","days_late":null,
  "last_reminded_at":null,"latest_file":{"stored_item_id":950,"file_name":"cove-sept.csv","created_at":"2026-10-02T08:00:00Z","channel":"email",
@@ -66,17 +66,21 @@ var submissionBoardJSON = `{"series_id":"` + submissionSeriesID + `","series_nam
   "data_source_model_id":42,"broker_name":"Acme Brokers","period_key":"2026-10","waiting_on":"qluster"}],
  "change_proposals_awaiting_review":2,
  "deliverables":[{"deliverable_id":"dddddddd-eeee-4fff-8000-111111111111","name":"Monthly bordereau pack","receiver_label":"Lloyd's",
-  "due":"2026-10-23","at_risk":"2026-10-20","state":"signed_off","signed_off_run_id":31,"signed_off_at":"2026-10-21T10:00:00Z"}]}`
+  "due":"2026-10-23","at_risk":"2026-10-20","state":"signed_off","signed_off_run_id":31,"signed_off_at":"2026-10-21T10:00:00Z",
+  "current_run_id":31,"ready_for_my_sign_off":false},
+ {"deliverable_id":"dddddddd-eeee-4fff-8000-222222222222","name":"Claims pack","receiver_label":"",
+  "due":"2026-10-23","at_risk":"2026-10-20","state":"at_risk","signed_off_run_id":null,"signed_off_at":null,
+  "current_run_id":44,"ready_for_my_sign_off":true}]}`
 
 const submissionIntakeJSON = `[` +
-	`{"data_source_model_id":42,"period_key":"2026-10","period_start":"2026-10-01","period_end":"2026-10-31",
+	`{"is_default_period":true,"change_proposals_awaiting_review":1,"sender_notes_awaiting_review":0,"first_awaiting_review":{"kind":"change_proposal","created_at":"2026-11-03T08:00:00Z","change_proposal_id":"ffffffff-0000-4111-8222-333333333333","stored_item_id":null,"comment_thread_id":null},"data_source_model_id":42,"period_key":"2026-10","period_start":"2026-10-01","period_end":"2026-10-31",
  "dataset_id":null,"status":"expected","is_locked":false,"pending_file":null,"not_loaded_file":null,"declaration":null,
  "broker_name":"Acme Brokers","board_status":"expected","broker_due":"2026-11-10","days_late":null,
  "last_reminded_at":null,"latest_file":null,"file_count":0,"bad_row_count":null,
  "issues_report_sent_at":null,"issues_report_waiting_reason":null,"issues_report_target":null,"waiting_file":null},` +
-	`{"data_source_model_id":42,"period_key":"2026-08","period_start":"2026-08-01","period_end":"2026-08-31",
+	`{"is_default_period":false,"change_proposals_awaiting_review":0,"sender_notes_awaiting_review":0,"first_awaiting_review":null,"data_source_model_id":42,"period_key":"2026-08","period_start":"2026-08-01","period_end":"2026-08-31",
  "dataset_id":6,"status":"waived","is_locked":true,"pending_file":null,"not_loaded_file":null,
- "declaration":{"id":5,"kind":"waived","declared_at":"2026-09-12T10:00:00Z","declared_by_id":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","reason":"Broker closed"},
+ "declaration":{"id":5,"kind":"waived","declared_at":"2026-09-12T10:00:00Z","declared_by_id":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","declared_by_name":"Ann Lee","reason":"Broker closed"},
  "broker_name":"Acme Brokers","board_status":"waived","broker_due":"2026-09-10","days_late":null,
  "last_reminded_at":null,"latest_file":null,"file_count":0,"bad_row_count":null,
  "issues_report_sent_at":null,"issues_report_waiting_reason":null,"issues_report_target":null,"waiting_file":null}]`
@@ -168,9 +172,13 @@ func TestGetSubmissionStatusesScopes(t *testing.T) {
 					`1 file needs you, oldest file/970 "which-month.csv" (Bolt Re, waiting for its period); ` +
 					"1 file waits on a broker or Qluster\n" +
 					"2 change proposals await your review on this series\n" +
+					"1 sender note awaits your review on this period's files\n" +
 					`Deliverable "Monthly bordereau pack" to Lloyd's: signed_off, due 2026-10-23, at risk from 2026-10-20, run 31 signed off `,
+				`Deliverable "Claims pack": at_risk, due 2026-10-23, at risk from 2026-10-20, current run 44 ready for your sign-off` + "\n",
 				"Next: qctl describe file 970 ",
 				"Next: qctl get change-proposals --reviewable --series " + submissionSeriesID + " ",
+				"Next: qctl get sender-notes   # the oldest change proposal or sender note awaiting your review\n",
+				`Next: qctl deliverable-run sign-off 44   # deliverable "Claims pack" is ready for your sign-off` + "\n",
 				"Next: qctl describe alert 812",
 			},
 		},
@@ -185,8 +193,10 @@ func TestGetSubmissionStatusesScopes(t *testing.T) {
 			name:     "intake",
 			args:     []string{"--cloud-source-id", "cloud-source/42"},
 			requests: []string{"GET " + submissionIntakePath},
-			stdout:   []string{"PERIOD-KEY", "IS-LOCKED", "2026-10", "expected", "2026-11-10", "2026-08", "waived", "true"},
-			stderr:   []string{"Cloud source: Acme Brokers (id: 42)\n"},
+			stdout:   []string{"DEFAULT", "PERIOD-KEY", "IS-LOCKED", "2026-10", "expected", "2026-11-10", "2026-08", "waived", "true"},
+			stderr: []string{"Cloud source: Acme Brokers (id: 42)\n",
+				"1 change proposal awaits your review on this cloud source\n",
+				"Next: qctl describe change-proposal ffffffff-0000-4111-8222-333333333333   # the oldest change proposal or sender note awaiting your review\n"},
 		},
 		{
 			name:     "per-series counts",
@@ -583,5 +593,26 @@ func TestGetSubmissionStatusesTimes(t *testing.T) {
 	}
 	if !strings.HasPrefix(strings.TrimSpace(lines[1]), "2026-08") || !strings.Contains(lines[1], "ago") {
 		t.Errorf("waived row lacks a relative declaration time: %q", lines[1])
+	}
+}
+
+// The review-count and declarer columns render on request, and DEFAULT
+// marks only the period the server named.
+func TestGetSubmissionStatusesReviewColumns(t *testing.T) {
+	newSubmissionsEnv(t)
+	out, errOut, err := runGetSubmissionStatuses(t, "--cloud-source-id", "42", "--no-headers",
+		"--columns", "default,period_key,proposals,sender_notes,declared_by")
+	if err != nil {
+		t.Fatalf("Execute: %v\n%s", err, errOut)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("rows = %q", out)
+	}
+	if got := strings.Fields(lines[0]); !reflect.DeepEqual(got, []string{"*", "2026-10", "1", "0", "-"}) {
+		t.Errorf("default row = %v", got)
+	}
+	if got := strings.Fields(lines[1]); !reflect.DeepEqual(got, []string{"2026-08", "0", "0", "Ann", "Lee"}) {
+		t.Errorf("waived row = %v", got)
 	}
 }

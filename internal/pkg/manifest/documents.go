@@ -24,11 +24,8 @@ import (
 // number, so every single-document manifest keeps producing byte-identical
 // errors.
 //
-// It lives here, rather than in internal/commands/apply where it was born,
-// because `qctl diff -f` has to count a file's documents exactly the way
-// `qctl apply -f` splits them. Two independent counters would disagree on a
-// trailing "---" or a comment-only document, and diff would refuse a file
-// apply treats as one document.
+// `qctl apply -f` and `qctl diff -f` both split with it, so the two verbs
+// agree on a file's documents.
 func SplitDocuments(data []byte) ([][]byte, error) {
 	if isJSONDocument(data) {
 		return [][]byte{data}, nil

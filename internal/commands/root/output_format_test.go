@@ -310,6 +310,7 @@ var declaredOutputFormats = map[string]string{
 	"qctl get deleted-rows":                      "table,json,yaml",
 	"qctl get corrected-lines":                   "table,json,yaml",
 	"qctl get dropped-lines":                     "table,json,yaml",
+	"qctl get skipped-total-lines":               "table,json,yaml",
 	"qctl get rule-review-policy":                "table,json,yaml",
 	"qctl get change-review-policy":              "table,json,yaml", // manifest or rows; no name view, as for the other policies
 	"qctl get rule":                              "table,json,yaml,code,name",

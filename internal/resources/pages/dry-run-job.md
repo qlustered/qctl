@@ -4,7 +4,7 @@ aliases:
 kind:
 schema:
 guide: dry-run-jobs
-signature: a5e68e2
+signature: 861a1e4
 ---
 
 ## USAGE
@@ -53,6 +53,9 @@ signature: a5e68e2
     # same, addressing the table by name
     qctl get dry-run-jobs --table orders_2024
 
+    # find runs of rules whose names contain "order date"
+    qctl get dry-run-jobs orders --rule-name "order date"
+
     # re-poll the listing every --interval seconds while runs finish (the single-job --watch is a WebSocket instead)
     qctl get dry-run-jobs --table-id 123 --watch
 
@@ -97,6 +100,8 @@ signature: a5e68e2
 - `nondeterminism_check` and `nondeterminism_sample_size` are optional in the manifest — leave them unset and the backend defaults to `sample` with a 25-row sample; only `nondeterminism_check: "off"` skips the check entirely. [backend]
 - `get dry-run-jobs` **requires** a table (`--table-id` or `--table`, never both) and has no org-wide form — unlike `get ingestion-jobs` and `get profiling-jobs`, where the table filter is optional; there is no way to list every dry run in the org.
 - `get dry-run-jobs` prints one page, `--limit` rows (default 100) of `--page` (default 1); `-o json|yaml` print a `List` whose `total` and `next_page` say whether another page exists, and table and name output say so on stderr.
+- `get dry-run-jobs --rule-name <text>` matches a case-insensitive substring in the name of any rule release linked to the run. The filter applies before pagination and treats `%` and `_` literally. [backend]
+- The `get dry-run-jobs` table shows the run's kind, result, rules in run order, creator and creation time alongside its state and summary. Rules with a known name and release render as `name@release`. JSON and YAML keep the structured `rules` and `created_by_user` fields.
 - `inspect dry-run-job` renders the row-level preview/diff via a separate preview endpoint — that response also carries the job's `state`, so it isn't blind to whether the run finished; `describe dry-run-job` reads a different endpoint and additionally surfaces config and sampling metadata the preview response omits.
 - `structured_summary` (in `describe dry-run-job -v`, in `get dry-run-job -o json|yaml`, and in `inspect dry-run-job`'s compact view) carries only the keys the server set, so a stat whose rate is valid has NO `rate_valid` and NO `not_estimable_reason` key — read an absent `rate_valid` as `true`. A server newer than 2.118.0 sets `mode` (`single` or `pair`) on both shapes, but a 2.118.0 server sends no `mode`, so where it is missing tell them apart by their keys: a single-run summary has `clean`/`warning`/`blocker`, a two-run one `blockers`/`warnings`. qctl prints the object as received and fills in none of these keys. [backend]
 - `rate_valid: false` is decided per job, so every stat in the summary is invalid together, and its `rate` is not a measurement: 0.0 when a stratum with positive matching population share has no eligible results (which makes `clean` read 1.0), an estimate with no confidence interval otherwise. In a single-run summary the stat's `count` is then the OBSERVED row count rather than an estimate from the rate (except on a job finalized before the backend recorded observed counts); in a two-run summary it stays the estimate. [backend]

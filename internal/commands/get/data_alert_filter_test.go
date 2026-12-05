@@ -10,8 +10,6 @@ import (
 	"github.com/qlustered/qctl/internal/testutil"
 )
 
-// --alert-item-id is not derived from GetDataParams (its field is an unsendable
-// union), so the assertion that matters is that the value reaches the WIRE.
 func TestGetDataSendsAlertItemIDQueryParam(t *testing.T) {
 	mock := dataTestMock(t)
 	var gotAlert, gotBad string
@@ -29,8 +27,6 @@ func TestGetDataSendsAlertItemIDQueryParam(t *testing.T) {
 	if gotAlert != "8817" {
 		t.Errorf("alert_item_id = %q, want %q", gotAlert, "8817")
 	}
-	// The request editor rewrites the whole query string; the derived flags
-	// must survive it.
 	if gotBad != "true" {
 		t.Errorf("is_bad_data = %q, want true", gotBad)
 	}

@@ -64,11 +64,9 @@ spec:
 
 This short form takes the **quick create**, the web app's new-table create.
 Any other `spec` key, `settings_model.key_columns` included, takes the full
-create, whose settings start from other defaults, month-first date formats
-only among them (`qctl guide onboard-table --section "Write a Table
-manifest"`). Leave key columns to the first schema
-review below. Note the table's ID: the series renames the table, and every
-step below names it by ID.
+create (`qctl guide onboard-table --section "Write a Table manifest"`).
+Leave key columns to the first schema review below. Note the table's ID:
+the series renames the table, and every step below names it by ID.
 
 ## 2. Create the series
 
@@ -118,17 +116,16 @@ spec:
   routing_mode: uploader_chooses         # the uploader names the period
   start_period_key: 2026-H1              # first period this sender delivers live
   settings_overrides:
-    date_formats: ["%d/%m/%y"]           # writes 31/12/24, a form the quick list lacks
+    date_formats: ["%d/%m/%y", "%d/%m/%Y"]  # sender uses 31/12/24 and 31/12/2024
 ```
 
     qctl apply -f claims-broker-a.yaml --yes
     qctl describe cloud-source <id>
 
-One file per sender, applied one at a time: `qctl diff -f` takes neither a
-`CloudSource` nor a file of several documents. A create asks nothing. For an
-update, start from `qctl get cloud-source <id> -o yaml` and run `qctl apply
--f` without `--yes` first: it lists the changes and asks, and off a terminal
-it exits 2 without writing, which is the preview.
+One file can hold every sender's source as `---` documents. Preview it with
+`qctl diff -f`, which prints each document's changes and request, then apply
+it. A create asks nothing. For an update, start from `qctl get cloud-source
+<id> -o yaml`: the file is the source's whole desired state.
 
 - `dataset_id` is a table of the series, and only a create sets
   `table_series_id`.
@@ -151,30 +148,21 @@ it exits 2 without writing, which is the preview.
 
 ### Dates
 
-ISO 8601 dates always parse. Other text in a `Date` column is read with the
-formats the column learned when files were profiled, which
-`qctl get table-schema 42 -v` lists, and the table's `date_formats`, which a
-Table manifest cannot set. An intake's `settings_overrides.date_formats`
-changes the order for that intake's files only: a format it names that the
-table's list lacks is tried first, a format the list already holds gains
-nothing, and naming any reorders the rest of the list (`qctl explain
-cloud-source --grep date_formats`).
+Set `spec.settings_overrides.date_formats` on an intake before profiling its
+first file if the sender needs specific formats for `Date` columns. A
+non-empty list replaces the table-wide list for that intake's files. Include
+every format the sender uses. In the example above, `%d/%m/%y` covers
+`31/12/24` and `%d/%m/%Y` covers `31/12/2024` and reads `03/04/2025` as
+April 3. For a month-first sender, use that intake's own formats, such as
+`%m/%d/%Y` for March 4. An omitted or empty list inherits the table list.
 
-On the quick create of section 1, the list holds both `%m/%d/%Y` and
-`%d/%m/%Y`, so an intake cannot make an ambiguous `03/04/2025` read day
-first: whichever of the two the column learned (the last listed, if both)
-decides it for every sender, and an intake's `date_formats` can only turn it
-month first. Give an intake `date_formats` only for a form the list lacks,
-such as `%d/%m/%y` for a sender writing `31/12/24`, which the list would read
-as 2031-12-24.
-
-On a full create, the list is month first. A sender writing dates day first
-needs `%d/%m/%Y` (or its own form) in its intake's `date_formats`; its files
-are then read day first, and those of intakes without `date_formats` month
-first. Set it before the sender's first file arrives: profiling reads the
-intake's formats too, and without them a value such as `31/12/2024` matches
-no format, so the column can come out `String`. Leave month-first intakes
-without `date_formats`.
+If a sender mixes formats within one column in a single file, set
+`spec.strictly_one_datetime_format_in_a_column: false` on the Table to allow
+multiple formats. Use `settings_overrides.datetime_formats` for `DateTime`
+columns. ISO 8601 parsing has its own path, and ingestion can also fall back
+to formats the column learned during profiling. Inspect those learned formats
+with `qctl get table-schema 42 -v`. For precedence and column-specific
+settings, see `qctl explain cloud-source --grep date_formats`.
 
 A portal intake can also take its sender's files by email: `qctl explain
 email-sender`.
@@ -211,14 +199,14 @@ stopped by `unexpected_field_name`. Add the column to the draft as
 **Column types.** A TableSchema block that changes `type` keeps the column's
 current `args`, and `args: null` counts as leaving them out: state `args` when
 changing to `String` or `Decimal`, and read them in the `request body:` that
-`qctl diff -f` prints. A manifest cannot cleanly turn a `String` column into a
-`Date` one, so on a full create give a day-first intake its date formats
-before its first file arrives (Dates, above) rather than retyping afterwards.
+`qctl diff -f` prints. Give each intake its required date formats before its
+first file arrives (Dates, above), since a manifest cannot cleanly turn a
+`String` column into a `Date` one.
 
 **Profiling suggestions.** Profiling proposes rules from the files it read, so
 on a series they can hold only those senders' values (allowed values,
-countries, currencies). `apply_migration` accepts every pending create
-suggestion staged against the draft, so settle each one first: widen an
+countries, currencies). The migration can apply pending rules from profiling,
+so review each one first: widen an
 allowed-values rule to every sender's values, or dismiss it. A dismissal also
 stops later profiles of the table from suggesting that rule revision for any
 column, and `--source profiling` in place of an id dismisses them all.
@@ -234,6 +222,10 @@ gets them.
 
     qctl describe table-schema 42
     qctl alert resolve <alert-id> --action apply_migration --key-columns claim_id --yes
+
+If the preview still finds pending suggestions, add `--suggestions accept`
+only after reviewing the rules that can land. Use `--suggestions dismiss`
+to dismiss all the suggestions in the preview.
 
 What each gotcha means for the table and its alerts: `qctl explain
 table-schema` and `qctl explain alert`. Then attach the series' rules to this

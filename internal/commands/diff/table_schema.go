@@ -3,7 +3,6 @@ package diff
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/qlustered/qctl/internal/cmdutil"
@@ -20,20 +19,11 @@ import (
 // apply — not a parallel implementation — so the preview of a document cannot
 // drift from the request apply would send for that document.
 //
-// That guarantee is per DOCUMENT. It reaches the whole FILE only because
-// genericDiff refuses a multi-document manifest: this function reads filePath
-// and strict-unmarshals it, and pkgmanifest.StrictUnmarshal decodes exactly
-// one document, so without that refusal a five-document file would preview
-// one change and apply five.
-//
 // Returns ErrDiffDifferences (silent exit 1) when the override set is
 // non-empty, nil (exit 0, no output) when it is empty.
-func diffTableSchema(cmd *cobra.Command, filePath string) error {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return fmt.Errorf("failed to read file %s: %w", filePath, err)
-	}
-	manifest, err := datasets.ParseTableSchemaManifest(data, filePath)
+func diffTableSchema(cmd *cobra.Command, doc document) error {
+	data := doc.Data
+	manifest, err := datasets.ParseTableSchemaManifest(data, doc.Source)
 	if err != nil {
 		return err
 	}
@@ -53,7 +43,7 @@ func diffTableSchema(cmd *cobra.Command, filePath string) error {
 		return fmt.Errorf("failed to get table schema: %w", err)
 	}
 
-	overrides, changes, err := datasets.BuildSchemaOverrides(detail, manifest.Spec, filePath)
+	overrides, changes, err := datasets.BuildSchemaOverrides(detail, manifest.Spec, doc.Source)
 	if err != nil {
 		return err
 	}

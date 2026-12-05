@@ -498,6 +498,7 @@ const (
 	AlertTypeDatetimeCasting                     AlertType = "datetime_casting"
 	AlertTypeDatetimeCastingBase                 AlertType = "datetime_casting_base"
 	AlertTypeDecimalCasting                      AlertType = "decimal_casting"
+	AlertTypeDecimalCommaSuspected               AlertType = "decimal_comma_suspected"
 	AlertTypeDestinationTableAlreadyExists       AlertType = "destination_table_already_exists"
 	AlertTypeDuplicateHeader                     AlertType = "duplicate_header"
 	AlertTypeDuplicateNotLoaded                  AlertType = "duplicate_not_loaded"
@@ -682,6 +683,8 @@ func (e AlertType) Valid() bool {
 	case AlertTypeDatetimeCastingBase:
 		return true
 	case AlertTypeDecimalCasting:
+		return true
+	case AlertTypeDecimalCommaSuspected:
 		return true
 	case AlertTypeDestinationTableAlreadyExists:
 		return true
@@ -2064,18 +2067,15 @@ func (e CompositeWizardStep) Valid() bool {
 
 // Defines values for CompressionType.
 const (
-	CompressionTypeGzip         CompressionType = "gzip"
-	CompressionTypeSnappyStream CompressionType = "snappy_stream"
-	CompressionTypeTgz          CompressionType = "tgz"
-	CompressionTypeZip          CompressionType = "zip"
+	CompressionTypeGzip CompressionType = "gzip"
+	CompressionTypeTgz  CompressionType = "tgz"
+	CompressionTypeZip  CompressionType = "zip"
 )
 
 // Valid indicates whether the value is a known member of the CompressionType enum.
 func (e CompressionType) Valid() bool {
 	switch e {
 	case CompressionTypeGzip:
-		return true
-	case CompressionTypeSnappyStream:
 		return true
 	case CompressionTypeTgz:
 		return true
@@ -3898,6 +3898,27 @@ func (e FieldType) Valid() bool {
 	}
 }
 
+// Defines values for FieldValueForm.
+const (
+	FieldValueFormAsSent      FieldValueForm = "as_sent"
+	FieldValueFormStored      FieldValueForm = "stored"
+	FieldValueFormUnconverted FieldValueForm = "unconverted"
+)
+
+// Valid indicates whether the value is a known member of the FieldValueForm enum.
+func (e FieldValueForm) Valid() bool {
+	switch e {
+	case FieldValueFormAsSent:
+		return true
+	case FieldValueFormStored:
+		return true
+	case FieldValueFormUnconverted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileEnding.
 const (
 	FileEndingInTrash    FileEnding = "in_trash"
@@ -4002,18 +4023,16 @@ func (e FileReportUnsendable) Valid() bool {
 
 // Defines values for FileTypes.
 const (
-	FileTypesCsv          FileTypes = "csv"
-	FileTypesGpg          FileTypes = "gpg"
-	FileTypesGzip         FileTypes = "gzip"
-	FileTypesJSON         FileTypes = "json"
-	FileTypesJsonl        FileTypes = "jsonl"
-	FileTypesSnappy       FileTypes = "snappy"
-	FileTypesSnappyStream FileTypes = "snappy_stream"
-	FileTypesTgz          FileTypes = "tgz"
-	FileTypesXls          FileTypes = "xls"
-	FileTypesXlsXML       FileTypes = "xls_xml"
-	FileTypesXlsx         FileTypes = "xlsx"
-	FileTypesZip          FileTypes = "zip"
+	FileTypesCsv    FileTypes = "csv"
+	FileTypesGpg    FileTypes = "gpg"
+	FileTypesGzip   FileTypes = "gzip"
+	FileTypesJSON   FileTypes = "json"
+	FileTypesJsonl  FileTypes = "jsonl"
+	FileTypesTgz    FileTypes = "tgz"
+	FileTypesXls    FileTypes = "xls"
+	FileTypesXlsXML FileTypes = "xls_xml"
+	FileTypesXlsx   FileTypes = "xlsx"
+	FileTypesZip    FileTypes = "zip"
 )
 
 // Valid indicates whether the value is a known member of the FileTypes enum.
@@ -4028,10 +4047,6 @@ func (e FileTypes) Valid() bool {
 	case FileTypesJSON:
 		return true
 	case FileTypesJsonl:
-		return true
-	case FileTypesSnappy:
-		return true
-	case FileTypesSnappyStream:
 		return true
 	case FileTypesTgz:
 		return true
@@ -4840,6 +4855,24 @@ func (e MailPartKind) Valid() bool {
 	}
 }
 
+// Defines values for MarkedValidValueSchemaForm.
+const (
+	MarkedValidValueSchemaFormAsSent MarkedValidValueSchemaForm = "as_sent"
+	MarkedValidValueSchemaFormStored MarkedValidValueSchemaForm = "stored"
+)
+
+// Valid indicates whether the value is a known member of the MarkedValidValueSchemaForm enum.
+func (e MarkedValidValueSchemaForm) Valid() bool {
+	switch e {
+	case MarkedValidValueSchemaFormAsSent:
+		return true
+	case MarkedValidValueSchemaFormStored:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MigrationOrderBy.
 const (
 	MigrationOrderByDatasetID       MigrationOrderBy = "dataset_id"
@@ -4947,6 +4980,7 @@ const (
 	ModelsWithHistoryDatasetRuleRowIgnore      ModelsWithHistory = "DatasetRuleRowIgnore"
 	ModelsWithHistoryDestination               ModelsWithHistory = "Destination"
 	ModelsWithHistoryExtendedContextAwareModel ModelsWithHistory = "ExtendedContextAwareModel"
+	ModelsWithHistoryFieldMappingSubmission    ModelsWithHistory = "FieldMappingSubmission"
 	ModelsWithHistoryReviewPolicy              ModelsWithHistory = "ReviewPolicy"
 	ModelsWithHistoryRowDelete                 ModelsWithHistory = "RowDelete"
 	ModelsWithHistoryRuleRevision              ModelsWithHistory = "RuleRevision"
@@ -4982,6 +5016,8 @@ func (e ModelsWithHistory) Valid() bool {
 	case ModelsWithHistoryDestination:
 		return true
 	case ModelsWithHistoryExtendedContextAwareModel:
+		return true
+	case ModelsWithHistoryFieldMappingSubmission:
 		return true
 	case ModelsWithHistoryReviewPolicy:
 		return true
@@ -6427,6 +6463,7 @@ const (
 	RuleMergeItemReasonNotInTemplate           RuleMergeItemReason = "not_in_template"
 	RuleMergeItemReasonNotSubmitted            RuleMergeItemReason = "not_submitted"
 	RuleMergeItemReasonProducedColumnCollision RuleMergeItemReason = "produced_column_collision"
+	RuleMergeItemReasonRefusedOnTable          RuleMergeItemReason = "refused_on_table"
 	RuleMergeItemReasonReleaseDisabled         RuleMergeItemReason = "release_disabled"
 	RuleMergeItemReasonSuggestionPending       RuleMergeItemReason = "suggestion_pending"
 	RuleMergeItemReasonUnmapped                RuleMergeItemReason = "unmapped"
@@ -6462,6 +6499,8 @@ func (e RuleMergeItemReason) Valid() bool {
 	case RuleMergeItemReasonNotSubmitted:
 		return true
 	case RuleMergeItemReasonProducedColumnCollision:
+		return true
+	case RuleMergeItemReasonRefusedOnTable:
 		return true
 	case RuleMergeItemReasonReleaseDisabled:
 		return true
@@ -6945,6 +6984,7 @@ func (e SeriesEscalationTrigger) Valid() bool {
 
 // Defines values for SeriesFileRoutingReason.
 const (
+	SeriesFileRoutingReasonAfterIntakeEnd          SeriesFileRoutingReason = "after_intake_end"
 	SeriesFileRoutingReasonDeltaFile               SeriesFileRoutingReason = "delta_file"
 	SeriesFileRoutingReasonFileReadFailed          SeriesFileRoutingReason = "file_read_failed"
 	SeriesFileRoutingReasonInvalidPeriodColumn     SeriesFileRoutingReason = "invalid_period_column"
@@ -6959,6 +6999,8 @@ const (
 // Valid indicates whether the value is a known member of the SeriesFileRoutingReason enum.
 func (e SeriesFileRoutingReason) Valid() bool {
 	switch e {
+	case SeriesFileRoutingReasonAfterIntakeEnd:
+		return true
 	case SeriesFileRoutingReasonDeltaFile:
 		return true
 	case SeriesFileRoutingReasonFileReadFailed:
@@ -7378,6 +7420,24 @@ func (e StoredItemOrderBy) Valid() bool {
 	case StoredItemOrderByFileType:
 		return true
 	case StoredItemOrderByID:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubmissionAwaitingAnswerSchemaKind.
+const (
+	SubmissionAwaitingAnswerSchemaKindChangeProposal SubmissionAwaitingAnswerSchemaKind = "change_proposal"
+	SubmissionAwaitingAnswerSchemaKindNote           SubmissionAwaitingAnswerSchemaKind = "note"
+)
+
+// Valid indicates whether the value is a known member of the SubmissionAwaitingAnswerSchemaKind enum.
+func (e SubmissionAwaitingAnswerSchemaKind) Valid() bool {
+	switch e {
+	case SubmissionAwaitingAnswerSchemaKindChangeProposal:
+		return true
+	case SubmissionAwaitingAnswerSchemaKindNote:
 		return true
 	default:
 		return false
@@ -8073,19 +8133,19 @@ func (e WaitingOn) Valid() bool {
 
 // Defines values for WalkthroughAnswerKind.
 const (
-	FixValue WalkthroughAnswerKind = "fix_value"
-	KeepAsIs WalkthroughAnswerKind = "keep_as_is"
-	Note     WalkthroughAnswerKind = "note"
+	WalkthroughAnswerKindFixValue WalkthroughAnswerKind = "fix_value"
+	WalkthroughAnswerKindKeepAsIs WalkthroughAnswerKind = "keep_as_is"
+	WalkthroughAnswerKindNote     WalkthroughAnswerKind = "note"
 )
 
 // Valid indicates whether the value is a known member of the WalkthroughAnswerKind enum.
 func (e WalkthroughAnswerKind) Valid() bool {
 	switch e {
-	case FixValue:
+	case WalkthroughAnswerKindFixValue:
 		return true
-	case KeepAsIs:
+	case WalkthroughAnswerKindKeepAsIs:
 		return true
-	case Note:
+	case WalkthroughAnswerKindNote:
 		return true
 	default:
 		return false
@@ -8431,11 +8491,14 @@ type AlertBodySchema struct {
 	// Findings On a `preload_check_held` alert, each trigger of the pre-load check the file tripped, with its numbers.
 	Findings *[]PreloadCheckFinding `json:"findings"`
 
-	// FromAddress On an `inbound_email_held` alert, the sender address parsed from the message's From header.
+	// FromAddress On an `inbound_email_held` alert, the sender address parsed from the message's From header; masked when the caller sees the table's PII masked.
 	FromAddress *string `json:"from_address"`
 
 	// GroupID On a `repeated_key`, `identical_rows` or `person_marked_duplicate` alert, and on a `person_marked_duplicate` warning, the id of the duplicate group the issue is about.
 	GroupID *openapi_types.UUID `json:"group_id"`
+
+	// IntakeEndPeriodKey On a `series_file_routing` alert with reason `after_intake_end`, the last reporting period the file's intake takes; `period_key` is the later period the file is for.
+	IntakeEndPeriodKey *string `json:"intake_end_period_key"`
 
 	// InvalidChars Characters that could not be parsed as part of a date/time value.
 	InvalidChars *[]string `json:"invalid_chars"`
@@ -8469,6 +8532,9 @@ type AlertBodySchema struct {
 
 	// Reason On a `series_file_routing` alert, why the file could not be assigned to a reporting period. On an `inbound_email_held` alert, why the emailed files were not submitted for ingestion.
 	Reason *AlertBodySchema_Reason `json:"reason,omitempty"`
+
+	// ReceivedAt On an `inbound_email_held` alert, when the email was received.
+	ReceivedAt *time.Time `json:"received_at"`
 
 	// RecommendedSettingsFieldName The name of the field in the settings module that needs to be updated.
 	RecommendedSettingsFieldName *string `json:"recommended_settings_field_name"`
@@ -8821,6 +8887,9 @@ type AlertSchema struct {
 
 	// FieldValue New value for the first field in the field_name
 	FieldValue *string `json:"field_value,omitempty"`
+
+	// FieldValueForm What form an issue's ``field_value`` and ``another_field_value`` are in.
+	FieldValueForm FieldValueForm `json:"field_value_form"`
 
 	// FirstRuleRunID The rule run that first raised this alert.
 	FirstRuleRunID *int `json:"first_rule_run_id"`
@@ -12800,7 +12869,7 @@ type DataSourceModelCopyResponseSchema struct {
 	DatasetID      int            `json:"dataset_id"`
 	DatasetName    string         `json:"dataset_name"`
 
-	// DateFormatsOverride The list of any possible date formats in all your training CSVs.
+	// DateFormatsOverride The list of any possible date formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DateFormatsOverride *[]string `json:"date_formats_override"`
 
 	// DateFormatsPerColumnOverride Date formats per field name.
@@ -12809,7 +12878,7 @@ type DataSourceModelCopyResponseSchema struct {
 	// DatetimeAllowedCharactersOverride Special characters that are allowed in a DateTime field. These characters are used to evaluate then that string value can be a DateTime value.
 	DatetimeAllowedCharactersOverride *string `json:"datetime_allowed_characters_override"`
 
-	// DatetimeFormatsOverride The list of any possible DateTime formats in all your training CSVs.
+	// DatetimeFormatsOverride The list of any possible DateTime formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DatetimeFormatsOverride *[]string `json:"datetime_formats_override"`
 
 	// DatetimeFormatsPerColumnOverride Date formats per field name.
@@ -13060,7 +13129,7 @@ type DataSourceModelCopyTemplateSchema struct {
 	DatasetID      int            `json:"dataset_id"`
 	DatasetName    string         `json:"dataset_name"`
 
-	// DateFormatsOverride The list of any possible date formats in all your training CSVs.
+	// DateFormatsOverride The list of any possible date formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DateFormatsOverride *[]string `json:"date_formats_override"`
 
 	// DateFormatsPerColumnOverride Date formats per field name.
@@ -13069,7 +13138,7 @@ type DataSourceModelCopyTemplateSchema struct {
 	// DatetimeAllowedCharactersOverride Special characters that are allowed in a DateTime field. These characters are used to evaluate then that string value can be a DateTime value.
 	DatetimeAllowedCharactersOverride *string `json:"datetime_allowed_characters_override"`
 
-	// DatetimeFormatsOverride The list of any possible DateTime formats in all your training CSVs.
+	// DatetimeFormatsOverride The list of any possible DateTime formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DatetimeFormatsOverride *[]string `json:"datetime_formats_override"`
 
 	// DatetimeFormatsPerColumnOverride Date formats per field name.
@@ -13320,7 +13389,7 @@ type DataSourceModelFullSchema struct {
 	DatasetID      int            `json:"dataset_id"`
 	DatasetName    string         `json:"dataset_name"`
 
-	// DateFormatsOverride The list of any possible date formats in all your training CSVs.
+	// DateFormatsOverride The list of any possible date formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DateFormatsOverride *[]string `json:"date_formats_override"`
 
 	// DateFormatsPerColumnOverride Date formats per field name.
@@ -13329,7 +13398,7 @@ type DataSourceModelFullSchema struct {
 	// DatetimeAllowedCharactersOverride Special characters that are allowed in a DateTime field. These characters are used to evaluate then that string value can be a DateTime value.
 	DatetimeAllowedCharactersOverride *string `json:"datetime_allowed_characters_override"`
 
-	// DatetimeFormatsOverride The list of any possible DateTime formats in all your training CSVs.
+	// DatetimeFormatsOverride The list of any possible DateTime formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DatetimeFormatsOverride *[]string `json:"datetime_formats_override"`
 
 	// DatetimeFormatsPerColumnOverride Date formats per field name.
@@ -13577,7 +13646,7 @@ type DataSourceModelFullSchemaDraft struct {
 	DatasetID      int            `json:"dataset_id"`
 	DatasetName    string         `json:"dataset_name"`
 
-	// DateFormatsOverride The list of any possible date formats in all your training CSVs.
+	// DateFormatsOverride The list of any possible date formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DateFormatsOverride *[]string `json:"date_formats_override"`
 
 	// DateFormatsPerColumnOverride Date formats per field name.
@@ -13586,7 +13655,7 @@ type DataSourceModelFullSchemaDraft struct {
 	// DatetimeAllowedCharactersOverride Special characters that are allowed in a DateTime field. These characters are used to evaluate then that string value can be a DateTime value.
 	DatetimeAllowedCharactersOverride *string `json:"datetime_allowed_characters_override"`
 
-	// DatetimeFormatsOverride The list of any possible DateTime formats in all your training CSVs.
+	// DatetimeFormatsOverride The list of any possible DateTime formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DatetimeFormatsOverride *[]string `json:"datetime_formats_override"`
 
 	// DatetimeFormatsPerColumnOverride Date formats per field name.
@@ -16544,9 +16613,11 @@ type EmailConfirmationPeriodChoiceSchema struct {
 	OrganizationName string `json:"organization_name"`
 
 	// PeriodLabel The period the file was routed to, when there is one.
-	PeriodLabel *string                         `json:"period_label"`
-	Periods     []EmailConfirmationPeriodSchema `json:"periods"`
-	Purpose     string                          `json:"purpose"`
+	PeriodLabel *string `json:"period_label"`
+
+	// Periods The periods the file can be sent to now, unlocked, chosen as the question email chooses them; then the period the `answer` query parameter names, when the email offered it and it is not among them, locked or not.
+	Periods []EmailConfirmationPeriodSchema `json:"periods"`
+	Purpose string                          `json:"purpose"`
 
 	// Reason Why a file could not be routed to a reporting period.
 	Reason     SeriesFileRoutingReason `json:"reason"`
@@ -16615,7 +16686,7 @@ type EmailConfirmationSchema struct {
 	PeriodLabels map[string]string `json:"period_labels"`
 	PeriodLocked bool              `json:"period_locked"`
 
-	// Periods The other periods the question offered the file to be sent to, as they are now; empty when it offered none.
+	// Periods The other periods the file can be sent to now, unlocked, chosen as the question email chooses them; may be empty.
 	Periods []EmailConfirmationPeriodSchema `json:"periods"`
 	Purpose string                          `json:"purpose"`
 
@@ -16676,9 +16747,13 @@ type EmailIntakeSenderAddedSchema struct {
 
 // EmailIntakeSenderPostSchema defines model for EmailIntakeSenderPostSchema.
 type EmailIntakeSenderPostSchema struct {
-	Email     string `json:"email"`
-	FirstName string `json:"first_name"`
-	LastName  string `json:"last_name"`
+	Email string `json:"email"`
+
+	// FirstName Required for a new account. Existing accounts use their stored first name.
+	FirstName *string `json:"first_name"`
+
+	// LastName Required for a new account. Existing accounts use their stored last name.
+	LastName *string `json:"last_name"`
 }
 
 // EmailIntakeSenderSchema defines model for EmailIntakeSenderSchema.
@@ -17294,6 +17369,9 @@ type FieldRenderabilitySchema struct {
 // FieldType defines model for FieldType.
 type FieldType string
 
+// FieldValueForm What form an issue's “field_value“ and “another_field_value“ are in.
+type FieldValueForm string
+
 // FileEnding defines model for FileEnding.
 type FileEnding string
 
@@ -17466,6 +17544,9 @@ type FileProgressSchema struct {
 
 	// WaitingForApprovalCount The file's undeleted quarantine rows that pass validation and wait for approval, in a submitted review or held until one is requested; a split file's are its parts'. Null while the file's period is not known or when its table's loading process does not record each row's file (append, append_skip_identical_rows and mirror do).
 	WaitingForApprovalCount *int `json:"waiting_for_approval_count"`
+
+	// WaitingOn Who must act next while a step is stopped: you (the MGA), broker (the sender, who was or can be asked about the stopping alert) or qluster; null while no step is stopped.
+	WaitingOn *WaitingOn `json:"waiting_on"`
 }
 
 // FileProgressSenderAskSchema The latest submitted email that asked the sender about an alert.
@@ -18242,6 +18323,81 @@ type InstantiateRuleSuggestionSchema struct {
 	ValidationQueued *bool `json:"validation_queued,omitempty"`
 }
 
+// IntakeSubmissionBoardRowSchema One period of an intake's board.
+type IntakeSubmissionBoardRowSchema struct {
+	// BadRowCount The intake's rows failing on the period's table once a file loaded; else null.
+	BadRowCount *int `json:"bad_row_count"`
+
+	// BoardStatus Where an intake's submission for one period stands on the MGA's board, in the board's order.
+	//
+	// A ``SubmissionStatus``, with ``expected`` split by the broker due date and ``received_not_loaded`` split by
+	// whether the file is held before loading; either is ``on_hold`` while a file waiting for its period could belong
+	// to the period.
+	BoardStatus SubmissionBoardStatus `json:"board_status"`
+
+	// BrokerDue The broker due date of the period.
+	BrokerDue openapi_types.Date `json:"broker_due"`
+
+	// BrokerName The intake's name.
+	BrokerName string `json:"broker_name"`
+
+	// ChangeProposalsAwaitingReview The pending-review change proposals on the intake's rows of the period's table that the caller may decide, by the rule of the series' `change_proposals_awaiting_review`.
+	ChangeProposalsAwaitingReview int `json:"change_proposals_awaiting_review"`
+	DataSourceModelID             int `json:"data_source_model_id"`
+
+	// DatasetID The period's table; null when it has none.
+	DatasetID *int `json:"dataset_id"`
+
+	// DaysLate Days past the broker due date while no file has loaded, nothing is declared and waiting_file is null; else null.
+	DaysLate *int `json:"days_late"`
+
+	// Declaration The waiver in effect when status is waived, the nil return in effect when it is nil, else null.
+	Declaration *SubmissionBoardDeclarationSchema `json:"declaration"`
+
+	// FileCount The files counted toward the period.
+	FileCount int `json:"file_count"`
+
+	// FirstAwaitingReview The oldest of those change proposals and notes; null when there are none.
+	FirstAwaitingReview *SubmissionAwaitingAnswerSchema `json:"first_awaiting_review"`
+
+	// IsDefaultPeriod Whether this is the period to show when none is named, true on exactly one row: the oldest period with a change proposal or sender note awaiting the caller's review or a not loaded, pending or waiting file whose `waiting_on` is `you`; else the period being collected, as the series board defaults to; else the newest period.
+	IsDefaultPeriod bool `json:"is_default_period"`
+	IsLocked        bool `json:"is_locked"`
+
+	// IssuesReportSentAt When an issues report email was last scheduled for the latest file; null when none was.
+	IssuesReportSentAt *time.Time `json:"issues_report_sent_at"`
+
+	// IssuesReportTarget The file an issues report email for the period would cover, its recipient and refusals; null when no file counted toward the period has loaded.
+	IssuesReportTarget *SubmissionIssuesReportTargetSchema `json:"issues_report_target"`
+
+	// IssuesReportWaitingReason The reason of the latest file's newest issues report send that scheduled no email; null when that send scheduled one, is still queued, or there was none.
+	IssuesReportWaitingReason *IssuesReportSendReason `json:"issues_report_waiting_reason"`
+
+	// LastRemindedAt The latest deadline reminder submitted to a broker for this intake and period; else null.
+	LastRemindedAt *time.Time `json:"last_reminded_at"`
+
+	// LatestFile The newest file counted toward the period.
+	LatestFile *SubmissionBoardFileSchema `json:"latest_file"`
+
+	// NotLoadedFile Set only when status is received_not_loaded.
+	NotLoadedFile *SubmissionBoardNotLoadedFileSchema `json:"not_loaded_file"`
+
+	// PendingFile The newest file counted toward the period, whatever the status, when it has neither loaded nor been turned down; else null.
+	PendingFile *SubmissionBoardNotLoadedFileSchema `json:"pending_file"`
+	PeriodEnd   openapi_types.Date                  `json:"period_end"`
+	PeriodKey   string                              `json:"period_key"`
+	PeriodStart openapi_types.Date                  `json:"period_start"`
+
+	// SenderNotesAwaitingReview The senders' notes on open issues of the intake's files counted toward the period on which the caller is offered keep as is or fix value, as `GET .../stored-items/{id}/walkthrough?answers_of=senders` reports them.
+	SenderNotesAwaitingReview int `json:"sender_notes_awaiting_review"`
+
+	// Status Where an intake's submission for one period stands.
+	Status SubmissionStatus `json:"status"`
+
+	// WaitingFile While status is expected or received_not_loaded and the period is not locked, the intake's newest file waiting for its period (on hold, `waiting_for_period`) that could belong to this period: one its question offered, its alert names, or its email or file name reads as; with none of those, any period starting by the day it arrived. The intake is not late for the period meanwhile. Else null.
+	WaitingFile *SubmissionBoardNotLoadedFileSchema `json:"waiting_file"`
+}
+
 // IssueSeverity defines model for IssueSeverity.
 type IssueSeverity string
 
@@ -18470,6 +18626,18 @@ type MarkReadResponseSchema struct {
 	Message string `json:"message"`
 	Success bool   `json:"success"`
 }
+
+// MarkedValidValueSchema defines model for MarkedValidValueSchema.
+type MarkedValidValueSchema struct {
+	// Form `stored`: the column's stored value, a number in canonical spelling and storage units (a percent as a fraction). `as_sent`: text that is never read as a number.
+	Form MarkedValidValueSchemaForm `json:"form"`
+
+	// Value The value the learned column definition must accept.
+	Value string `json:"value"`
+}
+
+// MarkedValidValueSchemaForm `stored`: the column's stored value, a number in canonical spelling and storage units (a percent as a fraction). `as_sent`: text that is never read as a number.
+type MarkedValidValueSchemaForm string
 
 // MaskableValueRecommendationSchema defines model for MaskableValueRecommendationSchema.
 type MaskableValueRecommendationSchema struct {
@@ -18831,7 +18999,7 @@ type NewSettingsSchema struct {
 	BooleanFalsePerColumn                        *map[string][]string                   `json:"boolean_false_per_column"`
 	BooleanTrue                                  *[]string                              `json:"boolean_true"`
 	BooleanTruePerColumn                         *map[string][]string                   `json:"boolean_true_per_column"`
-	DataMarkedAsValidForDBField                  *map[string][]string                   `json:"data_marked_as_valid_for_db_field"`
+	DataMarkedAsValidForDBField                  *map[string][]MarkedValidValueSchema   `json:"data_marked_as_valid_for_db_field"`
 	DatetimeAllowedCharacters                    *string                                `json:"datetime_allowed_characters"`
 	DatetimeFormats                              *[]string                              `json:"datetime_formats"`
 	DatetimeFormatsPerColumn                     *map[string][]string                   `json:"datetime_formats_per_column"`
@@ -22133,6 +22301,42 @@ type SearchAndReplaceResponseSchema struct {
 // SearchMatchMode defines model for SearchMatchMode.
 type SearchMatchMode string
 
+// SenderNoteAwaitingReviewSchema A sender's note on an open issue and row of a file, waiting for the caller to keep the value as is or fix it.
+type SenderNoteAwaitingReviewSchema struct {
+	// DataSourceModelID The file's intake.
+	DataSourceModelID int `json:"data_source_model_id"`
+
+	// DataSourceName The intake's name.
+	DataSourceName string `json:"data_source_name"`
+
+	// DatasetID The file's table.
+	DatasetID int `json:"dataset_id"`
+
+	// DatasetName The table's name.
+	DatasetName string `json:"dataset_name"`
+
+	// FileName The file's name.
+	FileName string `json:"file_name"`
+
+	// Item One issue on one row of the file.
+	Item WalkthroughItemSchema `json:"item"`
+
+	// PeriodKey The period the table holds in its series; null outside a series.
+	PeriodKey *string `json:"period_key"`
+
+	// PeriodLabel The period for display, as in "Oct 2026" (a one-month period) or "2026-Q4"; null outside a series.
+	PeriodLabel *string `json:"period_label"`
+
+	// StoredItemID The file whose senders' walkthrough holds the note.
+	StoredItemID int `json:"stored_item_id"`
+}
+
+// SenderNotesAwaitingReviewSchema The senders' notes waiting for the caller, across the organization's files.
+type SenderNotesAwaitingReviewSchema struct {
+	// Items The notes, oldest first by `item.answer.created_at`.
+	Items []SenderNoteAwaitingReviewSchema `json:"items"`
+}
+
 // SenderOutcome What became of a member's row.
 type SenderOutcome string
 
@@ -22708,13 +22912,13 @@ type SettingsSchema struct {
 	// BooleanTruePerColumn Boolean true values for specific columns.
 	BooleanTruePerColumn *map[string][]string `json:"boolean_true_per_column"`
 
-	// DataMarkedAsValidForDBField Per-field list of values that the learned column definition must accept. They are added to that field's profiling sample so the inferred type and size fit them.
-	DataMarkedAsValidForDBField *map[string][]string `json:"data_marked_as_valid_for_db_field"`
+	// DataMarkedAsValidForDBField Per-field list of values that the learned column definition must accept, each with the form it is in. They are added to that field's profiling sample so the inferred type and size fit them.
+	DataMarkedAsValidForDBField *map[string][]MarkedValidValueSchema `json:"data_marked_as_valid_for_db_field"`
 
 	// DatetimeAllowedCharacters Special characters that are allowed in a DateTime field. These characters are used to evaluate then that string value can be a DateTime value.
 	DatetimeAllowedCharacters string `json:"datetime_allowed_characters"`
 
-	// DatetimeFormats The list of any possible DateTime formats in all your training CSVs.
+	// DatetimeFormats The list of any possible DateTime formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DatetimeFormats *[]string `json:"datetime_formats"`
 
 	// DatetimeFormatsPerColumn Datetime formats per field name.
@@ -22846,13 +23050,13 @@ type SettingsSchemaDraft struct {
 	BooleanTruePerColumn *map[string][]string `json:"boolean_true_per_column"`
 	CreatedAt            *time.Time           `json:"created_at"`
 
-	// DataMarkedAsValidForDBField Per-field list of values that the learned column definition must accept. They are added to that field's profiling sample so the inferred type and size fit them.
-	DataMarkedAsValidForDBField *map[string][]string `json:"data_marked_as_valid_for_db_field"`
+	// DataMarkedAsValidForDBField Per-field list of values that the learned column definition must accept, each with the form it is in. They are added to that field's profiling sample so the inferred type and size fit them.
+	DataMarkedAsValidForDBField *map[string][]MarkedValidValueSchema `json:"data_marked_as_valid_for_db_field"`
 
 	// DatetimeAllowedCharacters Special characters that are allowed in a DateTime field. These characters are used to evaluate then that string value can be a DateTime value.
 	DatetimeAllowedCharacters string `json:"datetime_allowed_characters"`
 
-	// DatetimeFormats The list of any possible DateTime formats in all your training CSVs.
+	// DatetimeFormats The list of any possible DateTime formats in all your training CSVs. Numeric fields with nothing between them, as in %Y%m%d, read only a run of digits of their full combined width.
 	DatetimeFormats *[]string `json:"datetime_formats"`
 
 	// DatetimeFormatsPerColumn Datetime formats per field name.
@@ -22973,7 +23177,7 @@ type SettingsSchemaOptional struct {
 	BooleanFalsePerColumn                        *map[string][]string                   `json:"boolean_false_per_column"`
 	BooleanTrue                                  *[]string                              `json:"boolean_true"`
 	BooleanTruePerColumn                         *map[string][]string                   `json:"boolean_true_per_column"`
-	DataMarkedAsValidForDBField                  *map[string][]string                   `json:"data_marked_as_valid_for_db_field"`
+	DataMarkedAsValidForDBField                  *map[string][]MarkedValidValueSchema   `json:"data_marked_as_valid_for_db_field"`
 	DatetimeAllowedCharacters                    *string                                `json:"datetime_allowed_characters"`
 	DatetimeFormats                              *[]string                              `json:"datetime_formats"`
 	DatetimeFormatsPerColumn                     *map[string][]string                   `json:"datetime_formats_per_column"`
@@ -23828,6 +24032,25 @@ type StrataFrameInPool struct {
 	Quarantine int `json:"quarantine"`
 }
 
+// SubmissionAwaitingAnswerSchema A change proposal or a sender's note awaiting the caller's review.
+type SubmissionAwaitingAnswerSchema struct {
+	// ChangeProposalID The change proposal, for a proposal; else null.
+	ChangeProposalID *openapi_types.UUID `json:"change_proposal_id"`
+
+	// CommentThreadID For a note, its comment thread; else null.
+	CommentThreadID *openapi_types.UUID `json:"comment_thread_id"`
+
+	// CreatedAt When the proposal or note was made.
+	CreatedAt time.Time                          `json:"created_at"`
+	Kind      SubmissionAwaitingAnswerSchemaKind `json:"kind"`
+
+	// StoredItemID For a note, the file whose senders' walkthrough holds it; else null.
+	StoredItemID *int `json:"stored_item_id"`
+}
+
+// SubmissionAwaitingAnswerSchemaKind defines model for SubmissionAwaitingAnswerSchema.Kind.
+type SubmissionAwaitingAnswerSchemaKind string
+
 // SubmissionBlockingAlertSchema An alert that holds a file.
 type SubmissionBlockingAlertSchema struct {
 	ID        int       `json:"id"`
@@ -23847,16 +24070,41 @@ type SubmissionBoardCountsSchema struct {
 	Waived            int `json:"waived"`
 }
 
+// SubmissionBoardDeclarationSchema A nil return or waiver in effect for the period, as the MGA's board shows it.
+type SubmissionBoardDeclarationSchema struct {
+	DeclaredAt   time.Time          `json:"declared_at"`
+	DeclaredByID openapi_types.UUID `json:"declared_by_id"`
+
+	// DeclaredByName The declarer's first and last name.
+	DeclaredByName string `json:"declared_by_name"`
+	ID             int    `json:"id"`
+
+	// Kind What a submission declaration records for an intake's period.
+	//
+	// Materialised as a PostgreSQL enum type, so adding a member is a SCHEMA
+	// change (genesis regeneration).
+	Kind SubmissionDeclarationKind `json:"kind"`
+
+	// Reason Why the submission was waived; null for nil returns and external callers.
+	Reason *string `json:"reason"`
+}
+
 // SubmissionBoardDeliverableSchema A deliverable bound to the series against its due date for the period.
 type SubmissionBoardDeliverableSchema struct {
 	// AtRisk The date the deliverable turns at risk: the series' at-risk days before the due date.
-	AtRisk        openapi_types.Date `json:"at_risk"`
+	AtRisk openapi_types.Date `json:"at_risk"`
+
+	// CurrentRunID The newest run of the period that is not cancelled, signed off or not; null when there is none.
+	CurrentRunID  *int               `json:"current_run_id"`
 	DeliverableID openapi_types.UUID `json:"deliverable_id"`
 
 	// Due The due date for the period, on the Friday before when on a weekend.
-	Due           openapi_types.Date `json:"due"`
-	Name          string             `json:"name"`
-	ReceiverLabel string             `json:"receiver_label"`
+	Due  openapi_types.Date `json:"due"`
+	Name string             `json:"name"`
+
+	// ReadyForMySignOff Whether the caller may sign off deliverable runs and the current run is rendered with its own revision, with no readiness error and no blocked unwaived row. The sign-off itself checks more.
+	ReadyForMySignOff bool   `json:"ready_for_my_sign_off"`
+	ReceiverLabel     string `json:"receiver_label"`
 
 	// SignedOffAt When that run was signed off.
 	SignedOffAt *time.Time `json:"signed_off_at"`
@@ -23926,8 +24174,11 @@ type SubmissionBoardRowSchema struct {
 	BrokerDue openapi_types.Date `json:"broker_due"`
 
 	// BrokerName The intake's name.
-	BrokerName        string `json:"broker_name"`
-	DataSourceModelID int    `json:"data_source_model_id"`
+	BrokerName string `json:"broker_name"`
+
+	// ChangeProposalsAwaitingReview The pending-review change proposals on the intake's rows of the period's table that the caller may decide, by the rule of the series' `change_proposals_awaiting_review`.
+	ChangeProposalsAwaitingReview int `json:"change_proposals_awaiting_review"`
+	DataSourceModelID             int `json:"data_source_model_id"`
 
 	// DatasetID The period's table; null when it has none.
 	DatasetID *int `json:"dataset_id"`
@@ -23936,11 +24187,14 @@ type SubmissionBoardRowSchema struct {
 	DaysLate *int `json:"days_late"`
 
 	// Declaration The waiver in effect when status is waived, the nil return in effect when it is nil, else null.
-	Declaration *SubmissionDeclarationSchema `json:"declaration"`
+	Declaration *SubmissionBoardDeclarationSchema `json:"declaration"`
 
 	// FileCount The files counted toward the period.
-	FileCount int  `json:"file_count"`
-	IsLocked  bool `json:"is_locked"`
+	FileCount int `json:"file_count"`
+
+	// FirstAwaitingReview The oldest of those change proposals and notes; null when there are none.
+	FirstAwaitingReview *SubmissionAwaitingAnswerSchema `json:"first_awaiting_review"`
+	IsLocked            bool                            `json:"is_locked"`
 
 	// IssuesReportSentAt When an issues report email was last scheduled for the latest file; null when none was.
 	IssuesReportSentAt *time.Time `json:"issues_report_sent_at"`
@@ -23965,6 +24219,9 @@ type SubmissionBoardRowSchema struct {
 	PeriodEnd   openapi_types.Date                  `json:"period_end"`
 	PeriodKey   string                              `json:"period_key"`
 	PeriodStart openapi_types.Date                  `json:"period_start"`
+
+	// SenderNotesAwaitingReview The senders' notes on open issues of the intake's files counted toward the period on which the caller is offered keep as is or fix value, as `GET .../stored-items/{id}/walkthrough?answers_of=senders` reports them.
+	SenderNotesAwaitingReview int `json:"sender_notes_awaiting_review"`
 
 	// Status Where an intake's submission for one period stands.
 	Status SubmissionStatus `json:"status"`
@@ -24504,6 +24761,12 @@ type SupportRequestCreateSchema struct {
 
 	// StoredItemID The file the sender was on: one of the alert's `stored_items_to_alerts`, or a file of the alert's data source on its table.
 	StoredItemID *int `json:"stored_item_id"`
+}
+
+// SupportRequestMessageSchema A message asking for help.
+type SupportRequestMessageSchema struct {
+	// Message What the sender needs help with.
+	Message string `json:"message"`
 }
 
 // SwitchOrganizationIdpResponseSchema defines model for SwitchOrganizationIdpResponseSchema.
@@ -26294,6 +26557,8 @@ type SnoozeFromLinkParams struct {
 
 // ReadEmailConfirmationParams defines parameters for ReadEmailConfirmation.
 type ReadEmailConfirmationParams struct {
+	// Answer The answer of the email button that opened the link.
+	Answer             *string `form:"answer,omitempty" json:"answer,omitempty"`
 	XConfirmationToken *string `json:"X-Confirmation-Token,omitempty"`
 }
 
@@ -26315,6 +26580,11 @@ type AnswerEmailConfirmationParams struct {
 // AnswerEmailConfirmation200JSONResponseBody defines the 200 response body for AnswerEmailConfirmation for application/json ContentType.
 type AnswerEmailConfirmation200JSONResponseBody struct {
 	union json.RawMessage
+}
+
+// CreateEmailConfirmationSupportRequestParams defines parameters for CreateEmailConfirmationSupportRequest.
+type CreateEmailConfirmationSupportRequestParams struct {
+	XConfirmationToken *string `json:"X-Confirmation-Token,omitempty"`
 }
 
 // DownloadEmailedReportViewParams defines parameters for DownloadEmailedReportView.
@@ -26348,6 +26618,16 @@ type ReadEmailIntakeSendersParams struct {
 // CreateEmailIntakeSenderParams defines parameters for CreateEmailIntakeSender.
 type CreateEmailIntakeSenderParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// CreateEmailIntakeSender422JSONResponseBody1 defines model for CreateEmailIntakeSender422JSONResponseBody.1.
+type CreateEmailIntakeSender422JSONResponseBody1 struct {
+	Detail APIError `json:"detail"`
+}
+
+// CreateEmailIntakeSender422JSONResponseBody defines the 422 response body for CreateEmailIntakeSender for application/json ContentType.
+type CreateEmailIntakeSender422JSONResponseBody struct {
+	union json.RawMessage
 }
 
 // DeleteEmailIntakeSenderParams defines parameters for DeleteEmailIntakeSender.
@@ -27289,6 +27569,16 @@ type ReadSourceEmailIntakeSendersParams struct {
 // CreateSourceEmailIntakeSenderParams defines parameters for CreateSourceEmailIntakeSender.
 type CreateSourceEmailIntakeSenderParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// CreateSourceEmailIntakeSender422JSONResponseBody1 defines model for CreateSourceEmailIntakeSender422JSONResponseBody.1.
+type CreateSourceEmailIntakeSender422JSONResponseBody1 struct {
+	Detail APIError `json:"detail"`
+}
+
+// CreateSourceEmailIntakeSender422JSONResponseBody defines the 422 response body for CreateSourceEmailIntakeSender for application/json ContentType.
+type CreateSourceEmailIntakeSender422JSONResponseBody struct {
+	union json.RawMessage
 }
 
 // DeleteSourceEmailIntakeSenderParams defines parameters for DeleteSourceEmailIntakeSender.
@@ -29603,6 +29893,11 @@ type LaunchRuleRunReplayJobParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
+// GetSenderNotesAwaitingReviewParams defines parameters for GetSenderNotesAwaitingReview.
+type GetSenderNotesAwaitingReviewParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
 // GetOrgSlackAppManifestParams defines parameters for GetOrgSlackAppManifest.
 type GetOrgSlackAppManifestParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
@@ -30784,6 +31079,9 @@ func (t AnswerEmailConfirmationJSONRequestBody) MarshalJSON() ([]byte, error) {
 func (t *AnswerEmailConfirmationJSONRequestBody) UnmarshalJSON(b []byte) error {
 	return (*AnswerEmailConfirmationJSONBody)(t).UnmarshalJSON(b)
 }
+
+// CreateEmailConfirmationSupportRequestJSONRequestBody defines body for CreateEmailConfirmationSupportRequest for application/json ContentType.
+type CreateEmailConfirmationSupportRequestJSONRequestBody = SupportRequestMessageSchema
 
 // UpdateEmailIntakeJSONRequestBody defines body for UpdateEmailIntake for application/json ContentType.
 type UpdateEmailIntakeJSONRequestBody = EmailIntakePutSchema
@@ -36364,6 +36662,68 @@ func (t *AnswerEmailConfirmation200JSONResponseBody) UnmarshalJSON(b []byte) err
 	return err
 }
 
+// AsHTTPValidationError returns the union data inside the CreateEmailIntakeSender422JSONResponseBody as a HTTPValidationError
+func (t CreateEmailIntakeSender422JSONResponseBody) AsHTTPValidationError() (HTTPValidationError, error) {
+	var body HTTPValidationError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromHTTPValidationError overwrites any union data inside the CreateEmailIntakeSender422JSONResponseBody as the provided HTTPValidationError
+func (t *CreateEmailIntakeSender422JSONResponseBody) FromHTTPValidationError(v HTTPValidationError) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeHTTPValidationError performs a merge with any union data inside the CreateEmailIntakeSender422JSONResponseBody, using the provided HTTPValidationError
+func (t *CreateEmailIntakeSender422JSONResponseBody) MergeHTTPValidationError(v HTTPValidationError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCreateEmailIntakeSender422JSONResponseBody1 returns the union data inside the CreateEmailIntakeSender422JSONResponseBody as a CreateEmailIntakeSender422JSONResponseBody1
+func (t CreateEmailIntakeSender422JSONResponseBody) AsCreateEmailIntakeSender422JSONResponseBody1() (CreateEmailIntakeSender422JSONResponseBody1, error) {
+	var body CreateEmailIntakeSender422JSONResponseBody1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCreateEmailIntakeSender422JSONResponseBody1 overwrites any union data inside the CreateEmailIntakeSender422JSONResponseBody as the provided CreateEmailIntakeSender422JSONResponseBody1
+func (t *CreateEmailIntakeSender422JSONResponseBody) FromCreateEmailIntakeSender422JSONResponseBody1(v CreateEmailIntakeSender422JSONResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCreateEmailIntakeSender422JSONResponseBody1 performs a merge with any union data inside the CreateEmailIntakeSender422JSONResponseBody, using the provided CreateEmailIntakeSender422JSONResponseBody1
+func (t *CreateEmailIntakeSender422JSONResponseBody) MergeCreateEmailIntakeSender422JSONResponseBody1(v CreateEmailIntakeSender422JSONResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CreateEmailIntakeSender422JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CreateEmailIntakeSender422JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsHTTPValidationError returns the union data inside the ResolveAlert422JSONResponseBody as a HTTPValidationError
 func (t ResolveAlert422JSONResponseBody) AsHTTPValidationError() (HTTPValidationError, error) {
 	var body HTTPValidationError
@@ -36484,6 +36844,68 @@ func (t ApplyCompositeDatasetView200JSONResponseBody) MarshalJSON() ([]byte, err
 }
 
 func (t *ApplyCompositeDatasetView200JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsHTTPValidationError returns the union data inside the CreateSourceEmailIntakeSender422JSONResponseBody as a HTTPValidationError
+func (t CreateSourceEmailIntakeSender422JSONResponseBody) AsHTTPValidationError() (HTTPValidationError, error) {
+	var body HTTPValidationError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromHTTPValidationError overwrites any union data inside the CreateSourceEmailIntakeSender422JSONResponseBody as the provided HTTPValidationError
+func (t *CreateSourceEmailIntakeSender422JSONResponseBody) FromHTTPValidationError(v HTTPValidationError) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeHTTPValidationError performs a merge with any union data inside the CreateSourceEmailIntakeSender422JSONResponseBody, using the provided HTTPValidationError
+func (t *CreateSourceEmailIntakeSender422JSONResponseBody) MergeHTTPValidationError(v HTTPValidationError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCreateSourceEmailIntakeSender422JSONResponseBody1 returns the union data inside the CreateSourceEmailIntakeSender422JSONResponseBody as a CreateSourceEmailIntakeSender422JSONResponseBody1
+func (t CreateSourceEmailIntakeSender422JSONResponseBody) AsCreateSourceEmailIntakeSender422JSONResponseBody1() (CreateSourceEmailIntakeSender422JSONResponseBody1, error) {
+	var body CreateSourceEmailIntakeSender422JSONResponseBody1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCreateSourceEmailIntakeSender422JSONResponseBody1 overwrites any union data inside the CreateSourceEmailIntakeSender422JSONResponseBody as the provided CreateSourceEmailIntakeSender422JSONResponseBody1
+func (t *CreateSourceEmailIntakeSender422JSONResponseBody) FromCreateSourceEmailIntakeSender422JSONResponseBody1(v CreateSourceEmailIntakeSender422JSONResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCreateSourceEmailIntakeSender422JSONResponseBody1 performs a merge with any union data inside the CreateSourceEmailIntakeSender422JSONResponseBody, using the provided CreateSourceEmailIntakeSender422JSONResponseBody1
+func (t *CreateSourceEmailIntakeSender422JSONResponseBody) MergeCreateSourceEmailIntakeSender422JSONResponseBody1(v CreateSourceEmailIntakeSender422JSONResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CreateSourceEmailIntakeSender422JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CreateSourceEmailIntakeSender422JSONResponseBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -37470,7 +37892,8 @@ type ClientInterface interface {
 	//
 	// Read the question the confirmation token in the ``X-Confirmation-Token`` header asks: the held file and its
 	// decision and the other periods offered for it, the file to discard and its decision, the new and older file and the
-	// answer whether one replaces the other, or the file and the periods offered for it. Does not use the token.
+	// answer whether one replaces the other, or the file and the periods offered for it now, keeping the period
+	// ``answer`` names while the email offered it and it can still be shown. Does not use the token.
 	//
 	// Corresponds with GET /api/email-confirmations (the `ReadEmailConfirmation` operationId).
 	ReadEmailConfirmation(ctx context.Context, params *ReadEmailConfirmationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -37500,6 +37923,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/email-confirmations (the `AnswerEmailConfirmation` operationId).
 	AnswerEmailConfirmation(ctx context.Context, params *AnswerEmailConfirmationParams, body AnswerEmailConfirmationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateEmailConfirmationSupportRequestWithBody Create Email Confirmation Support Request
+	//
+	// Ask for help with the month question identified by the `X-Confirmation-Token` header.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/email-confirmations/support-requests (the `CreateEmailConfirmationSupportRequest` operationId).
+	CreateEmailConfirmationSupportRequestWithBody(ctx context.Context, params *CreateEmailConfirmationSupportRequestParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateEmailConfirmationSupportRequest Create Email Confirmation Support Request
+	//
+	// Ask for help with the month question identified by the `X-Confirmation-Token` header.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/email-confirmations/support-requests (the `CreateEmailConfirmationSupportRequest` operationId).
+	CreateEmailConfirmationSupportRequest(ctx context.Context, params *CreateEmailConfirmationSupportRequestParams, body CreateEmailConfirmationSupportRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DownloadEmailedReportView Download Emailed Report View
 	//
@@ -39899,8 +40340,8 @@ type ClientInterface interface {
 
 	// GetIntakeSubmissionBoard Get Intake Submission Board
 	//
-	// The submission status of a broker intake on a visible series for each period it is expected for, newest first.
-	// For internal users.
+	// The submission status of a broker intake on a visible series for each period it is expected for, newest first,
+	// with the period to show when none is named. For internal users.
 	//
 	// Corresponds with GET /api/orgs/{organization_id}/data-sources/{data_source_model_id}/submissions (the `GetIntakeSubmissionBoard` operationId).
 	GetIntakeSubmissionBoard(ctx context.Context, organizationID openapi_types.UUID, dataSourceModelID int, params *GetIntakeSubmissionBoardParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -44291,6 +44732,20 @@ type ClientInterface interface {
 	// Corresponds with POST /api/orgs/{organization_id}/rule-runs/{rule_run_id}/replay (the `LaunchRuleRunReplayJob` operationId).
 	LaunchRuleRunReplayJob(ctx context.Context, organizationID openapi_types.UUID, ruleRunID int, params *LaunchRuleRunReplayJobParams, body LaunchRuleRunReplayJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSenderNotesAwaitingReview Get Sender Notes Awaiting Review
+	//
+	// The senders' notes waiting for the caller across the organization's files, oldest first.
+	//
+	// A note is listed when `GET /orgs/{organization_id}/stored-items/{stored_item_id}/walkthrough?answers_of=senders`
+	// of one of its files shows it as the `answer` of an open card on which the caller is offered `keep_as_is` or
+	// `fix_value`; `item` is that card. Each note is listed once, from the newest file showing it. The files read are
+	// those counted toward their intake and table: not phantom, discarded, replaced, a partition slice or an
+	// unconfirmed signed-URL upload with no ingestion job. Files the caller has no grant on are left out. An external
+	// caller gets 403.
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/sender-notes-awaiting-review (the `GetSenderNotesAwaitingReview` operationId).
+	GetSenderNotesAwaitingReview(ctx context.Context, organizationID openapi_types.UUID, params *GetSenderNotesAwaitingReviewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetOrgSlackAppManifest Get Org Slack App Manifest
 	//
 	// Return the Slack app manifest to create the Qluster bot from.
@@ -46418,7 +46873,8 @@ func (c *Client) SnoozeFromLink(ctx context.Context, params *SnoozeFromLinkParam
 //
 // Read the question the confirmation token in the “X-Confirmation-Token“ header asks: the held file and its
 // decision and the other periods offered for it, the file to discard and its decision, the new and older file and the
-// answer whether one replaces the other, or the file and the periods offered for it. Does not use the token.
+// answer whether one replaces the other, or the file and the periods offered for it now, keeping the period
+// “answer“ names while the email offered it and it can still be shown. Does not use the token.
 //
 // Corresponds with GET /api/email-confirmations (the `ReadEmailConfirmation` operationId).
 func (c *Client) ReadEmailConfirmation(ctx context.Context, params *ReadEmailConfirmationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -46469,6 +46925,44 @@ func (c *Client) AnswerEmailConfirmationWithBody(ctx context.Context, params *An
 // Corresponds with POST /api/email-confirmations (the `AnswerEmailConfirmation` operationId).
 func (c *Client) AnswerEmailConfirmation(ctx context.Context, params *AnswerEmailConfirmationParams, body AnswerEmailConfirmationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAnswerEmailConfirmationRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateEmailConfirmationSupportRequestWithBody Create Email Confirmation Support Request
+//
+// Ask for help with the month question identified by the `X-Confirmation-Token` header.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/email-confirmations/support-requests (the `CreateEmailConfirmationSupportRequest` operationId).
+func (c *Client) CreateEmailConfirmationSupportRequestWithBody(ctx context.Context, params *CreateEmailConfirmationSupportRequestParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateEmailConfirmationSupportRequestRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateEmailConfirmationSupportRequest Create Email Confirmation Support Request
+//
+// Ask for help with the month question identified by the `X-Confirmation-Token` header.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/email-confirmations/support-requests (the `CreateEmailConfirmationSupportRequest` operationId).
+func (c *Client) CreateEmailConfirmationSupportRequest(ctx context.Context, params *CreateEmailConfirmationSupportRequestParams, body CreateEmailConfirmationSupportRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateEmailConfirmationSupportRequestRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -50887,8 +51381,8 @@ func (c *Client) RunSensorJobNow(ctx context.Context, organizationID openapi_typ
 
 // GetIntakeSubmissionBoard Get Intake Submission Board
 //
-// The submission status of a broker intake on a visible series for each period it is expected for, newest first.
-// For internal users.
+// The submission status of a broker intake on a visible series for each period it is expected for, newest first,
+// with the period to show when none is named. For internal users.
 //
 // Corresponds with GET /api/orgs/{organization_id}/data-sources/{data_source_model_id}/submissions (the `GetIntakeSubmissionBoard` operationId).
 func (c *Client) GetIntakeSubmissionBoard(ctx context.Context, organizationID openapi_types.UUID, dataSourceModelID int, params *GetIntakeSubmissionBoardParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -59394,6 +59888,30 @@ func (c *Client) LaunchRuleRunReplayJob(ctx context.Context, organizationID open
 	return c.Client.Do(req)
 }
 
+// GetSenderNotesAwaitingReview Get Sender Notes Awaiting Review
+//
+// The senders' notes waiting for the caller across the organization's files, oldest first.
+//
+// A note is listed when `GET /orgs/{organization_id}/stored-items/{stored_item_id}/walkthrough?answers_of=senders`
+// of one of its files shows it as the `answer` of an open card on which the caller is offered `keep_as_is` or
+// `fix_value`; `item` is that card. Each note is listed once, from the newest file showing it. The files read are
+// those counted toward their intake and table: not phantom, discarded, replaced, a partition slice or an
+// unconfirmed signed-URL upload with no ingestion job. Files the caller has no grant on are left out. An external
+// caller gets 403.
+//
+// Corresponds with GET /api/orgs/{organization_id}/sender-notes-awaiting-review (the `GetSenderNotesAwaitingReview` operationId).
+func (c *Client) GetSenderNotesAwaitingReview(ctx context.Context, organizationID openapi_types.UUID, params *GetSenderNotesAwaitingReviewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSenderNotesAwaitingReviewRequest(c.Server, organizationID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetOrgSlackAppManifest Get Org Slack App Manifest
 //
 // Return the Slack app manifest to create the Qluster bot from.
@@ -63596,6 +64114,33 @@ func NewReadEmailConfirmationRequest(server string, params *ReadEmailConfirmatio
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Answer != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "answer", *params.Answer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
@@ -63640,6 +64185,61 @@ func NewAnswerEmailConfirmationRequestWithBody(server string, params *AnswerEmai
 	}
 
 	operationPath := "/api/email-confirmations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XConfirmationToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Confirmation-Token", *params.XConfirmationToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Confirmation-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewCreateEmailConfirmationSupportRequestRequest calls the generic CreateEmailConfirmationSupportRequest builder with application/json body
+func NewCreateEmailConfirmationSupportRequestRequest(server string, params *CreateEmailConfirmationSupportRequestParams, body CreateEmailConfirmationSupportRequestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateEmailConfirmationSupportRequestRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCreateEmailConfirmationSupportRequestRequestWithBody constructs an http.Request for the CreateEmailConfirmationSupportRequest method, with any body, and a specified content type
+func NewCreateEmailConfirmationSupportRequestRequestWithBody(server string, params *CreateEmailConfirmationSupportRequestParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/email-confirmations/support-requests"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -98002,6 +98602,57 @@ func NewLaunchRuleRunReplayJobRequestWithBody(server string, organizationID open
 	return req, nil
 }
 
+// NewGetSenderNotesAwaitingReviewRequest constructs an http.Request for the GetSenderNotesAwaitingReview method
+func NewGetSenderNotesAwaitingReviewRequest(server string, organizationID openapi_types.UUID, params *GetSenderNotesAwaitingReviewParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/sender-notes-awaiting-review"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
 // NewGetOrgSlackAppManifestRequest constructs an http.Request for the GetOrgSlackAppManifest method
 func NewGetOrgSlackAppManifestRequest(server string, organizationID openapi_types.UUID, params *GetOrgSlackAppManifestParams) (*http.Request, error) {
 	var err error
@@ -109057,7 +109708,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Read the question the confirmation token in the ``X-Confirmation-Token`` header asks: the held file and its
 	// decision and the other periods offered for it, the file to discard and its decision, the new and older file and the
-	// answer whether one replaces the other, or the file and the periods offered for it. Does not use the token.
+	// answer whether one replaces the other, or the file and the periods offered for it now, keeping the period
+	// ``answer`` names while the email offered it and it can still be shown. Does not use the token.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -109089,6 +109741,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/email-confirmations (the `AnswerEmailConfirmation` operationId).
 	AnswerEmailConfirmationWithResponse(ctx context.Context, params *AnswerEmailConfirmationParams, body AnswerEmailConfirmationJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerEmailConfirmationResponse, error)
+
+	// CreateEmailConfirmationSupportRequestWithBodyWithResponse Create Email Confirmation Support Request
+	//
+	// Ask for help with the month question identified by the `X-Confirmation-Token` header.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/email-confirmations/support-requests (the `CreateEmailConfirmationSupportRequest` operationId).
+	CreateEmailConfirmationSupportRequestWithBodyWithResponse(ctx context.Context, params *CreateEmailConfirmationSupportRequestParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateEmailConfirmationSupportRequestResponse, error)
+
+	// CreateEmailConfirmationSupportRequestWithResponse Create Email Confirmation Support Request
+	//
+	// Ask for help with the month question identified by the `X-Confirmation-Token` header.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/email-confirmations/support-requests (the `CreateEmailConfirmationSupportRequest` operationId).
+	CreateEmailConfirmationSupportRequestWithResponse(ctx context.Context, params *CreateEmailConfirmationSupportRequestParams, body CreateEmailConfirmationSupportRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateEmailConfirmationSupportRequestResponse, error)
 
 	// DownloadEmailedReportViewWithResponse Download Emailed Report View
 	//
@@ -111650,8 +112320,8 @@ type ClientWithResponsesInterface interface {
 
 	// GetIntakeSubmissionBoardWithResponse Get Intake Submission Board
 	//
-	// The submission status of a broker intake on a visible series for each period it is expected for, newest first.
-	// For internal users.
+	// The submission status of a broker intake on a visible series for each period it is expected for, newest first,
+	// with the period to show when none is named. For internal users.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -116356,6 +117026,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/orgs/{organization_id}/rule-runs/{rule_run_id}/replay (the `LaunchRuleRunReplayJob` operationId).
 	LaunchRuleRunReplayJobWithResponse(ctx context.Context, organizationID openapi_types.UUID, ruleRunID int, params *LaunchRuleRunReplayJobParams, body LaunchRuleRunReplayJobJSONRequestBody, reqEditors ...RequestEditorFn) (*LaunchRuleRunReplayJobResponse, error)
 
+	// GetSenderNotesAwaitingReviewWithResponse Get Sender Notes Awaiting Review
+	//
+	// The senders' notes waiting for the caller across the organization's files, oldest first.
+	//
+	// A note is listed when `GET /orgs/{organization_id}/stored-items/{stored_item_id}/walkthrough?answers_of=senders`
+	// of one of its files shows it as the `answer` of an open card on which the caller is offered `keep_as_is` or
+	// `fix_value`; `item` is that card. Each note is listed once, from the newest file showing it. The files read are
+	// those counted toward their intake and table: not phantom, discarded, replaced, a partition slice or an
+	// unconfirmed signed-URL upload with no ingestion job. Files the caller has no grant on are left out. An external
+	// caller gets 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/sender-notes-awaiting-review (the `GetSenderNotesAwaitingReview` operationId).
+	GetSenderNotesAwaitingReviewWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *GetSenderNotesAwaitingReviewParams, reqEditors ...RequestEditorFn) (*GetSenderNotesAwaitingReviewResponse, error)
+
 	// GetOrgSlackAppManifestWithResponse Get Org Slack App Manifest
 	//
 	// Return the Slack app manifest to create the Qluster bot from.
@@ -119218,6 +119904,66 @@ func (r AnswerEmailConfirmationResponse) ContentType() string {
 	return ""
 }
 
+// CreateEmailConfirmationSupportRequestResponse404Headers the declared response headers of an HTTP 404 response for CreateEmailConfirmationSupportRequest
+type CreateEmailConfirmationSupportRequestResponse404Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type CreateEmailConfirmationSupportRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *CreateEmailConfirmationSupportRequestResponse404Headers
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateEmailConfirmationSupportRequestResponse) GetJSON404() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateEmailConfirmationSupportRequestResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateEmailConfirmationSupportRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateEmailConfirmationSupportRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateEmailConfirmationSupportRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateEmailConfirmationSupportRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // DownloadEmailedReportViewResponse404Headers the declared response headers of an HTTP 404 response for DownloadEmailedReportView
 type DownloadEmailedReportViewResponse404Headers struct {
 	XErrorCode *string
@@ -119521,7 +120267,7 @@ type CreateEmailIntakeSenderResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EmailIntakeSenderAddedSchema
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *CreateEmailIntakeSender422JSONResponseBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -119530,7 +120276,7 @@ func (r CreateEmailIntakeSenderResponse) GetJSON200() *EmailIntakeSenderAddedSch
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r CreateEmailIntakeSenderResponse) GetJSON422() *HTTPValidationError {
+func (r CreateEmailIntakeSenderResponse) GetJSON422() *CreateEmailIntakeSender422JSONResponseBody {
 	return r.JSON422
 }
 
@@ -126554,7 +127300,7 @@ type CreateSourceEmailIntakeSenderResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EmailIntakeSenderAddedSchema
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *CreateSourceEmailIntakeSender422JSONResponseBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -126563,7 +127309,7 @@ func (r CreateSourceEmailIntakeSenderResponse) GetJSON200() *EmailIntakeSenderAd
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r CreateSourceEmailIntakeSenderResponse) GetJSON422() *HTTPValidationError {
+func (r CreateSourceEmailIntakeSenderResponse) GetJSON422() *CreateSourceEmailIntakeSender422JSONResponseBody {
 	return r.JSON422
 }
 
@@ -127520,7 +128266,7 @@ type GetIntakeSubmissionBoardResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]SubmissionBoardRowSchema
+	JSON200 *[]IntakeSubmissionBoardRowSchema
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *struct {
 		Detail APIError `json:"detail"`
@@ -127532,7 +128278,7 @@ type GetIntakeSubmissionBoardResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetIntakeSubmissionBoardResponse) GetJSON200() *[]SubmissionBoardRowSchema {
+func (r GetIntakeSubmissionBoardResponse) GetJSON200() *[]IntakeSubmissionBoardRowSchema {
 	return r.JSON200
 }
 
@@ -143886,6 +144632,73 @@ func (r LaunchRuleRunReplayJobResponse) ContentType() string {
 	return ""
 }
 
+// GetSenderNotesAwaitingReviewResponse403Headers the declared response headers of an HTTP 403 response for GetSenderNotesAwaitingReview
+type GetSenderNotesAwaitingReviewResponse403Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type GetSenderNotesAwaitingReviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SenderNotesAwaitingReviewSchema
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetSenderNotesAwaitingReviewResponse403Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSenderNotesAwaitingReviewResponse) GetJSON200() *SenderNotesAwaitingReviewSchema {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetSenderNotesAwaitingReviewResponse) GetJSON403() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetSenderNotesAwaitingReviewResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSenderNotesAwaitingReviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSenderNotesAwaitingReviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSenderNotesAwaitingReviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSenderNotesAwaitingReviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetOrgSlackAppManifestResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -151328,7 +152141,8 @@ func (c *ClientWithResponses) SnoozeFromLinkWithResponse(ctx context.Context, pa
 //
 // Read the question the confirmation token in the “X-Confirmation-Token“ header asks: the held file and its
 // decision and the other periods offered for it, the file to discard and its decision, the new and older file and the
-// answer whether one replaces the other, or the file and the periods offered for it. Does not use the token.
+// answer whether one replaces the other, or the file and the periods offered for it now, keeping the period
+// “answer“ names while the email offered it and it can still be shown. Does not use the token.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -151377,6 +152191,36 @@ func (c *ClientWithResponses) AnswerEmailConfirmationWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseAnswerEmailConfirmationResponse(rsp)
+}
+
+// CreateEmailConfirmationSupportRequestWithBodyWithResponse Create Email Confirmation Support Request
+//
+// Ask for help with the month question identified by the `X-Confirmation-Token` header.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/email-confirmations/support-requests (the `CreateEmailConfirmationSupportRequest` operationId).
+func (c *ClientWithResponses) CreateEmailConfirmationSupportRequestWithBodyWithResponse(ctx context.Context, params *CreateEmailConfirmationSupportRequestParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateEmailConfirmationSupportRequestResponse, error) {
+	rsp, err := c.CreateEmailConfirmationSupportRequestWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateEmailConfirmationSupportRequestResponse(rsp)
+}
+
+// CreateEmailConfirmationSupportRequestWithResponse Create Email Confirmation Support Request
+//
+// Ask for help with the month question identified by the `X-Confirmation-Token` header.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/email-confirmations/support-requests (the `CreateEmailConfirmationSupportRequest` operationId).
+func (c *ClientWithResponses) CreateEmailConfirmationSupportRequestWithResponse(ctx context.Context, params *CreateEmailConfirmationSupportRequestParams, body CreateEmailConfirmationSupportRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateEmailConfirmationSupportRequestResponse, error) {
+	rsp, err := c.CreateEmailConfirmationSupportRequest(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateEmailConfirmationSupportRequestResponse(rsp)
 }
 
 // DownloadEmailedReportViewWithResponse Download Emailed Report View
@@ -155145,8 +155989,8 @@ func (c *ClientWithResponses) RunSensorJobNowWithResponse(ctx context.Context, o
 
 // GetIntakeSubmissionBoardWithResponse Get Intake Submission Board
 //
-// The submission status of a broker intake on a visible series for each period it is expected for, newest first.
-// For internal users.
+// The submission status of a broker intake on a visible series for each period it is expected for, newest first,
+// with the period to show when none is named. For internal users.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -162322,6 +163166,28 @@ func (c *ClientWithResponses) LaunchRuleRunReplayJobWithResponse(ctx context.Con
 	return ParseLaunchRuleRunReplayJobResponse(rsp)
 }
 
+// GetSenderNotesAwaitingReviewWithResponse Get Sender Notes Awaiting Review
+//
+// The senders' notes waiting for the caller across the organization's files, oldest first.
+//
+// A note is listed when `GET /orgs/{organization_id}/stored-items/{stored_item_id}/walkthrough?answers_of=senders`
+// of one of its files shows it as the `answer` of an open card on which the caller is offered `keep_as_is` or
+// `fix_value`; `item` is that card. Each note is listed once, from the newest file showing it. The files read are
+// those counted toward their intake and table: not phantom, discarded, replaced, a partition slice or an
+// unconfirmed signed-URL upload with no ingestion job. Files the caller has no grant on are left out. An external
+// caller gets 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/orgs/{organization_id}/sender-notes-awaiting-review (the `GetSenderNotesAwaitingReview` operationId).
+func (c *ClientWithResponses) GetSenderNotesAwaitingReviewWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *GetSenderNotesAwaitingReviewParams, reqEditors ...RequestEditorFn) (*GetSenderNotesAwaitingReviewResponse, error) {
+	rsp, err := c.GetSenderNotesAwaitingReview(ctx, organizationID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSenderNotesAwaitingReviewResponse(rsp)
+}
+
 // GetOrgSlackAppManifestWithResponse Get Org Slack App Manifest
 //
 // Return the Slack app manifest to create the Qluster bot from.
@@ -166135,6 +167001,64 @@ func ParseAnswerEmailConfirmationResponse(rsp *http.Response) (*AnswerEmailConfi
 	return response, nil
 }
 
+// ParseCreateEmailConfirmationSupportRequestResponse parses an HTTP response from a CreateEmailConfirmationSupportRequestWithResponse call
+func ParseCreateEmailConfirmationSupportRequestResponse(rsp *http.Response) (*CreateEmailConfirmationSupportRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateEmailConfirmationSupportRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 404:
+		var headers CreateEmailConfirmationSupportRequestResponse404Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers404 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseDownloadEmailedReportViewResponse parses an HTTP response from a DownloadEmailedReportViewWithResponse call
 func ParseDownloadEmailedReportViewResponse(rsp *http.Response) (*DownloadEmailedReportViewResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -166409,7 +167333,7 @@ func ParseCreateEmailIntakeSenderResponse(rsp *http.Response) (*CreateEmailIntak
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest CreateEmailIntakeSender422JSONResponseBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -172174,7 +173098,7 @@ func ParseCreateSourceEmailIntakeSenderResponse(rsp *http.Response) (*CreateSour
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest CreateSourceEmailIntakeSender422JSONResponseBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -173113,7 +174037,7 @@ func ParseGetIntakeSubmissionBoardResponse(rsp *http.Response) (*GetIntakeSubmis
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []SubmissionBoardRowSchema
+		var dest []IntakeSubmissionBoardRowSchema
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -186561,6 +187485,68 @@ func ParseLaunchRuleRunReplayJobResponse(rsp *http.Response) (*LaunchRuleRunRepl
 			headers.XErrorID = &value
 		}
 		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetSenderNotesAwaitingReviewResponse parses an HTTP response from a GetSenderNotesAwaitingReviewWithResponse call
+func ParseGetSenderNotesAwaitingReviewResponse(rsp *http.Response) (*GetSenderNotesAwaitingReviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSenderNotesAwaitingReviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SenderNotesAwaitingReviewSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 403:
+		var headers GetSenderNotesAwaitingReviewResponse403Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers403 = &headers
 	}
 
 	return response, nil

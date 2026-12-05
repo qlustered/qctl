@@ -172,7 +172,9 @@ func switchOrgOps(cmd *cobra.Command, cfg *config.Config, cmdCtx *cmdutil.Comman
 	}
 
 	fmt.Fprintln(stdout, "Obtaining CLI access token for target organization...")
-	exchangeResp, err := authClient.ExchangeForOpsToken(cmd.Context(), kindeTokens.AccessToken, kindeTokens.IDToken, targetOrgID, mintedName)
+	exchangeResp, err := exchangeAcceptingDemoTerms(stdout, func(version string) (*auth.CLIExchangeResponse, error) {
+		return authClient.ExchangeForOpsToken(cmd.Context(), kindeTokens.AccessToken, kindeTokens.IDToken, targetOrgID, mintedName, version)
+	})
 	if err != nil {
 		return fmt.Errorf("failed to exchange for ops CLI token: %w", err)
 	}

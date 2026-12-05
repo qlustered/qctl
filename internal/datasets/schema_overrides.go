@@ -35,10 +35,7 @@ type SchemaFieldChange struct {
 // BuildSchemaOverrides translates a TableSchema manifest against the live
 // schema into the override set PATCH takes, plus the change list to render.
 // apply and diff BOTH call it, so a document's preview cannot drift from the
-// request apply would send for that document. Whole-FILE agreement is not this
-// function's to give: it comes from `qctl diff -f` refusing a multi-document
-// manifest (internal/commands/diff/diff.go), because diff previews one
-// document where apply applies every one.
+// request apply would send for that document.
 //
 // Per key in spec.fields:
 //

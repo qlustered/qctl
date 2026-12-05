@@ -214,9 +214,13 @@ func writeActionLines(b *strings.Builder, a *AlertFull, action string, canPrompt
 	if action == string(api.AlertActionApplyMigration) && mode != api.ActionModeNone {
 		_, note := ApplyMigrationKeyArgs(a.DatasetID, nil, false)
 		b.WriteString(note)
+		if Resolves(mode) {
+			b.WriteString("    with --yes and pending rule suggestions, choose --suggestions accept or\n")
+			b.WriteString("    --suggestions dismiss, or name suggestion IDs in a resolution manifest\n")
+		}
 	}
 	if mode == api.ActionModePropose {
-		b.WriteString(ProposeNote(a.ChangeProposal, "alert"))
+		b.WriteString(ProposeNote(AlertHolders(a), "alert"))
 	}
 	if entry, ok := api.ActionCatalogFor(a.Severity).Entry(string(a.IssueType), action); ok {
 		b.WriteString(CatalogNote(entry))
@@ -268,7 +272,7 @@ func fieldNamesResolutionLines(a *AlertFull) string {
 			fmt.Fprintf(&b, "    scopes open to you: %s\n", joinScopes(*a.FieldMappingScopes, ", "))
 		}
 		if mode == api.ActionModePropose {
-			b.WriteString(ProposeNote(a.ChangeProposal, "alert"))
+			b.WriteString(ProposeNote(AlertHolders(a), "alert"))
 		}
 	}
 	if it, ok := api.ActionCatalogFor(a.Severity).IssueTypes[string(a.IssueType)]; ok && it.FieldNamesResolution != nil {

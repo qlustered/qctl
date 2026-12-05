@@ -41,6 +41,10 @@ for routing or when its table's loading process is not append,
 append_skip_identical_rows or mirror. It is left out when the read is refused:
 for an external caller, or one without source:data:read on the file's table.
 
+status.waiting_on, from the same read, says who must act next while a step is
+stopped: you, broker (the sender) or qluster. It is left out while nothing
+stops the file, and with status.quarantine when the read fails.
+
 Example manifest returned by this command:
 
   apiVersion: qluster.ai/v1
@@ -93,7 +97,10 @@ Example manifest returned by this command:
 			manifest := stored_items.APIResponseToManifest(result)
 			manifest.Status.ReplacementQuestion = replacementQuestion(cmd.ErrOrStderr(), client, ctx.Credential.AccessToken, fileID)
 			manifest.Status.Submission = submissionProgress(cmd.ErrOrStderr(), client, ctx.Credential.AccessToken, fileID)
-			manifest.Status.Quarantine = fileQuarantine(cmd.ErrOrStderr(), client, ctx.Credential.AccessToken, fileID)
+			if progress := readFileProgress(cmd.ErrOrStderr(), client, ctx.Credential.AccessToken, fileID); progress != nil {
+				manifest.Status.Quarantine = stored_items.NewFileQuarantine(progress)
+				manifest.Status.WaitingOn = progress.WaitingOn
+			}
 			printFileHints(cmd.ErrOrStderr(), fileID, manifest.Status)
 
 			// Determine output format (default to YAML manifest for describe)
@@ -155,11 +162,10 @@ func submissionProgress(out io.Writer, client *stored_items.Client, token string
 	return stored_items.NewFileSubmission(progress)
 }
 
-// fileQuarantine reads the file's quarantine split from its progress. A 403
-// (an external caller, or one without source-data read on the file's table)
-// or a 404 leaves it out silently; any other failure leaves it out with a
-// warning.
-func fileQuarantine(out io.Writer, client *stored_items.Client, token string, fileID int) *stored_items.FileQuarantine {
+// readFileProgress reads the file's progress. A 403 (an external caller, or
+// one without source-data read on the file's table) or a 404 returns nil
+// silently; any other failure returns nil with a warning.
+func readFileProgress(out io.Writer, client *stored_items.Client, token string, fileID int) *stored_items.FileProgress {
 	progress, err := client.GetFileProgress(token, fileID)
 	if err != nil {
 		if refusedOrMissing(err) {
@@ -168,7 +174,7 @@ func fileQuarantine(out io.Writer, client *stored_items.Client, token string, fi
 		fmt.Fprintf(out, "warning: quarantine counts unavailable: %v\n", err)
 		return nil
 	}
-	return stored_items.NewFileQuarantine(progress)
+	return progress
 }
 
 // refusedOrMissing reports whether err is a 403 or a 404 answer.

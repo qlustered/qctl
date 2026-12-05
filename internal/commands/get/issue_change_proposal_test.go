@@ -136,3 +136,27 @@ func TestIssueCellRowsRendersAMissingProposalEmpty(t *testing.T) {
 		t.Errorf("ChangeProposal cell = %#v, want the empty string", cell.Interface())
 	}
 }
+
+// A row holder fills the change_proposal cell too, with the rows it holds, so
+// an alert held only by rows does not print a blank cell.
+func TestGetAlertsShowsRowHolders(t *testing.T) {
+	held := sampleAlertTiny()
+	first := uuid.MustParse("6f1c2d3e-4b5a-4c6d-8e7f-90a1b2c3d4e5")
+	second := uuid.MustParse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
+	held.RowChangeProposals = &[]api.RowChangeProposalSummarySchema{
+		{ID: first, State: api.ChangeProposalStatePendingReview, HeldRowCount: 4},
+		{ID: second, State: api.ChangeProposalStateExecuting, HeldRowCount: 1},
+	}
+
+	rows := issueCellRows([]alerts.AlertTiny{held})
+	cell := reflect.ValueOf(rows).Index(0).FieldByName("ChangeProposal").String()
+	want := first.String() + " pending_review (4 rows), " + second.String() + " executing (1 row)"
+	if cell != want {
+		t.Errorf("ChangeProposal cell = %q, want %q", cell, want)
+	}
+
+	out := runGetAlertsPage(t, []alerts.AlertTiny{held}, "--has-change-proposal")
+	if !strings.Contains(out, first.String()+" pending_review (4 rows)") {
+		t.Errorf("--has-change-proposal should show the row holders:\n%s", out)
+	}
+}

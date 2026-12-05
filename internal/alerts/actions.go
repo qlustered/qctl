@@ -72,36 +72,22 @@ const (
 	VerbPropose Verb = "propose"
 )
 
-// blockerFlagFields maps a request field to the `qctl alert resolve` /
-// `qctl alert propose` flag that supplies it for a blocker.
-var blockerFlagFields = map[string]string{
-	"comment": "--comment",
-}
-
-// warningResolveFlagFields maps a request field to the `qctl alert resolve`
-// flag that supplies it for a warning.
-var warningResolveFlagFields = map[string]string{
+var resolveRowFlags = map[string]string{
 	"ids":                 "--row-id",
 	"field_name_to_value": "--set",
 	"reason":              "--reason",
 }
 
-// flagFields is the field-to-flag map of verb's --action path for an issue
-// of severity. `qctl alert propose` supplies no field by flag for a warning.
-func flagFields(severity api.IssueSeverity, verb Verb) map[string]string {
-	if severity != api.IssueSeverityWarning {
-		return blockerFlagFields
-	}
-	if verb == VerbPropose {
-		return nil
-	}
-	return warningResolveFlagFields
-}
-
 // FlagFor returns the flag of verb's --action path that supplies field for an
 // issue of severity, and "" when no flag does.
 func FlagFor(severity api.IssueSeverity, verb Verb, field string) string {
-	return flagFields(severity, verb)[field]
+	if severity != api.IssueSeverityWarning && field == "comment" {
+		return "--comment"
+	}
+	if verb == VerbResolve {
+		return resolveRowFlags[field]
+	}
+	return ""
 }
 
 // flagPlaceholder is field's flag followed by a placeholder for its value.
@@ -128,10 +114,9 @@ func NeedsManifest(severity api.IssueSeverity, verb Verb, action string) bool {
 // each required field no flag supplies, and each one-of group as "a|b".
 func ManifestInputNames(severity api.IssueSeverity, verb Verb, action string) []string {
 	fields := api.ActionFieldsFor(severity, action)
-	flags := flagFields(severity, verb)
 	var names []string
 	for _, name := range fields.Required {
-		if _, ok := flags[name]; !ok {
+		if FlagFor(severity, verb, name) == "" {
 			names = append(names, name)
 		}
 	}
@@ -145,10 +130,9 @@ func ManifestInputNames(severity api.IssueSeverity, verb Verb, action string) []
 // needs for the required fields a flag supplies, each as ` <flag>
 // <placeholder>`, and "" when it needs none.
 func RequiredFlagArgs(severity api.IssueSeverity, verb Verb, action string) string {
-	flags := flagFields(severity, verb)
 	var b strings.Builder
 	for _, name := range api.ActionFieldsFor(severity, action).Required {
-		if flag, ok := flags[name]; ok {
+		if flag := FlagFor(severity, verb, name); flag != "" {
 			b.WriteString(" " + flagPlaceholder(name, flag))
 		}
 	}
@@ -159,10 +143,9 @@ func RequiredFlagArgs(severity api.IssueSeverity, verb Verb, action string) stri
 // of action a flag of verb's --action path supplies, and "" when there are
 // none.
 func OptionalFlagArgs(severity api.IssueSeverity, verb Verb, action string) string {
-	flags := flagFields(severity, verb)
 	var b strings.Builder
 	for _, name := range api.ActionFieldsFor(severity, action).Optional {
-		if flag, ok := flags[name]; ok {
+		if flag := FlagFor(severity, verb, name); flag != "" {
 			b.WriteString(" [" + flagPlaceholder(name, flag) + "]")
 		}
 	}
@@ -171,10 +154,14 @@ func OptionalFlagArgs(severity api.IssueSeverity, verb Verb, action string) stri
 
 // FlagForm is the `qctl alert resolve` line that runs action on a with
 // flags: its required flags with placeholders, then its optional ones in
-// brackets.
+// brackets. upload_file_again's line ends with --upload-file <path>.
 func FlagForm(a *AlertFull, action string) string {
-	return fmt.Sprintf("qctl alert resolve %d --action %s%s%s", a.ID, action,
-		RequiredFlagArgs(a.Severity, VerbResolve, action), OptionalFlagArgs(a.Severity, VerbResolve, action))
+	upload := ""
+	if action == string(api.AlertActionUploadFileAgain) {
+		upload = " --upload-file <path>"
+	}
+	return fmt.Sprintf("qctl alert resolve %d --action %s%s%s%s", a.ID, action,
+		RequiredFlagArgs(a.Severity, VerbResolve, action), OptionalFlagArgs(a.Severity, VerbResolve, action), upload)
 }
 
 // FansOutAcrossSources reports actions whose cross-source reach the NEXT ACTIONS footer describes.

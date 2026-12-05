@@ -249,7 +249,8 @@ same file.
   or a slug. Or name the rule with `spec.rule` (plus `spec.release` to pin one
   of several releases) instead.
 - `spec.column_mapping` — leave it out when you can. Name your rule fields
-  after the source headers and the server binds each field you leave out: on
+  after the source headers and the server binds fields left out of
+  `column_mapping`, `produced_fields` and `unmapped_fields`: on
   an upgrade to the column the replaced rule used, otherwise to the one
   column of a type the field accepts that carries its standard field, has the
   field's name as its original header, or has the name the table's
@@ -259,6 +260,10 @@ same file.
   creates nothing, and prints each field's ranked candidate columns and a
   `column_mapping:` block to paste. The output's `bindings` line names what
   bound each field.
+- `spec.unmapped_fields` — on a create, list optional rule fields to leave
+  unbound, for example `unmapped_fields: [broker_code]`. These fields skip
+  automatic matching and inheritance from the predecessor. Keep them out of
+  `column_mapping` and `produced_fields`.
 - `spec.column` — shorthand for `column_mapping` on a rule with exactly one
   required field.
 - `spec.severity` — **omit it** unless the user asked for one: omitted, the
@@ -291,7 +296,9 @@ same file.
   ```
 
   Applying it lands every change waiting in the draft, so run it only when the
-  user asked for the rule's columns.
+  user asked for the rule's columns. If the preview includes pending
+  suggestions, `--yes` requires an explicit suggestion choice. Review the
+  preview first, since dismissing a suggestion can discard a pending rule change.
 - **Staged (202)** — the table has a draft migration under review and the
   rule touches the schema, so nothing is created yet:
 
@@ -315,7 +322,7 @@ same file.
   taken `spec.instance_name` and a nameless exact repeat, before any prompt.
 - **To change a rule**, add `metadata.id: <its id>`: the same manifest becomes
   a merge patch of only the fields it carries. Preview it with
-  `qctl diff -f table-rule.yaml` (one document per file; exit 1 means a change).
+  `qctl diff -f table-rule.yaml` (exit 1 means a change).
   A patch to `params` or `state` while a draft migration is under review is
   staged too:
 
@@ -329,7 +336,8 @@ same file.
   `qctl suggestion accept <id> --table-id <id> --yes` or
   `qctl suggestion dismiss <id> --table-id <id> --yes`.
 - **To replace a rule** with another revision, set `spec.upgradedFrom: <its id>`
-  on a create; the fields you leave out of `column_mapping` keep the old
+  on a create. Fields left out of `column_mapping`, `produced_fields` and
+  `unmapped_fields` keep the old
   rule's columns while the table still has them, and the old rule stays
   active until the new one is enabled. Preview the bindings with
   `qctl describe rule <rule> --table <t> --upgraded-from <its id>`.

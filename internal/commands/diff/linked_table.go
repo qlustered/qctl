@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 
 	"github.com/qlustered/qctl/internal/apierror"
@@ -18,11 +17,8 @@ import (
 )
 
 // diffLinkedTable previews a LinkedTable apply after server validation.
-func diffLinkedTable(cmd *cobra.Command, filePath string) error {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return fmt.Errorf("failed to read file %s: %w", filePath, err)
-	}
+func diffLinkedTable(cmd *cobra.Command, doc document) error {
+	data := doc.Data
 	manifest, err := linked_tables.LoadManifest(data)
 	if err != nil {
 		return err

@@ -33,6 +33,11 @@ var patchRefusals = []struct {
 		wantText: "spec.column is instantiate-only and has no effect in patch mode",
 	},
 	{
+		name:     "spec.unmapped_fields is instantiate-only",
+		spec:     "  dataset_id: 1\n  instance_name: renamed\n  unmapped_fields: []\n",
+		wantText: "spec.unmapped_fields is instantiate-only and has no effect in patch mode",
+	},
+	{
 		name:     "patch without dataset_id",
 		spec:     "  instance_name: renamed\n",
 		wantText: "spec.dataset_id is required for patch in",

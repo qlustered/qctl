@@ -138,7 +138,7 @@ func TestResolvePreflightMovesToStderrUnderJSON(t *testing.T) {
 	registerResolveWithUploadFields(mock, 9)
 
 	stdout, stderr, err := runAlertCommandSplit(t,
-		"alert", "resolve", "9", "--action", "apply_migration", "--yes", "-o", "json")
+		"alert", "resolve", "9", "--action", "apply_migration", "--yes", "--suggestions", "accept", "-o", "json")
 	if err != nil {
 		t.Fatalf("resolve: %v\n%s", err, stderr)
 	}

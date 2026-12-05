@@ -8,9 +8,8 @@ import (
 	"github.com/qlustered/qctl/internal/catalog"
 	"github.com/qlustered/qctl/internal/cloud_sources"
 	"github.com/qlustered/qctl/internal/cmdutil"
-	"github.com/qlustered/qctl/internal/datasets"
+	"github.com/qlustered/qctl/internal/commands/cloudsource"
 	qerrors "github.com/qlustered/qctl/internal/errors"
-	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
 	"github.com/qlustered/qctl/internal/terminal"
 	"github.com/spf13/cobra"
 )
@@ -168,38 +167,11 @@ func clearedWhenOmittedText() string {
 // applyCloudSource is the shared apply logic for cloud source manifests, used by
 // both the "apply cloud-source" subcommand and the generic "apply -f" dispatcher.
 func applyCloudSource(cmd *cobra.Command, doc manifestDoc) (*applyResult, error) {
-	sourceManifest, err := parseCloudSourceManifest(doc.Data)
-	if err != nil {
-		return nil, qerrors.Wrap(qerrors.ExitBadUsage, err, "failed to load manifest")
-	}
-
-	processCloudSourceEnv(sourceManifest)
-
-	if errs := sourceManifest.Validate(); len(errs) > 0 {
-		var messages []string
-		for _, e := range errs {
-			messages = append(messages, e.Error())
-		}
-		return nil, qerrors.NewBadUsagef("manifest validation failed:\n  - %s", strings.Join(messages, "\n  - "))
-	}
-
-	ctx, err := cmdutil.Bootstrap(cmd)
+	prepared, err := cloudsource.Prepare(cmd, doc.Data)
 	if err != nil {
 		return nil, err
 	}
-
-	if err := resolveSettingsModelID(ctx, sourceManifest); err != nil {
-		return nil, err
-	}
-
-	client, err := cloud_sources.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create client: %w", err)
-	}
-	plan, err := client.PrepareApply(ctx.Credential.AccessToken, sourceManifest)
-	if err != nil {
-		return nil, fmt.Errorf("failed to prepare cloud source apply: %w", err)
-	}
+	sourceManifest, ctx, client, plan := prepared.Manifest, prepared.Ctx, prepared.Client, prepared.Plan
 	for _, warning := range plan.Warnings() {
 		fmt.Fprintln(cmd.ErrOrStderr(), "Warning: "+warning)
 	}
@@ -336,105 +308,4 @@ func valueOf[T any](p *T) T {
 		return zero
 	}
 	return *p
-}
-
-func parseCloudSourceManifest(data []byte) (*cloud_sources.CloudSourceManifest, error) {
-	generic, err := pkgmanifest.LoadBytes(data)
-	if err != nil {
-		return nil, err
-	}
-
-	if generic.APIVersion != pkgmanifest.APIVersionV1 {
-		return nil, qerrors.NewBadUsagef("expected apiVersion '%s', got '%s'", pkgmanifest.APIVersionV1, generic.APIVersion)
-	}
-	if generic.Kind != "CloudSource" {
-		return nil, qerrors.NewBadUsagef("expected kind 'CloudSource', got '%s'", generic.Kind)
-	}
-	if err := cloud_sources.CheckRenamedKeys(generic.Spec); err != nil {
-		return nil, err
-	}
-
-	var manifest cloud_sources.CloudSourceManifest
-	if err := pkgmanifest.StrictUnmarshal(data, &manifest); err != nil {
-		return nil, err
-	}
-
-	return &manifest, nil
-}
-
-// processCloudSourceEnv applies expandPointer to each of
-// cloud_sources.CredentialFields in m's spec.
-func processCloudSourceEnv(m *cloud_sources.CloudSourceManifest) {
-	for _, field := range cloud_sources.CredentialFields(&m.Spec.CloudSourceFields) {
-		expandPointer(field)
-	}
-}
-
-func expandPointer(field **string) {
-	if field == nil || *field == nil {
-		return
-	}
-	expanded := expandEnvVars(**field)
-	if expanded == "" {
-		*field = nil
-		return
-	}
-	*field = &expanded
-}
-
-// resolveSettingsModelID fills in spec.settings_model_id from the table
-// spec.dataset_id names, and refuses a supplied one that belongs to a different
-// table.
-//
-// It reads the table on EVERY apply, not only when the field is absent, because
-// the check and the fill need the same fact -- which settings model
-// spec.dataset_id actually owns -- and there is no cheaper source of it.
-//
-// The check is not a new rule; it closes a live silent-wrong-table bug. The
-// create route drops dataset_id via ignore_keys
-// (atlas _create_new_data_source_model_async,
-// capi/capi/views/data_source_view.py) and, when settings_model_id is present,
-// derives dataset_id from THAT (get_dataset_id_for_settings_model_id_async). So
-// a manifest pairing dataset_id: 7 with another table's settings_model_id
-// creates the source in the settings model's table, while qctl's own
-// PrepareApply existence check looked in table 7 -- a create that lands
-// somewhere the manifest does not name, and that the next apply does not find.
-//
-// Cross-domain composition lives at the command layer here, as it does in
-// internal/commands/rows: internal/cloud_sources does not import
-// internal/datasets.
-func resolveSettingsModelID(ctx *cmdutil.CommandContext, m *cloud_sources.CloudSourceManifest) error {
-	dsClient := datasets.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
-	table, err := dsClient.GetDataset(ctx.Credential.AccessToken, m.Spec.DatasetID)
-	if err != nil {
-		return fmt.Errorf("failed to read the table named by spec.dataset_id (%d): %w", m.Spec.DatasetID, err)
-	}
-
-	// api.DataSetSchemaFull.SettingsModel is a non-pointer struct whose ID is a
-	// non-pointer int, so a response body that omits settings_model -- or sends
-	// an id of 0 -- decodes silently to the zero value. Filling that in would
-	// post settings_model_id: 0 and land in the very
-	// get_dataset_id_for_settings_model_id(0) branch this function exists to
-	// avoid; on the supplied-value path it would instead produce the nonsense
-	// refusal "table \"orders\" owns settings model 0". Exit 1, not 2: the
-	// manifest is fine and the user has nothing to correct -- the server
-	// answered with something qctl cannot act on -- which is the same reading
-	// as PrepareApply's "settings_model_id was not resolved" guard.
-	owned := table.SettingsModel.ID
-	if owned <= 0 {
-		return fmt.Errorf("table %d (%q) reported no settings model", m.Spec.DatasetID, table.Name)
-	}
-	if m.Spec.SettingsModelID == nil {
-		m.Spec.SettingsModelID = &owned
-		return nil
-	}
-	if *m.Spec.SettingsModelID != owned {
-		return qerrors.NewBadUsagef(
-			"spec.settings_model_id %d does not belong to spec.dataset_id %d (table %q owns settings model %d).\n"+
-				"The server derives the target table from settings_model_id, so this manifest would create the\n"+
-				"cloud source in a different table than it names.\n"+
-				"Drop spec.settings_model_id and let qctl fill it in.",
-			*m.Spec.SettingsModelID, m.Spec.DatasetID, table.Name, owned)
-	}
-	return nil
 }

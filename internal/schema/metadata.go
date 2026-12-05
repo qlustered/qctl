@@ -261,6 +261,7 @@ var SchemaMapping = map[string]string{
 	"table-kind":           "ProblemDomainWithConceptsSchema",
 	"table-series":         "TableSeriesSchema",
 	"submission-status":    "SubmissionBoardRowSchema",
+	"sender-note":          "SenderNoteAwaitingReviewSchema",
 	"table-member":         "DataSetMemberSchema",
 	"tables-overview":      "TablesOverviewListSchema",
 	"soft-deleted-tables":  "SoftDeletedTablesReportSchema",

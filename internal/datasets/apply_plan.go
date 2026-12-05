@@ -73,9 +73,7 @@ func (p *TableApplyPlan) DescribeCreatePath() string {
 		return "Create path: quick create (POST /orgs/{organization_id}/datasets/quick)\n"
 	case CreatePathFull:
 		return "Create path: full create (POST /orgs/{organization_id}/datasets), because the manifest sets " +
-			strings.Join(fullCreateKeys(p.manifest.Spec), ", ") + "\n" +
-			"Note: a full create gives each spec.settings_model key the manifest leaves out another default than a " +
-			"quick create does, date formats among them: qctl explain table --grep \"full create\"\n"
+			strings.Join(fullCreateKeys(p.manifest.Spec), ", ") + "\n"
 	default:
 		return ""
 	}

@@ -62,3 +62,28 @@ func TestResolveWarnsThatAHeldAlertsProposalTurnsObsolete(t *testing.T) {
 		})
 	}
 }
+
+// A direct resolve warns of each row holder it would turn obsolete.
+func TestResolveWarnsThatARowHolderTurnsObsolete(t *testing.T) {
+	mock := newAlertTestEnv(t)
+	alert := migrationAlert()
+	alert.RowChangeProposals = &[]api.RowChangeProposalSummarySchema{
+		{ID: holderID, State: api.ChangeProposalStatePendingReview, HeldRowCount: 2},
+	}
+	registerResolvingGetAlert(mock, alert)
+	registerEmptySuggestions(mock)
+	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9",
+		func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, api.AlertResolveResponseSchema{})
+		})
+
+	stdout, stderr, err := runAlertCommandSplit(t, "alert", "resolve", "9", "--action", "discard_migration", "--yes")
+	if err != nil {
+		t.Fatalf("resolve: %v\n%s%s", err, stdout, stderr)
+	}
+	want := "warning: change proposal " + holderID.String() +
+		" (pending_review) holds 2 rows of alert 9; resolving the alert directly turns that proposal obsolete\n"
+	if !strings.Contains(stderr, want) {
+		t.Errorf("stderr should carry %q:\n%s", want, stderr)
+	}
+}

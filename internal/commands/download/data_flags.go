@@ -5,13 +5,12 @@ import (
 	"reflect"
 
 	"github.com/qlustered/qctl/internal/api"
-	"github.com/qlustered/qctl/internal/datasets"
 	"github.com/qlustered/qctl/internal/paramflags"
 	"github.com/spf13/cobra"
 )
 
-// exportFlagDenylist holds PutDataForDownloadParams wire names that must never
-// become user-facing flags.
+// exportFlagDenylist holds PutDataForDownloadParams wire names excluded from
+// flag derivation.
 //
 // The first four are accepted by the route and then ignored, which is worse
 // than unsupported: a flag that is silently dropped invites a wrong conclusion
@@ -42,9 +41,7 @@ var exportFlagDenylist = map[string]bool{
 	// accepted and changes nothing about what is exported.
 	"include_dataset_rule_ids": true,
 
-	// Structural, same reasons as get data's denylist. --alert-item-id is
-	// hand-registered below and reaches the wire through
-	// datasets.WithAlertItemID.
+	// registerExportFlags registers the union field's flag explicitly.
 	"alert_item_id": true,
 	"oauth_session": true, // internal
 }
@@ -77,31 +74,11 @@ func exportHelpFor(wireName string) string {
 	return fmt.Sprintf("Set the %s query parameter (passed through to the backend)", wireName)
 }
 
-// registerExportFlags registers one cobra flag per derivable
-// PutDataForDownloadParams field, plus the one denylisted parameter that still
-// gets a flag: --alert-item-id, hand-registered because its generated field
-// cannot carry a value.
+// registerExportFlags registers the derived PutDataForDownloadParams flags
+// and --alert-item-id.
 func registerExportFlags(cmd *cobra.Command) {
 	paramflags.Register(cmd, exportFlags(), exportHelpFor)
 	paramflags.RegisterAlertItemIDFlag(cmd)
-}
-
-// exportQueryOptions collects the query parameters
-// api.PutDataForDownloadParams cannot carry. Today that is only
-// --alert-item-id (internal/datasets/alert_item_filter.go).
-//
-// Note that put_data_for_download_core does NOT carry get_data_core's
-// `int(alert_item_id)` coercion, so a string would reach the paginator raw on
-// this route; sending an int is the only safe form here.
-func exportQueryOptions(cmd *cobra.Command) ([]datasets.DataQueryOption, error) {
-	alertItemID, ok, err := paramflags.AlertItemIDFilter(cmd)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, nil
-	}
-	return []datasets.DataQueryOption{datasets.WithAlertItemID(alertItemID)}, nil
 }
 
 // buildExportParams reads the registered flags into *api.PutDataForDownloadParams.
@@ -111,6 +88,16 @@ func buildExportParams(cmd *cobra.Command) (*api.PutDataForDownloadParams, error
 	params := &api.PutDataForDownloadParams{}
 	if err := paramflags.Build(cmd, params, exportFlags(), nil); err != nil {
 		return nil, err
+	}
+	alertItemID, set, err := paramflags.AlertItemIDFilter(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if set {
+		params.AlertItemID = &api.PutDataForDownloadParamsAlertItemID{}
+		if err := params.AlertItemID.FromPutDataForDownloadParamsAlertItemID0(alertItemID); err != nil {
+			return nil, fmt.Errorf("failed to encode --alert-item-id: %w", err)
+		}
 	}
 	return params, nil
 }

@@ -79,7 +79,7 @@ and boundary data from the table, useful for judging a pending change.
     qctl apply -f schema.yaml --yes
 
 Edit only the columns you mean to change; an omitted column or property is
-left as it is. One table per file: `diff -f` refuses a multi-document file.
+left as it is.
 
     spec:
       fields:
@@ -127,8 +127,11 @@ which is refused with neither (exit 2). Applying locks the key columns.
 
 `discard_migration` throws the draft away instead. Applying is asynchronous;
 re-run `describe table-schema` to see it land. Pending rule suggestions are
-decided along with it, and pending `update`/`delete` ones block it — qctl lists
-them first (`qctl guide manage-suggestions`).
+decided along with it. With `--yes`, qctl requires `--suggestions accept`,
+`--suggestions dismiss`, or explicit suggestion IDs in a resolution manifest
+when the preview finds pending suggestions. Pending draft `update` and
+`delete` suggestions can block the apply until individually decided or
+included in `--suggestions dismiss` (`qctl guide manage-suggestions`).
 
 ## Related
 

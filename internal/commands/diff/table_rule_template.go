@@ -35,13 +35,14 @@ func outputFormat(cmd *cobra.Command) output.Format {
 	return output.Format(format)
 }
 
-// diffTableRuleTemplate previews the TableRuleTemplate at path on the table
+// diffTableRuleTemplate previews the TableRuleTemplate file doc.Path on the table
 // --table or --table-id names. It prints the plan and what each open decision
 // needs, and returns a silent exit 2 when an item is a conflict, else
 // ErrDiffDifferences when an item is created or replaced, else nil after
 // writing "nothing to do" and the next steps to stderr. Under -o json|yaml the
 // preview's body goes to stdout and every other line to stderr.
-func diffTableRuleTemplate(cmd *cobra.Command, path string) error {
+func diffTableRuleTemplate(cmd *cobra.Command, doc document) error {
+	path := doc.Path
 	file, err := ruletemplate.Load(path)
 	if err != nil {
 		return err

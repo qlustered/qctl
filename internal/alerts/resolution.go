@@ -34,9 +34,6 @@ const AlertResolutionKind = "AlertResolution"
 var resolutionFieldDenylist = map[string]bool{
 	// action is handled outside the field map.
 	"action": true,
-	// comment_thread_id must name a thread whose target is this alert (any
-	// other is a 422), and no qctl command creates such a thread.
-	"comment_thread_id": true,
 }
 
 // CantSniffHeaderParamsSpec is the manifest form of api.CantSniffHeaderParams:
@@ -123,6 +120,7 @@ type AlertResolutionSpec struct {
 	NoKeyColumns          *bool                      `yaml:"no_key_columns,omitempty" json:"no_key_columns,omitempty"`
 	AcceptSuggestionIDs   []openapi_types.UUID       `yaml:"accept_suggestion_ids,omitempty" json:"accept_suggestion_ids,omitempty"`
 	DismissSuggestionIDs  []openapi_types.UUID       `yaml:"dismiss_suggestion_ids,omitempty" json:"dismiss_suggestion_ids,omitempty"`
+	CommentThreadID       *openapi_types.UUID        `yaml:"comment_thread_id,omitempty" json:"comment_thread_id,omitempty"`
 }
 
 // AlertResolution is one `-f` document.
@@ -177,6 +175,7 @@ func (s AlertResolutionSpec) PresentFields() actionfields.Present {
 	p.Set("no_key_columns", s.noKeyColumns())
 	p.Set("accept_suggestion_ids", len(s.AcceptSuggestionIDs) > 0)
 	p.Set("dismiss_suggestion_ids", len(s.DismissSuggestionIDs) > 0)
+	p.Set("comment_thread_id", s.CommentThreadID != nil)
 	return p
 }
 
@@ -284,6 +283,7 @@ func (s AlertResolutionSpec) ToRequest() api.AlertResolveSchema {
 		StoredItemID:          s.StoredItemID,
 		Comment:               s.Comment,
 		Reason:                s.Reason,
+		CommentThreadID:       s.CommentThreadID,
 		CantSniffHeaderParams: s.CantSniffHeaderParams.ToAPI(),
 	}
 	if s.Action != "" {

@@ -1,8 +1,6 @@
 package diff
 
 import (
-	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/qlustered/qctl/internal/cmdutil"
@@ -12,13 +10,10 @@ import (
 )
 
 // diffDeliverable prints the requests applying the kind: Deliverable manifest
-// at path would send, reading spec.template relative to path's directory.
+// doc would send, reading spec.template relative to the -f file's directory.
 // When there are none it prints only the plan's notes, on stderr.
-func diffDeliverable(cmd *cobra.Command, path string) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read Deliverable manifest: %w", err)
-	}
+func diffDeliverable(cmd *cobra.Command, doc document) error {
+	data := doc.Data
 	m, err := deliverables.ParseManifest(data)
 	if err != nil {
 		return err
@@ -28,7 +23,7 @@ func diffDeliverable(cmd *cobra.Command, path string) error {
 		return err
 	}
 	c := deliverables.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
-	p, err := c.Prepare(ctx.Credential.AccessToken, m, filepath.Dir(path))
+	p, err := c.Prepare(ctx.Credential.AccessToken, m, filepath.Dir(doc.Path))
 	if err != nil {
 		return err
 	}

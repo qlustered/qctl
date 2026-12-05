@@ -2,8 +2,10 @@ package email_intake //nolint:revive // Established package-path style in this r
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -83,6 +85,43 @@ func TestRotateSendsEmailSendersExplicitly(t *testing.T) {
 	}
 	if v, present := got["email_senders"]; !present || v != false {
 		t.Errorf("body = %v, want email_senders:false", got)
+	}
+}
+
+func TestAddSenderPreservesAtlasValidationErrors(t *testing.T) {
+	cases := []struct {
+		name    string
+		detail  string
+		message string
+	}{
+		{
+			name:    "missing name for a new account",
+			detail:  `{"loc":["body","last_name"],"msg":"Enter a first and last name for a new email sender."}`,
+			message: "Enter a first and last name for a new email sender.",
+		},
+		{
+			name:    "invalid request field",
+			detail:  `[{"loc":["body","first_name"],"msg":"String should have at most 200 characters","type":"string_too_long"}]`,
+			message: "String should have at most 200 characters",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := testutil.NewMockAPIServer()
+			t.Cleanup(mock.Close)
+			mock.RegisterHandler(http.MethodPost, intakePath+"/senders", func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusUnprocessableEntity, map[string]any{"detail": json.RawMessage(tc.detail)})
+			})
+			c := NewClient(mock.URL(), testOrgID, 0)
+			_, err := c.AddSender("tok", 7, "alice@example.com", "Alice", "")
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusUnprocessableEntity {
+				t.Fatalf("AddSender error = %v, want Atlas 422", err)
+			}
+			if qerrors.GetExitCode(err) != qerrors.ExitBadUsage || !strings.Contains(err.Error(), tc.message) {
+				t.Errorf("AddSender error = %v (exit %d), want %q (exit 2)", err, qerrors.GetExitCode(err), tc.message)
+			}
+		})
 	}
 }
 

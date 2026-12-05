@@ -2,6 +2,7 @@ package get
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -25,8 +26,7 @@ func setupTestCommandForDryRunJobs() *cobra.Command {
 	return rootCmd
 }
 
-// runGetDryRunJobs wires env + mock (table 5 by ID, "orders" by name) and runs
-// `qctl get dry-run-jobs args...`. The list endpoint is /datasets/5/dry-runs.
+// runGetDryRunJobs runs the command against a mock for table 42 ("orders").
 func runGetDryRunJobs(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	env := testutil.NewTestEnv(t)
@@ -49,12 +49,17 @@ func runGetDryRunJobs(t *testing.T, args ...string) (string, error) {
 		})
 	})
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42/dry-runs", func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, map[string]interface{}{
-			"total_rows": 1, "page": 1,
-			"results": []interface{}{map[string]interface{}{
-				"id": 7, "dataset_id": 42, "dataset_name": "orders", "state": "finished",
-			}},
-		})
+		testutil.RespondJSON(w, http.StatusOK, json.RawMessage(`{
+			"total_rows": 2, "page": 1, "results": [
+				{
+					"id": 7, "dataset_id": 42, "dataset_name": "orders", "state": "finished",
+					"kind": "compare", "result": "finished", "created_at": "2026-11-20T12:00:00Z",
+					"rules": [{"position": 0, "name": "Order Date", "release": "1.2"}, {"position": 1, "name": "Order Date", "release": "1.3"}],
+					"created_by_user": {"id": "c9326c46-e64a-4f3e-9185-f536ef29b556", "first_name": "Ada", "last_name": "Lovelace", "email": "ada@example.com"}
+				},
+				{"id": 8, "dataset_id": 42, "dataset_name": "orders", "state": "pending"}
+			]
+		}`))
 	})
 
 	cmd := setupTestCommandForDryRunJobs()
@@ -64,6 +69,49 @@ func runGetDryRunJobs(t *testing.T, args ...string) (string, error) {
 	cmd.SetArgs(append([]string{"get", "dry-run-jobs"}, args...))
 	err := cmd.Execute()
 	return buf.String(), err
+}
+
+func TestGetDryRunJobsRendersListMetadata(t *testing.T) {
+	args := []string{"--table-id", "42"}
+	table, err := runGetDryRunJobs(t, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"KIND", "RESULT", "RULES", "CREATED-BY-USER", "CREATED-AT",
+		"compare", "Order Date@1.2, Order Date@1.3", "Ada L.", "pending",
+	} {
+		if !strings.Contains(table, want) {
+			t.Errorf("table missing %q:\n%s", want, table)
+		}
+	}
+
+	jsonOut, err := runGetDryRunJobs(t, append(args, "-o", "json")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	yamlOut, err := runGetDryRunJobs(t, append(args, "-o", "yaml")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.AssertYAMLReadsAsJSON(t, yamlOut, jsonOut)
+
+	var page struct {
+		Items []map[string]json.RawMessage
+	}
+	if err := json.Unmarshal([]byte(jsonOut), &page); err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 2 {
+		t.Fatalf("list has %d jobs, want 2", len(page.Items))
+	}
+	for field, want := range map[string]byte{
+		"kind": '"', "result": '"', "rules": '[', "created_by_user": '{', "created_at": '"',
+	} {
+		if got := page.Items[0][field]; len(got) == 0 || got[0] != want {
+			t.Errorf("unexpected %s: %s", field, got)
+		}
+	}
 }
 
 func TestGetDryRunJobs_AllThreeSelectorForms(t *testing.T) {
@@ -160,7 +208,7 @@ func TestGetDryRunJobsRejectsNonPositiveInterval(t *testing.T) {
 // atlas defaults this endpoint to 20 rows, so a request that sends no limit
 // is capped at 20 in every format. qctl sends --page and --limit, and -o json
 // says where the page sits.
-func TestGetDryRunJobsSendsPageAndLimit(t *testing.T) {
+func TestGetDryRunJobsSendsPaginationAndRuleName(t *testing.T) {
 	env := testutil.NewTestEnv(t)
 	defer env.Cleanup()
 	mock := testutil.NewMockAPIServer()
@@ -179,11 +227,13 @@ func TestGetDryRunJobsSendsPageAndLimit(t *testing.T) {
 	})
 
 	for _, tc := range []struct {
-		args []string
-		want string
+		args     []string
+		want     string
+		nextPage int
 	}{
-		{[]string{"--table-id", "42", "-o", "json"}, "limit=100&page=1"},
-		{[]string{"--table-id", "42", "--page", "2", "--limit", "20", "-o", "json"}, "limit=20&page=2"},
+		{[]string{"--table-id", "42", "-o", "json"}, "limit=100&page=1", 0},
+		{[]string{"--table-id", "42", "--page", "2", "--limit", "20", "-o", "json"}, "limit=20&page=2", 3},
+		{[]string{"--table-id", "42", "--rule-name", "  Order 10%  ", "-o", "json"}, "limit=100&page=1&rule_name=Order+10%25", 0},
 	} {
 		cmd := setupTestCommandForDryRunJobs()
 		var stdout, stderr bytes.Buffer
@@ -196,8 +246,8 @@ func TestGetDryRunJobsSendsPageAndLimit(t *testing.T) {
 		if query != tc.want {
 			t.Errorf("%v sent %q, want %q", tc.args, query, tc.want)
 		}
-		if tc.want == "limit=20&page=2" {
-			assertEnvelopeNextPage(t, stdout.Bytes(), stderr.String(), 3)
+		if tc.nextPage != 0 {
+			assertEnvelopeNextPage(t, stdout.Bytes(), stderr.String(), tc.nextPage)
 		}
 	}
 }
@@ -216,11 +266,14 @@ func TestGetDryRunJobsHTTPErrorHasOneContextPrefix(t *testing.T) {
 			mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42", func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, map[string]interface{}{"id": 42, "name": "orders"})
 			})
-			mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42/dry-runs", func(w http.ResponseWriter, _ *http.Request) {
+			mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42/dry-runs", func(w http.ResponseWriter, r *http.Request) {
+				if got := r.URL.Query().Get("rule_name"); got != "Order Date" {
+					t.Errorf("rule_name = %q, want Order Date", got)
+				}
 				testutil.RespondJSON(w, http.StatusNotFound, map[string]interface{}{"detail": "missing"})
 			})
 
-			args := []string{"get", "dry-run-jobs", "--table-id", "42"}
+			args := []string{"get", "dry-run-jobs", "--table-id", "42", "--rule-name", "Order Date"}
 			if watch {
 				args = append(args, "--watch")
 			}

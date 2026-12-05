@@ -80,25 +80,18 @@ func fetchTableSummary(cmd *cobra.Command, ctx *cmdutil.CommandContext, tableID 
 		}
 	}
 
-	// Conditional, and only when there is something to break down. A table with
-	// no quarantined rows would get "(0 passed validation, 0 failed validation)"
-	// for the cost of a round trip.
-	//
-	// warn's return value is the string the other sections park on their
-	// section struct; these two have nowhere to park it — each breakdown renders
-	// only when it exists — so the stderr line is the whole of the degrade, and
-	// nil QuarantineByValidation / QuarantineByHold are the render gates.
-	if table.BadRowsCount != nil && *table.BadRowsCount > 0 {
-		if counts, err := dsClient.GetQuarantineCountByStatus(token, tableID, datasets.QuarantineCountScope{}); err != nil {
-			warn("quarantine counts", err)
-		} else {
+	// The headline bad-row count excludes placeholders.
+	if counts, err := dsClient.GetQuarantineCountByStatus(token, tableID, datasets.QuarantineCountScope{}); err != nil {
+		warn("quarantine counts", err)
+	} else {
+		s.QuarantinePlaceholderRows = counts.PlaceholderRows
+		if intOrZero(table.BadRowsCount) > 0 {
 			s.QuarantineByValidation = &datasets.QuarantineValidation{
 				PassedValidation: intOrZero(counts.PassedValidation),
 				FailedValidation: intOrZero(counts.FailedValidation),
 			}
 			s.QuarantineByHold = quarantineHolds(counts)
 			s.QuarantineNotLoaded = counts.NotLoaded
-			s.QuarantinePlaceholderRows = counts.PlaceholderRows
 		}
 	}
 

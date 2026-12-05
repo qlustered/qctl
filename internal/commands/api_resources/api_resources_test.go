@@ -51,7 +51,7 @@ var expectedOrder = []string{
 	"alert", "alias", "change-proposal", "cli", "comment-thread", "composite-run-job", "context", "data",
 	"data-review", "data-review-group", "deliverable-revision", "deliverable-template", "duplicate-group", "email-sender", "error-incident", "file", "history", "inbound-email", "ingestion-job", "latest-alert", "notification", "org",
 	"pii-access-request", "pii-grant", "pii-reveal", "privilege-request", "profiling-job", "queue-message", "release", "rule-merge", "rule-review", "rule-revision", "rule-run", "rule-run-replay", "rule-suggestion",
-	"rule-upgrade", "session", "slack-config", "soft-deleted-tables", "submission-status", "table-config", "table-copy", "table-member", "tables-overview",
+	"rule-upgrade", "sender-note", "session", "slack-config", "soft-deleted-tables", "submission-status", "table-config", "table-copy", "table-member", "tables-overview",
 }
 
 func TestTableOutputHeaderAndOrder(t *testing.T) {

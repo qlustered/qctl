@@ -1,6 +1,6 @@
 # A rule from source file to enabled on a table
 
-    qctl submit rules -f rules.py --yes                          # 1. into the catalog (ops)
+    qctl submit rules -f rules.py --yes                          # 1. into the catalog
     qctl get rule my_rule                                        # 2. its revisions
     qctl create dry-run-job -f spec.yaml --table orders          # 3. try it on real rows
     qctl review request my_rule --release 1.0.0 --dry-run-job 512  # 4. only if review is required
@@ -18,10 +18,10 @@ the guide that covers it in depth.
 
     qctl submit rules -f rules.py --yes
 
-Adds the rule to your organization's catalog. Only Qluster operations staff
-(the `ops` role) can submit; any other role gets a 403, so hand the file to
-Qluster and start at step 2. Authoring, file constraints, and the SDK:
-`qctl guide submit-rules`.
+Adds the rule to your organization's catalog. It needs `rule:create`, which
+deployments without the WebAssembly sandbox reserve for Qluster operations
+staff; on a 403, hand the file to Qluster and start at step 2. Authoring, file
+constraints, and the SDK: `qctl guide submit-rules`.
 
 ## 2. Find the revision
 

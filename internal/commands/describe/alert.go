@@ -246,7 +246,7 @@ func writeAlertTable(cmd *cobra.Command, manifest any, markdownFields []string, 
 func alertFooterPlain(a *alerts.AlertFull) string {
 	return alerts.RenderDeclaredSeverityPlain(a) +
 		alerts.RenderFlaggedByPlain(a) +
-		alerts.RenderHeldByPlain(a.ChangeProposal, "alert") +
+		alerts.RenderHeldByPlain(alerts.AlertHolders(a), "alert") +
 		alerts.RenderNextActionsPlain(a, cmdutil.CanPrompt())
 }
 
@@ -258,6 +258,6 @@ func alertFooterPlain(a *alerts.AlertFull) string {
 func alertFooter(a *alerts.AlertFull) string {
 	return alerts.RenderDeclaredSeverity(a) +
 		alerts.RenderFlaggedBy(a) +
-		alerts.RenderHeldBy(a.ChangeProposal, "alert") +
+		alerts.RenderHeldBy(alerts.AlertHolders(a), "alert") +
 		alerts.RenderNextActions(a, cmdutil.CanPrompt())
 }

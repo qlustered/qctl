@@ -3,7 +3,6 @@ package diff
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/qlustered/qctl/internal/cmdutil"
@@ -16,11 +15,8 @@ import (
 // diffTable previews the create or update plan that apply uses. The plan owns
 // both the change list and the typed request body, so neither command has a
 // parallel reconstruction that can drift from the wire request.
-func diffTable(cmd *cobra.Command, filePath string) error {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return fmt.Errorf("failed to read file %s: %w", filePath, err)
-	}
+func diffTable(cmd *cobra.Command, doc document) error {
+	data := doc.Data
 	manifest, err := datasets.ParseTableManifest(data)
 	if err != nil {
 		return qerrors.Wrap(qerrors.ExitBadUsage, err, "failed to load manifest")

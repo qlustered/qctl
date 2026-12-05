@@ -21,13 +21,34 @@ var terminalModes = map[string]bool{"at a terminal": atTerminal, "no terminal": 
 
 func TestNextActionsConflictNotesMatchBackendContract(t *testing.T) {
 	a := alertOffering(api.AlertActionReapplyCellOverride, api.AlertActionDiscardCellOverride)
+	a.Severity = api.IssueSeverityBlocker
 	for _, render := range []func(*AlertFull, bool) string{RenderNextActions, RenderNextActionsPlain} {
 		out := render(a, noTerminal)
 		for _, action := range []string{"reapply_cell_override", "discard_cell_override"} {
 			if !strings.Contains(out, api.AlertActionFields[action].Note) ||
-				!strings.Contains(out, "--action "+action+" --dry-run") {
-				t.Errorf("missing contract or manifest command for %s:\n%s", action, out)
+				!strings.Contains(out, "qctl alert resolve 1 --action "+action+" --row-id <id>\n") {
+				t.Errorf("missing contract or row flag command for %s:\n%s", action, out)
 			}
+		}
+		if strings.Contains(out, "--dry-run") {
+			t.Errorf("unexpected manifest generator for a direct resolve:\n%s", out)
+		}
+	}
+}
+
+func TestNextActionsBlockerRowProposalUsesManifest(t *testing.T) {
+	action := string(api.AlertActionIgnoreRuleForRow)
+	a := alertOffering(api.AlertActionIgnoreRuleForRow)
+	a.Severity = api.IssueSeverityBlocker
+	a.ActionModes = &map[string]api.ActionMode{action: api.ActionModePropose}
+	out := RenderNextActionsPlain(a, noTerminal)
+	for _, want := range []string{
+		"qctl alert propose 1 --action " + action + " --dry-run\n",
+		"needs extra input (ids)",
+		"qctl alert propose -f <file>",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("footer lacks %q:\n%s", want, out)
 		}
 	}
 }
@@ -853,7 +874,9 @@ func TestRenderNextActionsAddsYesToThePromptingActionOnlyWithoutATerminal(t *tes
 		t.Run(mode, func(t *testing.T) {
 			want := append([]string{"NEXT ACTIONS", tc.migration,
 				"    a mirror or append table's first migration also takes --key-columns <a,b> or",
-				"    --no-key-columns; qctl describe table-schema 10 shows whether it needs them"}, common...)
+				"    --no-key-columns; qctl describe table-schema 10 shows whether it needs them",
+				"    with --yes and pending rule suggestions, choose --suggestions accept or",
+				"    --suggestions dismiss, or name suggestion IDs in a resolution manifest"}, common...)
 			out := withoutCatalogNotes(t, RenderNextActionsPlain(a, tc.canPrompt), a)
 			got := strings.Split(strings.Trim(out, "\n"), "\n")
 			if len(got) != len(want) {

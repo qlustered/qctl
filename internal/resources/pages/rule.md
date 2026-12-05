@@ -4,7 +4,7 @@ aliases:
 kind: Rule
 schema:
 guide: submit-rules
-signature: d4711f6
+signature: 41edbbb
 ---
 
 ## USAGE
@@ -22,7 +22,7 @@ signature: d4711f6
 
 ## EXAMPLES
 
-    # add a new rule, or a new release of an existing one, to the catalog (ops role only)
+    # add a new rule, or a new release of an existing one, to the catalog
     qctl submit rules -f rules.py
 
     # submit several files in one call
@@ -39,6 +39,9 @@ signature: d4711f6
 
     # ask whether the server would accept the file, and what it would do with each rule; writes nothing
     qctl submit rules -f rules.py --check
+
+    # compare each local rule with the org catalog using read access
+    qctl submit rules -f rules.py --status
 
     # list every rule family in the org catalog
     qctl get rules
@@ -135,7 +138,7 @@ signature: d4711f6
 - `apply -f <file> -o name` prints `rule/<revision-uuid>`, including an unchanged result. Several applied documents print one reference per line in file order; prose goes to stderr.
 
 - `submit rules`, `submit rules --check` and `delete rules -f` need `rule:create`, which the `admin`, `member`, `agent` and `ops` roles hold; `editor`, `read_only` and `external` get a 403 (exit 4). A deployment that runs rule code without the WebAssembly sandbox withholds `rule:create` from every role but `ops`: `qctl auth me` lists it under Withheld Permissions, and `admin`, `member` and `agent` get a 403 reading `On this deployment, only Qluster operations staff submit rule code.` `enable`, `disable`, `set-default`, `delete rule`, dry runs and attaching a revision to a table need other permissions, not that one. [backend]
-- `submit rules` and `submit rules --check` reject files above 500,000 Unicode code points with exit 2 before sending them; their Size preview counts code points, including combining marks separately.
+- `submit rules`, `--check` and `--status` reject files above 500,000 Unicode code points with exit 2 before sending them. The submit and check Size preview counts code points, including combining marks separately.
 - Server preflight for `submit rules` and `submit rules --check` also caps each file at 500,000 UTF-8 bytes, so a file within qctl's character limit can still receive a 422 for its byte size. [backend]
 - Empty positional rule references exit 2 before authentication or requests.
 - On an empty list, `get rules --search` writes any search suggestions to stderr in every format; JSON and YAML stdout carry a List with empty `items`.
@@ -150,6 +153,8 @@ signature: d4711f6
 - `submit rules --check` checks each `-f` file on its own against the catalog as it stands, while `submit rules` writes each file before it sends the next — so two files that define the same rule can both pass `--check` and still leave the second one refused, or updated in place, when submitted together. Like submit, it stops at the first file that fails.
 - `submit rules` and `submit rules --check` suggest bumping `RuleMetadata.release` only when a rejection carries a code diff; other rejections show the server's reason without that hint.
 - against a server that predates the check route, `submit rules --check` exits 5, saying the server does not support it, and never falls back to submitting.
+- `submit rules --status` needs `rule:list`. The server compares each rule with the org catalog without writing, and reports its status, submission action, catalog state, newest enabled and default releases, and the code diff when available. [backend]
+- `submit rules --status` exits 0 when every rule is `in_sync` and 1 when any rule has another status. The table includes compact diffs, or full diffs with `-v`. `-o json|yaml` prints `{rules}` for one file or one List for several, with both diff forms when available. File and request errors take precedence over status results. A server without the status route exits 5. Use `--status` on its own without `--check`, `--force` or `--yes`.
 - `submit rules -f <dir>` submits the regular `.py` files directly inside the directory, in name order, as if each had its own `-f`; its subdirectories, its other files and its `__init__.py` are skipped, and a directory with no other `.py` file exits 2. An `__init__.py` named by its own `-f` is sent. A path that does not exist, file or directory, exits 1 before anything is sent. A shell glob after one `-f` (`-f rules/*.py`) leaves every file after the first as a stray argument and exits 2 naming the fix: repeat `-f`, or pass the directory; a file given with no `-f` at all exits 2 naming the same fix. A file that is not `.py` exits 2, with a pointer to `qctl apply -f` only for a `.yaml`, `.yml` or `.json` file.
 - When authoring issue messages, format every row value with `self.value_for_msg(column, value)` (`Rule.value_for_msg`), passing the rule's logical column name; never interpolate raw row values directly into f-strings. See `qctl guide submit-rules` for the example.
 - Python rule files are **submitted**, not applied — `qctl apply -f x.py` fails immediately (a client-side extension check) with a pointer to `qctl submit rules -f x.py`.

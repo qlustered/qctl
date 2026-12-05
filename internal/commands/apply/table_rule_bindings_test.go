@@ -8,6 +8,7 @@ import (
 
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/dataset_rules"
+	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/testutil"
 )
 
@@ -66,6 +67,9 @@ func TestApplyTableRuleInstantiate_UpgradeWithoutMappingInheritsBindings(t *test
 	if raw, sent := request["rule_column_mapping"]; sent && string(raw) != "null" {
 		t.Errorf("rule_column_mapping must be left to the server, sent %s", raw)
 	}
+	if raw, sent := request["unmapped_fields"]; sent {
+		t.Errorf("unmapped_fields should be omitted, sent %s", raw)
+	}
 	for _, want := range []string{
 		"Column Mapping   : email -> email_col (inherited), year -> model_year (inherited)\n",
 		"  bindings    : email -> email_col (inherited), year -> model_year (inherited)\n",
@@ -73,6 +77,83 @@ func TestApplyTableRuleInstantiate_UpgradeWithoutMappingInheritsBindings(t *test
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q\n---\n%s", want, out)
 		}
+	}
+}
+
+func TestApplyTableRuleInstantiate_LeavesAnInheritedFieldUnmapped(t *testing.T) {
+	env, mock := setupTableRuleApplyEnv(t)
+	defer env.Cleanup()
+	defer mock.Close()
+	confirmYes(t)
+
+	revision := sampleRuleRevisionFull(nil)
+	revision.InputColumns = []string{"email", "Broker Code"}
+	revision.OptionalColumns = &[]string{"Broker Code"}
+	revision.FieldColumnCandidates = &[]api.RuleFieldColumnCandidatesSchema{
+		unboundCandidate("email", true),
+		boundCandidate("Broker Code", "email_col", api.RuleFieldBindingSourceInherited),
+	}
+	registerUpgradePredecessor(mock, 1, revision.FamilyID, http.StatusOK)
+	var request api.InstantiateRuleRequestSchema
+	registerInstantiateMocks(t, mock, revision, &request)
+
+	doc := upgradeManifest(testTableRuleID) + "  unmapped_fields: [Broker Code]\n"
+	out, err := execApply(t, env.CreateFile("upgrade.yaml", doc))
+	if err != nil {
+		t.Fatalf("apply upgrade: %v\n%s", err, out)
+	}
+	if request.UnmappedFields == nil || len(*request.UnmappedFields) != 1 || (*request.UnmappedFields)[0] != "Broker Code" {
+		t.Errorf("unmapped_fields = %v, want [Broker Code]", request.UnmappedFields)
+	}
+	if !strings.Contains(out, "Broker Code (left unmapped)") || strings.Contains(out, "Broker Code ->") {
+		t.Errorf("confirmation did not exclude the inherited binding:\n%s", out)
+	}
+}
+
+func TestInstantiateBindingsRejectInvalidUnmappedFields(t *testing.T) {
+	revision := sampleRuleRevisionFull(nil)
+	revision.InputColumns = []string{"email", "broker"}
+	revision.EnrichesColumns = []string{"carrier"}
+	revision.OptionalColumns = &[]string{"broker", "carrier"}
+	for _, tc := range []struct {
+		field string
+		want  string
+	}{
+		{field: "unknown", want: "not a field"},
+		{field: "email", want: "required and must be mapped"},
+		{field: "broker", want: "also in column_mapping or produced_fields"},
+		{field: "carrier", want: "also in column_mapping or produced_fields"},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			var manifest dataset_rules.TableRuleApplyManifest
+			manifest.Spec.UnmappedFields = &[]string{tc.field}
+			manifest.Spec.ProducedFields = &[]dataset_rules.ProducedFieldEntry{{RuleFieldName: "carrier"}}
+			bindings := newInstantiateBindings(&manifest, &revision, map[string]string{"broker": "broker_code"})
+			err := bindings.validateUnmappedFields(&revision, "rule.yaml")
+			if qerrors.GetExitCode(err) != qerrors.ExitBadUsage || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("validation error = %v, want bad usage mentioning %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestInstantiateBindingsDefersAmbiguousPreviewWithUnmappedFields(t *testing.T) {
+	revision := sampleRuleRevisionFull(nil)
+	revision.InputColumns = []string{"email", "broker"}
+	revision.OptionalColumns = &[]string{"broker"}
+	revision.FieldColumnCandidates = &[]api.RuleFieldColumnCandidatesSchema{
+		{RuleFieldName: "email", Required: true, Status: api.Ambiguous},
+		{RuleFieldName: "broker", Status: api.Ambiguous},
+	}
+	var manifest dataset_rules.TableRuleApplyManifest
+	manifest.Spec.UnmappedFields = &[]string{"broker"}
+	bindings := newInstantiateBindings(&manifest, &revision, nil)
+
+	if _, ok := bindings.predicted("email"); ok {
+		t.Fatal("the server can resolve the collision once broker is excluded")
+	}
+	if auto := bindings.auto(&revision); auto != nil {
+		t.Errorf("auto = %v, want nil for an uncertain binding", auto)
 	}
 }
 

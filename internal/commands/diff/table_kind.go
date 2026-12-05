@@ -3,7 +3,6 @@ package diff
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/concepts"
@@ -13,11 +12,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func diffTableKind(cmd *cobra.Command, path string) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read TableKind manifest: %w", err)
-	}
+func diffTableKind(cmd *cobra.Command, doc document) error {
+	data := doc.Data
 	m, err := dataset_kinds.ParseManifest(data)
 	if err != nil {
 		return err

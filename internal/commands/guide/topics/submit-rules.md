@@ -8,11 +8,10 @@ parsed server-side and only the extracted rule *versions* are kept.
 Submitting adds a rule to the catalog. Attaching one to a table is a separate
 step — see `qctl guide instantiate-rule`.
 
-**Only Qluster operations staff submit rule code.** `submit rules`, its
-`--check` and `delete rules -f` need the `ops` role; any other role, `admin`
-included, gets a 403 (exit 4). If you are not ops, write the file and hand it
-to Qluster; enabling, dry runs and attaching a submitted revision to a table
-do not need the `ops` role.
+`submit rules`, its `--check` mode and `delete rules -f` require
+`rule:create`. On deployments without the WebAssembly sandbox, Qluster
+operations staff hold that permission. You can compare your file with the
+catalog using `submit rules --status` with `rule:list`.
 
 ## 1. Write a rule file
 
@@ -95,7 +94,7 @@ qctl submit rules -f rules.py --check
 qctl submit rules -f rules.py --yes
 ```
 
-With the `ops` role, run `--check` until it passes, then submit with `--yes`
+With `rule:create`, run `--check` until it passes, then submit with `--yes`.
 — only the files the user asked you to submit.
 
 - Only `.py` files are accepted (YAML rule manifests go through `qctl apply -f`).
@@ -127,6 +126,7 @@ Flags:
   revision at the same release has different code.
 - `--yes` — skip the confirmation prompt (useful in scripts / CI).
 - `--check` — ask whether the server would accept the file; write nothing.
+- `--status` — compare each rule in the file with the org catalog.
 
 ### Check before you submit
 
@@ -153,6 +153,17 @@ A file submit would refuse exits non-zero with the error submit prints, so
 the release exists as a `draft` or `in_review` revision whose code submit
 would rewrite; a rule `--force` would skip is listed as `skipped`, with the
 reason.
+
+### Compare a file with the catalog
+
+```bash
+qctl submit rules -f rules.py --status
+```
+
+The status report shows the local release, its catalog state, the newest
+enabled release, the default release, and any available code diff. Use
+`-v` for the full diff or `-o json` for the structured report. Every rule
+being `in_sync` gives exit 0. Any other reported status gives exit 1.
 
 ### What the server refuses
 
@@ -206,7 +217,7 @@ Add `--release <version>` to disambiguate when a rule has multiple releases.
   changed. Immutable fields (such as the rule code) are rejected with a hint to
   re-submit.
 - To remove rules, pass the Python file to `qctl delete rules -f rules.py`
-  (it un-submits the versions found in that file; `ops` role only).
+  (it un-submits the versions found in that file; it needs `rule:create` too).
 
 ## Next step
 

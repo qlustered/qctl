@@ -78,6 +78,9 @@ type FileStatus struct {
 	Submission *FileSubmission `yaml:"submission,omitempty" json:"submission,omitempty"`
 	// Quarantine is the file's quarantine split; nil when it was not read.
 	Quarantine *FileQuarantine `yaml:"quarantine,omitempty" json:"quarantine,omitempty"`
+	// WaitingOn is who must act next on the file's stopped step; nil while
+	// no step is stopped or when the progress was not read.
+	WaitingOn *api.WaitingOn `yaml:"waiting_on,omitempty" json:"waiting_on,omitempty"`
 }
 
 // FileHold is the recorded hold decision for a file.

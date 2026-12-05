@@ -99,7 +99,9 @@ var unignoreRuleSupport = support{
 // find_bad_rows_for_rule cannot find it to queue. The un-ignore reprocess note
 // therefore says "still flags", so the two lines do not contradict each other.
 const (
-	ignoreReprocessNote   = "When a named row is quarantined, every quarantined row this rule flags, in every cloud source of the table, is queued for re-validation — not only the rows named, and even if every row was already ignored. A named clean row instead loses this rule's unresolved warnings from this cloud source, its cells unchanged. A later upload keeps the ignore only on a mirror table, for a line with the same key (on a keyless table, the same unchanged line), and on an append table, for the same key (without key_columns, the same unchanged line) in a new version of the same file; any other upload that carries an ignored row again can flag it again. Of the copies of a key the upload repeats or the stored rows hold more than once, only the one paired with the ignored row by content keeps the ignore, and lands in quarantine."
+	ignoreExpiryNote = `A run that finds a changed rule revision or changed rule input values validates
+the row without the ignore and discards that ignore after a successful load.`
+	ignoreReprocessNote   = "When a named row is quarantined, every quarantined row this rule flags, in every cloud source of the table, is queued for re-validation — not only the rows named, and even if every row was already ignored. A named clean row instead loses this rule's unresolved warnings from this cloud source, its cells unchanged. A later upload keeps the ignore only on a mirror table, for a line with the same key (on a keyless table, the same unchanged line), and on an append table, for the same key (without key_columns, the same unchanged line) in a new version of the same file; any other upload that carries an ignored row again can flag it again. Of the copies of a key the upload repeats or the stored rows hold more than once, only the one paired with the ignored row by content keeps the ignore, and lands in quarantine.\n" + ignoreExpiryNote
 	ignoreExistingNote    = "A row already ignored for this rule keeps its existing ignore and reason."
 	unignoreReprocessNote = "Every quarantined row this rule still flags, in every cloud source of the table, is queued for re-validation."
 	unignoreSkipNote      = "A row the ignore already let through no longer carries this rule, so that queue skips it: the rule applies to it again only when it is next re-validated."
@@ -144,6 +146,8 @@ the same file. Any other upload that carries an ignored row again can flag it
 again. Of the copies of a key the upload repeats or the stored rows hold more
 than once, only the one paired with the ignored row by content keeps the
 ignore, and lands in quarantine.
+
+` + ignoreExpiryNote + `
 
 See what is ignored with 'qctl get rule-ignores'.
 

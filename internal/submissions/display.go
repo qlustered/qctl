@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,7 +20,7 @@ import (
 const SeriesBoardColumns = "cloud_source_id,cloud_source,status,broker_due,days_late,files,file,bad_rows,alert_id,waiting_on,last_reminded"
 
 // IntakeBoardColumns are the default columns of an intake board.
-const IntakeBoardColumns = "period_key,status,broker_due,days_late,files,file,bad_rows,alert_id,waiting_on,last_reminded,is_locked"
+const IntakeBoardColumns = "default,period_key,status,broker_due,days_late,files,file,bad_rows,alert_id,waiting_on,last_reminded,is_locked"
 
 // CountsColumns are the default columns of the per-series counts.
 const CountsColumns = "series,period_key,broker_due,late,on_hold,received_not_loaded,received,expected,clean,nil,waived,total"
@@ -28,6 +29,7 @@ const none = "-"
 
 // RowDisplay is one board row's table row.
 type RowDisplay struct {
+	Default       string `json:"default"`
 	CloudSourceID int    `json:"cloud_source_id"`
 	CloudSource   string `json:"cloud_source"`
 	PeriodKey     string `json:"period_key"`
@@ -49,9 +51,12 @@ type RowDisplay struct {
 	Sender        string `json:"sender"`
 	LastReminded  string `json:"last_reminded"`
 	DeclaredAt    string `json:"declared_at"`
+	DeclaredBy    string `json:"declared_by"`
 	Reason        string `json:"reason"`
 	TableID       string `json:"table_id"`
 	IsLocked      bool   `json:"is_locked"`
+	Proposals     int    `json:"proposals"`
+	SenderNotes   int    `json:"sender_notes"`
 
 	IssuesReportSent    string `json:"issues_report_sent"`
 	IssuesReportWaiting string `json:"issues_report_waiting"`
@@ -67,7 +72,9 @@ type RowDisplay struct {
 // else the newest counted file; CHANNEL and SENDER are that file's.
 // ALERT-ID, FIX-OWNER, HOLD-REASONS, WAITING-ON and SENDER-ASKED are the
 // unloaded file's. The REPORT-* columns and BROKER-FIXABLE-ROWS are the
-// row's issues report target.
+// row's issues report target. PROPOSALS and SENDER-NOTES are the row's
+// change proposals and sender notes awaiting the caller's review. DEFAULT is
+// empty.
 func Rows(items []Row) []RowDisplay {
 	rows := make([]RowDisplay, 0, len(items))
 	for _, item := range items {
@@ -93,9 +100,12 @@ func Rows(items []Row) []RowDisplay {
 			Sender:        none,
 			LastReminded:  orNone(timeutil.FormatRelativePtr(item.LastRemindedAt)),
 			DeclaredAt:    none,
+			DeclaredBy:    none,
 			Reason:        none,
 			TableID:       intText(item.DatasetID),
 			IsLocked:      item.IsLocked,
+			Proposals:     item.ChangeProposalsAwaitingReview,
+			SenderNotes:   item.SenderNotesAwaitingReview,
 
 			IssuesReportSent:    orNone(timeutil.FormatRelativePtr(item.IssuesReportSentAt)),
 			IssuesReportWaiting: none,
@@ -137,13 +147,38 @@ func Rows(items []Row) []RowDisplay {
 				row.HoldReasons = strings.Join(f.HoldReasons, ",")
 			}
 		}
-		if item.Declaration != nil {
-			row.DeclaredAt = timeutil.FormatRelative(item.Declaration.DeclaredAt)
-			if r := item.Declaration.Reason; r != nil && *r != "" {
+		if d := item.Declaration; d != nil {
+			row.DeclaredAt = timeutil.FormatRelative(d.DeclaredAt)
+			row.DeclaredBy = orNone(d.DeclaredByName)
+			if r := d.Reason; r != nil && *r != "" {
 				row.Reason = *r
 			}
 		}
 		rows = append(rows, row)
+	}
+	return rows
+}
+
+// IntakeRows returns Rows of items, with DEFAULT "*" on the period the server
+// shows when none is named.
+func IntakeRows(items []IntakeRow) []RowDisplay {
+	rows := Rows(SeriesRows(items))
+	for i, item := range items {
+		if item.IsDefaultPeriod {
+			rows[i].Default = "*"
+		}
+	}
+	return rows
+}
+
+// SeriesRows returns each of items without is_default_period, in order.
+func SeriesRows(items []IntakeRow) []Row {
+	rows := make([]Row, len(items))
+	for i, item := range items {
+		dst, src := reflect.ValueOf(&rows[i]).Elem(), reflect.ValueOf(item)
+		for f := range dst.NumField() {
+			dst.Field(f).Set(src.FieldByName(dst.Type().Field(f).Name))
+		}
 	}
 	return rows
 }
@@ -403,8 +438,62 @@ func ProposalsLine(b *Board) string {
 	return counted(b.ChangeProposalsAwaitingReview, "change proposal awaits", "change proposals await") + " your review on this series"
 }
 
+// AwaitingReviewLine says how many change proposals and sender notes await
+// the caller's review on where, leaving out a kind with none; "" when neither
+// has any.
+func AwaitingReviewLine(proposals, notes int, where string) string {
+	var parts []string
+	if proposals > 0 {
+		parts = append(parts, counted(proposals, "change proposal", "change proposals"))
+	}
+	if notes > 0 {
+		parts = append(parts, counted(notes, "sender note", "sender notes"))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	verb := "await"
+	if proposals+notes == 1 {
+		verb = "awaits"
+	}
+	return fmt.Sprintf("%s %s your review on %s", strings.Join(parts, " and "), verb, where)
+}
+
+// AwaitingReviewCounts sums rows' change proposals and sender notes awaiting
+// the caller's review.
+func AwaitingReviewCounts(rows []Row) (proposals, notes int) {
+	for _, r := range rows {
+		proposals += r.ChangeProposalsAwaitingReview
+		notes += r.SenderNotesAwaitingReview
+	}
+	return proposals, notes
+}
+
+// AwaitingReviewCommand is the command that shows the oldest of rows'
+// first_awaiting_review: describe change-proposal for a proposal, get
+// sender-notes for a note; "" when no row has one.
+func AwaitingReviewCommand(rows []Row) string {
+	var oldest *api.SubmissionAwaitingAnswerSchema
+	for _, r := range rows {
+		if a := r.FirstAwaitingReview; a != nil && (oldest == nil || a.CreatedAt.Before(oldest.CreatedAt)) {
+			oldest = a
+		}
+	}
+	switch {
+	case oldest == nil:
+		return ""
+	case oldest.Kind == api.SubmissionAwaitingAnswerSchemaKindChangeProposal && oldest.ChangeProposalID != nil:
+		return "qctl describe change-proposal " + oldest.ChangeProposalID.String()
+	case oldest.Kind == api.SubmissionAwaitingAnswerSchemaKindNote:
+		return "qctl get sender-notes"
+	}
+	return ""
+}
+
 // DeliverableLines is one line per deliverable of b, in the board's order:
-// its name, receiver, state, due and at-risk dates and the run signed off.
+// its name, receiver, state, due and at-risk dates, the run signed off, and
+// the current run when it is another, with whether it is ready for the
+// caller's sign-off.
 func DeliverableLines(b *Board) []string {
 	lines := make([]string, 0, len(b.Deliverables))
 	for _, d := range b.Deliverables {
@@ -419,9 +508,26 @@ func DeliverableLines(b *Board) []string {
 				text += " " + timeutil.FormatRelative(*d.SignedOffAt)
 			}
 		}
+		if run := d.CurrentRunID; run != nil && (d.SignedOffRunID == nil || *run != *d.SignedOffRunID) {
+			text += fmt.Sprintf(", current run %d", *run)
+			if d.ReadyForMySignOff {
+				text += " ready for your sign-off"
+			}
+		}
 		lines = append(lines, text)
 	}
 	return lines
+}
+
+// ReadyForSignOff is the first deliverable of b whose current run is ready
+// for the caller's sign-off; nil when none is.
+func ReadyForSignOff(b *Board) *api.SubmissionBoardDeliverableSchema {
+	for i, d := range b.Deliverables {
+		if d.ReadyForMySignOff && d.CurrentRunID != nil {
+			return &b.Deliverables[i]
+		}
+	}
+	return nil
 }
 
 // ReportToSend is the issues report target of the first row whose target has

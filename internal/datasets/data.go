@@ -17,18 +17,15 @@ type DataPage = api.DataWithCellHistorySchema
 
 // GetData fetches one page of dataset data. params is sent unmodified; nil is treated as
 // an empty GetDataParams. The backend remains authoritative for all validation.
-//
-// opts carry the query parameters api.GetDataParams cannot hold — today only
-// WithAlertItemID, whose generated field is unusable; see alert_item_filter.go.
-func (c *Client) GetData(accessToken string, datasetID int, params *api.GetDataParams, opts ...DataQueryOption) (*DataPage, error) {
-	page, _, err := c.GetDataWithBody(accessToken, datasetID, params, opts...)
+func (c *Client) GetData(accessToken string, datasetID int, params *api.GetDataParams) (*DataPage, error) {
+	page, _, err := c.GetDataWithBody(accessToken, datasetID, params)
 	return page, err
 }
 
 // GetDataWithBody is GetData plus the response body exactly as the server sent
 // it, for output that must not pass through DataPage, which drops any key it
 // does not declare.
-func (c *Client) GetDataWithBody(accessToken string, datasetID int, params *api.GetDataParams, opts ...DataQueryOption) (*DataPage, []byte, error) {
+func (c *Client) GetDataWithBody(accessToken string, datasetID int, params *api.GetDataParams) (*DataPage, []byte, error) {
 	apiClient, err := client.New(client.Config{
 		BaseURL:     c.baseURL,
 		AccessToken: accessToken,
@@ -49,14 +46,14 @@ func (c *Client) GetDataWithBody(accessToken string, datasetID int, params *api.
 			return nil, nil, convErr
 		}
 		rawResponse, requestErr := apiClient.API.GetThirdPartyData(
-			context.Background(), c.organizationID, datasetID, thirdParams, applyDataQueryOptions(opts)...)
+			context.Background(), c.organizationID, datasetID, thirdParams)
 		err = requestErr
 		if err == nil {
 			resp, err = api.ParseGetDataResponse(rawResponse)
 		}
 	} else {
 		resp, err = apiClient.API.GetDataWithResponse(
-			context.Background(), c.organizationID, datasetID, params, applyDataQueryOptions(opts)...)
+			context.Background(), c.organizationID, datasetID, params)
 	}
 	if err != nil {
 		return nil, nil, apiClient.HandleError(err, "request failed")

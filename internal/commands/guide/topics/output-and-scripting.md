@@ -115,15 +115,17 @@ Write only what the user asked for: preview first (`--dry-run`, `--check`,
     qctl diff -f table-rule.yaml
 
 It currently supports exactly these manifest kinds from
-`diff.diffKinds`: `Deliverable`, `LinkedTable`, `StandardField`, `Table`, `TableKind`, `TableRule`, `TableRuleTemplate`, `TableSchema`, `TableSeries`.
+`diff.diffKinds`: `CloudSource`, `Deliverable`, `LinkedTable`, `StandardField`, `Table`, `TableKind`, `TableRule`, `TableRuleTemplate`, `TableSchema`, `TableSeries`.
 `TableRule` only in patch mode (`metadata.id` set). It prints the changed
 fields and the exact request body `apply -f` would send or, for a kind apply
 writes in several requests, each request in order, and writes nothing.
 `TableRuleTemplate` is the exception: it takes `--table` or `--table-id`, the
 server stores each preview as a rule merge, and it exits 2 while an item is a
 conflict; `qctl diff --help` has the rest.
-A file of several `---` documents exits 2: split it and diff each one. Branch
-on its exit code as shown under Exit codes.
+A file of several `---` documents previews each one, each under a
+`# <file>[N]: <Kind>/<name>` line, against what the server holds now, not
+what the documents before it would leave. Branch on its exit code as shown
+under Exit codes.
 
 ## Deadlines, retries and debugging
 

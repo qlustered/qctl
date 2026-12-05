@@ -3,6 +3,34 @@
 User-facing changes in each qctl release. A release `X.Y.Z` supports the
 Qluster server minor `X.Y`.
 
+## 2.145.0
+
+For Qluster server 2.145.
+
+- Demo-terms gate: accept the terms at login, explain the 401 after a version change
+- alert resolve --action upload_file_again --upload-file: upload and publish the missing file
+- get sender-notes lists the senders' notes awaiting your review; alert resolve records the answer on the note's thread
+- Regen at atlas 3484636d9: Submissions-redesign board fields, alert/file progress fields, gotcha re-verification
+- Send alert item IDs through generated data parameters
+- Explain legacy marked-valid values in Table manifests
+- Document external file visibility in history periods
+- Show placeholder-only quarantines in describe
+- List a file’s skipped total lines
+- Show and filter dry-run job metadata
+- Document numeric mapping output normalization
+- Support TableRule unmapped fields and predecessor name status
+- qctl-w0z8: Require a change review gotcha for every gated route a command calls
+- qctl-80l2: Explain when row rule ignores expire
+- Clarify rule file submission permissions in the qctl skill
+- Allow adding existing email senders without names
+- Document the superseded file recovery refusal
+- get/describe alert: show row-scoped change-proposal holders
+- Report local rule file status against the catalog
+- Document source date format replacement
+- diff -f: support kind CloudSource and multi-document files
+- Show blocker row flags in alert next actions
+- Require explicit choices for pending migration suggestions
+
 ## 2.142.0
 
 For Qluster server 2.142.

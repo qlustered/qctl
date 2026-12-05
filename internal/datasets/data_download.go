@@ -31,13 +31,7 @@ import (
 // including the 409 it raises when an identical view is already queued -- what
 // that means to the user depends on whether the caller is waiting, so it is
 // not interpreted here.
-//
-// opts carry the query parameters api.PutDataForDownloadParams cannot hold —
-// today only WithAlertItemID, whose generated field is unusable; see
-// alert_item_filter.go.
-func (c *Client) PutDataForDownload(
-	accessToken string, datasetID int, params *api.PutDataForDownloadParams, opts ...DataQueryOption,
-) (string, error) {
+func (c *Client) PutDataForDownload(accessToken string, datasetID int, params *api.PutDataForDownloadParams) (string, error) {
 	apiClient, err := client.New(client.Config{
 		BaseURL:     c.baseURL,
 		AccessToken: accessToken,
@@ -58,14 +52,14 @@ func (c *Client) PutDataForDownload(
 			return "", convErr
 		}
 		rawResponse, requestErr := apiClient.API.PutThirdPartyDataForDownload(
-			context.Background(), c.organizationID, datasetID, thirdParams, applyDataQueryOptions(opts)...)
+			context.Background(), c.organizationID, datasetID, thirdParams)
 		err = requestErr
 		if err == nil {
 			resp, err = api.ParsePutDataForDownloadResponse(rawResponse)
 		}
 	} else {
 		resp, err = apiClient.API.PutDataForDownloadWithResponse(
-			context.Background(), c.organizationID, datasetID, params, applyDataQueryOptions(opts)...)
+			context.Background(), c.organizationID, datasetID, params)
 	}
 	if err != nil {
 		return "", apiClient.HandleError(err, "request failed")

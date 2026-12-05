@@ -86,6 +86,12 @@ authoritative, filtered by your role and by per-alert runtime checks. On
 `apply_migration`, qctl re-runs the step 2 check first and refuses rather than
 letting the backend reject the whole request.
 
+If pending rule suggestions remain, `--yes` requires a choice. Add
+`--suggestions accept` to confirm the previewed behavior, or add
+`--suggestions dismiss` to dismiss the previewed suggestions. For individual
+draft decisions, send an AlertResolution manifest with
+`spec.accept_suggestion_ids` or `spec.dismiss_suggestion_ids`.
+
 A mirror or append table's first migration also chooses its key columns, and
 `describe table-schema` says so with `Key step: required` and lists key
 candidates. Add the choice to the same command; qctl refuses it without one

@@ -1,7 +1,6 @@
 package get
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/qlustered/qctl/internal/catalog"
@@ -49,11 +48,7 @@ func correctedLinesFileID(cmd *cobra.Command, args []string) (int, error) {
 		return 0, qerrors.NewBadUsage("supply a file ID either positionally or with --file, not both")
 	}
 	if len(args) > 0 {
-		id, err := strconv.Atoi(args[0])
-		if err != nil || id <= 0 {
-			return 0, qerrors.NewBadUsagef("invalid file ID %q: file IDs are positive integers", args[0])
-		}
-		return id, nil
+		return parseFileLineID(args[0])
 	}
 	id, set, err := cmdutil.PositiveIDFlag(cmd, "file")
 	if err != nil {
@@ -70,12 +65,9 @@ func runCorrectedLines(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	page, limit, err := paginationFlags(cmd)
+	page, limit, err := fileLinePaginationFlags(cmd)
 	if err != nil {
 		return err
-	}
-	if limit > 100 {
-		return qerrors.NewBadUsagef("--limit must be at most 100, got %d", limit)
 	}
 	ctx, err := cmdutil.Bootstrap(cmd)
 	if err != nil {

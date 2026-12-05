@@ -380,7 +380,10 @@ func TestApplyMigrationManifestDecidesItsOwnBlocker(t *testing.T) {
 	mock := newAlertTestEnv(t)
 	registerGetAlert(mock, migrationAlert())
 	blocker := "22222222-2222-2222-2222-222222222222"
-	registerPendingSuggestions(mock, suggestionDetail(blocker, api.SuggestionActionUpdate, "Keyword Rule (3)"))
+	profiled := suggestionDetail("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", api.SuggestionActionCreate, "Profiled Rule")
+	profiled.Source = api.SuggestionSourceProfiling
+	profiled.MigrationModelID = nil
+	registerPendingSuggestions(mock, suggestionDetail(blocker, api.SuggestionActionUpdate, "Keyword Rule (3)"), profiled)
 
 	var sent api.AlertResolveSchema
 	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9",
@@ -397,6 +400,9 @@ func TestApplyMigrationManifestDecidesItsOwnBlocker(t *testing.T) {
 	}
 	if !strings.Contains(out, "1 will be dismissed by this request") {
 		t.Errorf("pre-flight must name the decision, got: %q", out)
+	}
+	if !strings.Contains(out, "will attempt to apply 1 other pending suggestion(s)") {
+		t.Errorf("pre-flight must still preview suggestions outside the manifest decisions, got: %q", out)
 	}
 	if sent.DismissSuggestionIds == nil || len(*sent.DismissSuggestionIds) != 1 || (*sent.DismissSuggestionIds)[0].String() != blocker {
 		t.Errorf("dismiss_suggestion_ids sent = %v, want [%s]", sent.DismissSuggestionIds, blocker)
@@ -499,7 +505,7 @@ func TestApplyMigrationShowsAutoAcceptedCreates(t *testing.T) {
 			testutil.RespondJSON(w, http.StatusOK, api.AlertResolveResponseSchema{})
 		})
 
-	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes")
+	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes", "--suggestions", "accept")
 	if err != nil {
 		t.Fatalf("a pending create must not block: %v\n%s", err, out)
 	}
@@ -526,7 +532,7 @@ func TestApplyMigrationPreviewsSuggestionsOnAnotherMigration(t *testing.T) {
 			testutil.RespondJSON(w, http.StatusOK, api.AlertResolveResponseSchema{})
 		})
 
-	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes")
+	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes", "--suggestions", "accept")
 	if err != nil {
 		t.Fatalf("a suggestion on another migration must not block: %v\n%s", err, out)
 	}
@@ -560,7 +566,7 @@ func TestApplyMigrationPreviewsProfilingSuggestionsWithoutDetailReads(t *testing
 			testutil.RespondJSON(w, http.StatusOK, api.AlertResolveResponseSchema{})
 		})
 
-	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes")
+	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes", "--suggestions", "accept")
 	if err != nil {
 		t.Fatalf("profiling suggestion must not block: %v\n%s", err, out)
 	}
@@ -1229,7 +1235,7 @@ func TestApplyMigrationDoesNotBlockOnValidatedRevalidationCandidate(t *testing.T
 			testutil.RespondJSON(w, http.StatusOK, api.AlertResolveResponseSchema{})
 		})
 
-	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes")
+	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "apply_migration", "--yes", "--suggestions", "accept")
 	if err != nil {
 		t.Fatalf("a validated revalidation candidate must not block: %v\n%s", err, out)
 	}

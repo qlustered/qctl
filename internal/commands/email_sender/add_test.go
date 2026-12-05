@@ -140,22 +140,20 @@ func addFixture(status email_intake.WelcomeStatus) email_intake.AddedSender {
 }
 
 var addValidArgs = []string{"carol@example.com", "--first-name", "Carol", "--last-name", "Smith", "--cloud-source-id", "42"}
+var addEmailOnlyArgs = []string{"carol@example.com", "--cloud-source-id", "42"}
 
 func TestAddUsageErrorsMakeNoRequest(t *testing.T) {
 	cases := map[string][]string{
-		"no email":             {"--first-name", "C", "--last-name", "S", "--cloud-source-id", "42"},
-		"two emails":           {"a@x.com", "b@x.com", "--first-name", "C", "--last-name", "S", "--cloud-source-id", "42"},
-		"blank email":          {"  ", "--first-name", "C", "--last-name", "S", "--cloud-source-id", "42"},
-		"blank first name":     {"a@x.com", "--first-name", " ", "--last-name", "S", "--cloud-source-id", "42"},
-		"blank last name":      {"a@x.com", "--first-name", "C", "--last-name", "\t", "--cloud-source-id", "42"},
-		"no first name":        {"a@x.com", "--last-name", "S", "--cloud-source-id", "42"},
-		"no last name":         {"a@x.com", "--first-name", "C", "--cloud-source-id", "42"},
-		"no cloud source":      {"a@x.com", "--first-name", "C", "--last-name", "S"},
-		"zero cloud source":    {"a@x.com", "--first-name", "C", "--last-name", "S", "--cloud-source-id", "0"},
-		"wrong kind of ref":    {"a@x.com", "--first-name", "C", "--last-name", "S", "--cloud-source-id", "table/42"},
-		"names needed dry-run": {"a@x.com", "--cloud-source-id", "42", "--dry-run"},
-		"name with dry-run":    append(append([]string{}, addValidArgs...), "--dry-run", "-o", "name"),
-		"unknown format":       append(append([]string{}, addValidArgs...), "-o", "code"),
+		"no email":          {"--first-name", "C", "--last-name", "S", "--cloud-source-id", "42"},
+		"two emails":        {"a@x.com", "b@x.com", "--first-name", "C", "--last-name", "S", "--cloud-source-id", "42"},
+		"blank email":       {"  ", "--first-name", "C", "--last-name", "S", "--cloud-source-id", "42"},
+		"blank first name":  {"a@x.com", "--first-name", " ", "--last-name", "S", "--cloud-source-id", "42"},
+		"blank last name":   {"a@x.com", "--first-name", "C", "--last-name", "\t", "--cloud-source-id", "42"},
+		"no cloud source":   {"a@x.com", "--first-name", "C", "--last-name", "S"},
+		"zero cloud source": {"a@x.com", "--first-name", "C", "--last-name", "S", "--cloud-source-id", "0"},
+		"wrong kind of ref": {"a@x.com", "--first-name", "C", "--last-name", "S", "--cloud-source-id", "table/42"},
+		"name with dry-run": append(append([]string{}, addValidArgs...), "--dry-run", "-o", "name"),
+		"unknown format":    append(append([]string{}, addValidArgs...), "-o", "code"),
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -255,6 +253,76 @@ func TestAddWarnsWhenTheAccountKeepsItsNames(t *testing.T) {
 	}
 }
 
+func TestAddExistingAccountWithOptionalNames(t *testing.T) {
+	cases := []struct {
+		name    string
+		flags   []string
+		body    map[string]any
+		warning string
+	}{
+		{name: "email only", body: map[string]any{"email": "carol@example.com"}},
+		{
+			name: "matching first name", flags: []string{"--first-name", "Carol"},
+			body: map[string]any{"email": "carol@example.com", "first_name": "Carol"},
+		},
+		{
+			name: "matching last name", flags: []string{"--last-name", "Smith"},
+			body: map[string]any{"email": "carol@example.com", "last_name": "Smith"},
+		},
+		{
+			name: "different first name", flags: []string{"--first-name", "Caroline"},
+			body:    map[string]any{"email": "carol@example.com", "first_name": "Caroline"},
+			warning: "warning: carol@example.com keeps its saved first name \"Carol\" (given \"Caroline\")\n",
+		},
+		{
+			name: "different last name", flags: []string{"--last-name", "Jones"},
+			body:    map[string]any{"email": "carol@example.com", "last_name": "Jones"},
+			warning: "warning: carol@example.com keeps its saved last name \"Smith\" (given \"Jones\")\n",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := addTestEnv(t)
+			bodies := addServe(mock, addSendersPath, http.StatusOK, addWire(t, addFixture(email_intake.WelcomeScheduled)))
+			args := append(append([]string{}, addEmailOnlyArgs...), tc.flags...)
+
+			_, errOut, err := addRunCmd(t, args...)
+			if err != nil {
+				t.Fatalf("add: %v", err)
+			}
+			addAssertRequests(t, mock, "POST "+addSendersPath)
+			if len(*bodies) != 1 {
+				t.Fatalf("received %d add bodies, want 1", len(*bodies))
+			}
+			if got := addDecode(t, (*bodies)[0]); !reflect.DeepEqual(got, tc.body) {
+				t.Errorf("body = %v, want %v", got, tc.body)
+			}
+			if errOut != tc.warning {
+				t.Errorf("stderr = %q, want %q", errOut, tc.warning)
+			}
+		})
+	}
+}
+
+func TestAddSurfacesAtlasErrorForMissingNewAccountNames(t *testing.T) {
+	mock := addTestEnv(t)
+	const message = "Enter a first and last name for a new email sender."
+	addServe(mock, addSendersPath, http.StatusUnprocessableEntity,
+		[]byte(`{"detail":{"loc":["body","first_name"],"msg":"`+message+`"}}`))
+
+	out, _, err := addRunCmd(t, addEmailOnlyArgs...)
+	addAssertRequests(t, mock, "POST "+addSendersPath)
+	if got := qerrors.GetExitCode(err); got != qerrors.ExitBadUsage {
+		t.Fatalf("exit code = %d, want %d (err: %v)", got, qerrors.ExitBadUsage, err)
+	}
+	if !strings.Contains(err.Error(), message) {
+		t.Errorf("error = %q, want Atlas message %q", err, message)
+	}
+	if out != "" {
+		t.Errorf("stdout = %q, want nothing", out)
+	}
+}
+
 func TestAddMachineOutputs(t *testing.T) {
 	added := addFixture(email_intake.WelcomeScheduled)
 	t.Run("json is the server body", func(t *testing.T) {
@@ -327,7 +395,7 @@ func TestAddDryRunPreviewsAndAddsNobody(t *testing.T) {
 		HTML:    "<p>Hello Carol</p>",
 		Text:    "Hello Carol,\r\nEmail your files to intake@example.com.\r\n",
 	}
-	dryArgs := append(append([]string{}, addValidArgs...), "--dry-run")
+	dryArgs := append(append([]string{}, addEmailOnlyArgs...), "--dry-run")
 
 	t.Run("table prints subject and text body", func(t *testing.T) {
 		mock := addTestEnv(t)
@@ -349,13 +417,17 @@ func TestAddDryRunPreviewsAndAddsNobody(t *testing.T) {
 			t.Errorf("stderr = %q, want nothing", errOut)
 		}
 	})
-	t.Run("json is the server body", func(t *testing.T) {
+	t.Run("json is the server body even when names are supplied", func(t *testing.T) {
 		mock := addTestEnv(t)
 		body := addWire(t, preview)
-		addServe(mock, addPreviewPath, http.StatusOK, body)
-		out, _, err := addRunCmd(t, append(dryArgs, "-o", "json")...)
+		bodies := addServe(mock, addPreviewPath, http.StatusOK, body)
+		args := append(append([]string{}, addValidArgs...), "--dry-run", "-o", "json")
+		out, _, err := addRunCmd(t, args...)
 		if err != nil {
 			t.Fatalf("add --dry-run: %v", err)
+		}
+		if got := addDecode(t, (*bodies)[0]); !reflect.DeepEqual(got, map[string]any{"email": "carol@example.com"}) {
+			t.Errorf("body = %v, want only the email", got)
 		}
 		if out != string(body) {
 			t.Errorf("stdout = %s, want %s", out, body)

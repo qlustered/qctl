@@ -76,3 +76,42 @@ func TestDescribeAlertNamesTheProposalHoldingAWarning(t *testing.T) {
 		}
 	}
 }
+
+// An alert held only by rows names each row holder in the footer and in
+// status.row_change_proposals.
+func TestDescribeAlertNamesRowHolders(t *testing.T) {
+	a := sampleAlertFullWithActions()
+	a.RowChangeProposals = &[]api.RowChangeProposalSummarySchema{
+		{ID: heldByProposal.ID, State: api.ChangeProposalStateChangesRequested, HeldRowCount: 2},
+	}
+	id := heldByProposal.ID.String()
+
+	out := runDescribeAlert(t, a, "describe", "alert", "1")
+	for _, want := range []string{
+		"# HELD BY CHANGE PROPOSAL",
+		"#   " + id + " (changes_requested) holds 2 rows — resolving this alert directly turns the proposal obsolete",
+		"# Next: qctl describe change-proposal " + id,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output should contain %q, got:\n%s", want, out)
+		}
+	}
+
+	var doc struct {
+		Status struct {
+			ChangeProposal     map[string]any   `json:"change_proposal"`
+			RowChangeProposals []map[string]any `json:"row_change_proposals"`
+		} `json:"status"`
+	}
+	out = runDescribeAlert(t, a, "describe", "alert", "1", "-o", "json")
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("-o json did not decode: %v\n%s", err, out)
+	}
+	if doc.Status.ChangeProposal != nil {
+		t.Errorf("status.change_proposal = %v, want absent for a row-held alert", doc.Status.ChangeProposal)
+	}
+	rows := doc.Status.RowChangeProposals
+	if len(rows) != 1 || rows[0]["id"] != id || rows[0]["state"] != "changes_requested" || rows[0]["held_row_count"] != float64(2) {
+		t.Errorf("status.row_change_proposals = %v, want one holder %s changes_requested of 2 rows", rows, id)
+	}
+}

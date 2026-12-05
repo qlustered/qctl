@@ -70,7 +70,12 @@ func TestFlagsDependOnSeverityAndVerb(t *testing.T) {
 	}{
 		{api.IssueSeverityBlocker, VerbResolve, "comment", "--comment"},
 		{api.IssueSeverityBlocker, VerbPropose, "comment", "--comment"},
-		{api.IssueSeverityBlocker, VerbResolve, "ids", ""},
+		{api.IssueSeverityBlocker, VerbResolve, "ids", "--row-id"},
+		{api.IssueSeverityBlocker, VerbResolve, "field_name_to_value", "--set"},
+		{api.IssueSeverityBlocker, VerbResolve, "reason", "--reason"},
+		{api.IssueSeverityBlocker, VerbPropose, "ids", ""},
+		{api.IssueSeverityBlocker, VerbPropose, "field_name_to_value", ""},
+		{api.IssueSeverityBlocker, VerbPropose, "reason", ""},
 		{api.IssueSeverityWarning, VerbResolve, "ids", "--row-id"},
 		{api.IssueSeverityWarning, VerbResolve, "field_name_to_value", "--set"},
 		{api.IssueSeverityWarning, VerbResolve, "reason", "--reason"},
@@ -88,8 +93,11 @@ func TestFlagsDependOnSeverityAndVerb(t *testing.T) {
 	if !NeedsManifest(api.IssueSeverityWarning, VerbPropose, rowAction) {
 		t.Error("propose supplies no field by flag for a warning")
 	}
-	if !NeedsManifest(api.IssueSeverityBlocker, VerbResolve, rowAction) {
-		t.Error("a blocker's ignore_rule_for_row needs a manifest")
+	if NeedsManifest(api.IssueSeverityBlocker, VerbResolve, rowAction) {
+		t.Error("a blocker's ignore_rule_for_row is flag-drivable on resolve")
+	}
+	if !NeedsManifest(api.IssueSeverityBlocker, VerbPropose, rowAction) {
+		t.Error("proposing a blocker's ignore_rule_for_row needs a manifest")
 	}
 }
 
@@ -156,6 +164,9 @@ func TestWarningFooterNamesTheRowsResolvingRepublishes(t *testing.T) {
 	blocker := ruleWarningOffering(api.AlertActionIgnoreRuleForRow)
 	blocker.Severity = api.IssueSeverityBlocker
 	out = RenderNextActionsPlain(blocker, atTerminal)
+	if !strings.Contains(out, `qctl alert resolve 55 --action ignore_rule_for_row --row-id <id> [--reason "<text>"]`+"\n") {
+		t.Errorf("a blocker's ignore_rule_for_row lacks its flag form:\n%s", out)
+	}
 	if strings.Contains(out, "republishes this warning") || !strings.Contains(out, "rows this alert holds") {
 		t.Errorf("a row-level blocker's footer names the rows it holds:\n%s", out)
 	}

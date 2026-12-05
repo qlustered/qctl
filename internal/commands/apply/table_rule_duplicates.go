@@ -162,10 +162,12 @@ type predictedInstance struct {
 
 // predictInstance is the rule the create makes: the revision, spec.severity
 // or else the revision's default_severity, spec.params, and
-// predictedColumnMapping. It reports false when spec.severity is unset and the
-// revision has no default_severity, or when spec.params does not encode as
-// JSON.
+// predictedColumnMapping. It reports false if the binding forecast, severity
+// or JSON params are unavailable.
 func predictInstance(manifest *dataset_rules.TableRuleApplyManifest, revDetail *rule_versions.RuleRevisionFull, colMapping, auto map[string]string) (predictedInstance, bool) {
+	if auto == nil {
+		return predictedInstance{}, false
+	}
 	severity := manifest.Spec.Severity
 	if severity == nil {
 		severity = revDetail.DefaultSeverity

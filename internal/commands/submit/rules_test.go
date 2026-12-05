@@ -1029,6 +1029,8 @@ func TestSubmitRulesCheck_SanitizesServerText(t *testing.T) {
 func runSubmitRulesSplit(t *testing.T, args ...string) (string, string, error) {
 	t.Helper()
 	cmd := setupSubmitRulesTestCommand()
+	cmd.SilenceUsage = true
+	cmd.SilenceErrors = true
 	cmd.SetArgs(append([]string{"submit", "rules"}, args...))
 	var stdout, stderr bytes.Buffer
 	cmd.SetOut(&stdout)

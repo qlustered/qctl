@@ -57,12 +57,13 @@ that follow: remove `state`, add the secrets and apply again, then run
 ## Update it
 
     qctl get cloud-source 42 -o yaml > src.yaml
+    qctl diff -f src.yaml
     qctl apply -f src.yaml --yes
 
-Export, edit, apply — the export carries no credentials. `diff -f` does not
-take a `CloudSource`; without `--yes` and off a terminal, `apply` prints the
-change list and exits 2 without writing, which is the preview. The file is the
-source's whole desired state, so always start from a fresh export:
+Export, edit, preview, apply — the export carries no credentials. `diff -f`
+prints each change and the request `apply` would send, a credential's value
+hidden, and exits 1 when something would change. The file is the source's
+whole desired state, so always start from a fresh export:
 
 - An override or `csv_delimiter`/`csv_quotechar`/`csv_escapechar` the file
   leaves out is **cleared**; every other field it leaves out (credentials and

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/qlustered/qctl/internal/api"
@@ -48,6 +49,8 @@ type SuggestionGate struct {
 	// JobApply is the pending user, profiling and carried suggestions outside the request
 	// gate that the migration job attempts to apply.
 	JobApply []GateEntry
+	// JobDismiss holds suggestions to dismiss before submitting the request.
+	JobDismiss []GateEntry
 	// Accept and Dismiss are the draft's pending suggestions the request
 	// itself decides (spec.accept_suggestion_ids, spec.dismiss_suggestion_ids).
 	Accept  []GateEntry
@@ -62,7 +65,7 @@ func (g SuggestionGate) WithDecisions(accept, dismiss []openapi_types.UUID) Sugg
 	named := func(ids []openapi_types.UUID, id string) bool {
 		return slices.ContainsFunc(ids, func(u openapi_types.UUID) bool { return u.String() == id })
 	}
-	out := SuggestionGate{JobApply: g.JobApply}
+	out := SuggestionGate{JobApply: g.JobApply, JobDismiss: g.JobDismiss}
 	route := func(entries []GateEntry, keep *[]GateEntry) {
 		for _, e := range entries {
 			switch {
@@ -81,6 +84,20 @@ func (g SuggestionGate) WithDecisions(accept, dismiss []openapi_types.UUID) Sugg
 	route(g.AutoDismiss, &out.AutoDismiss)
 	route(g.Unchecked, &out.Unchecked)
 	return out
+}
+
+// DismissAll marks every previewed suggestion for dismissal and returns the
+// draft IDs to send with the resolution.
+func (g SuggestionGate) DismissAll() (SuggestionGate, []openapi_types.UUID) {
+	var draftIDs []openapi_types.UUID
+	for _, entries := range [][]GateEntry{g.AutoAccept, g.AutoDismiss, g.Unchecked, g.Blockers, g.Exempt} {
+		for _, entry := range entries {
+			draftIDs = append(draftIDs, uuid.MustParse(entry.ID))
+		}
+	}
+	g = g.WithDecisions(nil, draftIDs)
+	g.JobDismiss, g.JobApply = g.JobApply, nil
+	return g, draftIDs
 }
 
 // BuildSuggestionGate partitions a table's suggestions by what the request and
@@ -174,7 +191,7 @@ func isValidatedRevalidationCandidate(s api.DatasetRuleSuggestionSchema) bool {
 // Empty reports whether the gate has nothing to say.
 func (g SuggestionGate) Empty() bool {
 	return len(g.AutoAccept) == 0 && len(g.Blockers) == 0 && len(g.Exempt) == 0 && len(g.JobApply) == 0 &&
-		len(g.Accept) == 0 && len(g.Dismiss) == 0 && len(g.AutoDismiss) == 0 && len(g.Unchecked) == 0
+		len(g.Accept) == 0 && len(g.Dismiss) == 0 && len(g.AutoDismiss) == 0 && len(g.Unchecked) == 0 && len(g.JobDismiss) == 0
 }
 
 func (g SuggestionGate) hasCarriedRules() bool {
@@ -193,18 +210,9 @@ func (g SuggestionGate) RenderPreflight(datasetID int) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Pending rule suggestions on table %d:\n", datasetID)
-	if len(g.Dismiss) > 0 {
-		fmt.Fprintf(&b, "  %d will be dismissed by this request:\n", len(g.Dismiss))
-		for _, e := range g.Dismiss {
-			fmt.Fprintf(&b, "    - %s  %s (%s)\n", e.ID, e.Name, e.Action)
-		}
-	}
-	if len(g.Accept) > 0 {
-		fmt.Fprintf(&b, "  %d will be accepted by this request:\n", len(g.Accept))
-		for _, e := range g.Accept {
-			fmt.Fprintf(&b, "    - %s  %s (%s)\n", e.ID, e.Name, e.Action)
-		}
-	}
+	writeSuggestionDecision(&b, g.Dismiss, "will be dismissed by this request")
+	writeSuggestionDecision(&b, g.JobDismiss, "will be dismissed separately before the resolve request")
+	writeSuggestionDecision(&b, g.Accept, "will be accepted by this request")
 	if len(g.Blockers) > 0 {
 		fmt.Fprintf(&b, "  %d block this migration until you decide them:\n", len(g.Blockers))
 		b.WriteString(g.RenderBlockers(datasetID))
@@ -238,6 +246,16 @@ func (g SuggestionGate) RenderPreflight(datasetID int) string {
 		b.WriteString("  A suggestion the job cannot apply may remain pending.\n")
 	}
 	return terminal.Sanitize(b.String())
+}
+
+func writeSuggestionDecision(b *strings.Builder, entries []GateEntry, outcome string) {
+	if len(entries) == 0 {
+		return
+	}
+	fmt.Fprintf(b, "  %d %s:\n", len(entries), outcome)
+	for _, entry := range entries {
+		fmt.Fprintf(b, "    - %s  %s (%s)\n", entry.ID, entry.Name, entry.Action)
+	}
 }
 
 func (g SuggestionGate) writeCarriedPreflight(b *strings.Builder) {

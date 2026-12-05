@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/alerts"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/catalog"
@@ -68,6 +69,14 @@ an action whose field contract, for the alert's severity, does not read its
 field. Both actions act on the named rows only: the alert stays open while
 another of its rows still needs one.
 
+A keep or a fix made on a sender's note names the note's comment thread with
+--comment-thread-id (spec.comment_thread_id with -f), and every history item
+the resolve writes carries it. The thread must name this alert, or the server
+answers 422; 'qctl get sender-notes' lists the notes awaiting you with their
+threads.
+
+  qctl alert resolve 55 --action ignore_rule_for_row --row-id 1042 --comment-thread-id 0190bbbb-1111-2222-3333-444444444444
+
 trash_file trashes every file of the alert and resolves it. --file-id sends
 stored_item_id and discards only that file; the alert stays open while it
 links another file that is not trashed. 'qctl describe alert <id>' lists the
@@ -76,6 +85,16 @@ alert's files. trash_file and trash_alert_associated_files need --comment
 each one and when. It must not be blank and holds at most 10000 characters.
 
   qctl alert resolve 9 --action trash_file --file-id 123 --comment "duplicate upload"
+
+upload_file_again, on a remote_key_not_found alert, needs --upload-file: the
+local file to put in place of the missing one. qctl sends the action, uploads
+the file to the URL the response returns, and publishes it for ingestion,
+which resolves the alert when the file's ingestion job was blocked on the
+missing file. The bytes are stored under the alert's file name whatever the
+local file is called; qctl warns when the two names differ. If the upload or
+the publish fails, the alert stays open; run the same command again.
+
+  qctl alert resolve 16 --action upload_file_again --upload-file ./claims.csv
 
 For cell_override_conflict, discard_cell_override takes the upstream value;
 reapply_cell_override keeps the fix. Both need a manifest with a non-empty ids
@@ -133,9 +152,16 @@ Applying locks the key columns.
 
   qctl alert resolve 9 --action apply_migration --key-columns order_id
 
-Only apply_migration asks for confirmation. --yes skips that prompt but keeps
-the migration's suggestion pre-flight. Cross-source actions resolve without a
-prompt;
+Only apply_migration asks for confirmation. If the preview finds pending rule
+suggestions, --yes requires --suggestions accept or --suggestions dismiss,
+or at least one explicit suggestion ID in the manifest.
+accept keeps the default request and job behavior described above.
+dismiss sends the draft's previewed dismissals with the resolve and
+separately dismisses the job's other previewed suggestions before resolving.
+Those separate dismissals can persist if the resolve fails. With -f the flag
+applies to each migration document and cannot be combined with its ID lists.
+
+Cross-source actions resolve without a prompt;
 'describe alert <id>' marks their reach in NEXT ACTIONS. This includes
 value-mapping, datetime-format, and accepted-prefix actions, whose effect
 can span the table's data sources.
@@ -166,7 +192,8 @@ place.
 
 -o json|yaml prints {id, action, resolved, dataset_id} for each submitted
 resolution, with action empty for column mappings, plus
-dataset_rule_suggestion_id when the resolve staged a keyword change. resolved
+dataset_rule_suggestion_id when the resolve staged a keyword change, and
+stored_item_id and ingestion_job_id when --upload-file published a file. resolved
 is the re-read alert's state and null when the re-read failed; a file of
 several documents prints one List of them. -o name prints alert/<id>. The prose, prompts included, moves to stderr. --dry-run writes its
 YAML manifest under the table and yaml formats only.`,
@@ -176,6 +203,7 @@ YAML manifest under the table and yaml formats only.`,
 	}
 	cmd.Flags().String("action", "", "Action to resolve the alert with (see spec.actions; omit for a column-mapping --dry-run)")
 	cmd.Flags().Bool("yes", false, "Skip the apply_migration confirmation prompt")
+	cmd.Flags().String(suggestionsFlag, "", "With apply_migration, choose how to handle pending rule suggestions: accept or dismiss")
 	cmd.Flags().StringP("filename", "f", "", "Path to a YAML AlertResolution manifest (may hold several --- documents)")
 	cmd.Flags().Bool("fail-fast", false, "With -f, stop at the first document that fails instead of attempting the rest")
 	cmd.Flags().Bool("dry-run", false, "Print a resolution manifest; omit --action for column mappings, then edit and re-run with -f")
@@ -184,6 +212,8 @@ YAML manifest under the table and yaml formats only.`,
 	cmd.Flags().IntSlice("row-id", nil, "With ignore_rule_for_row or overwrite_rule_outputs: a row to act on (repeatable; sends ids)")
 	cmd.Flags().StringArray("set", nil, "With overwrite_rule_outputs: <column>=<value> to write, one of the rule's output columns (repeatable; sends field_name_to_value)")
 	cmd.Flags().String("reason", "", "With ignore_rule_for_row or overwrite_rule_outputs: why, recorded on each new rule ignore")
+	cmd.Flags().String(uploadFileFlag, "", "With upload_file_again: the local file to upload to the returned URL and publish for ingestion")
+	cmdutil.RefString(cmd.Flags(), commentThreadIDFlag, "comment-thread", "With ignore_rule_for_row or overwrite_value: the note the change follows, a comment thread naming this alert (sends comment_thread_id)")
 	addKeyFlags(cmd)
 	return cmd
 }
@@ -199,6 +229,9 @@ func runResolve(cmd *cobra.Command, args []string) error {
 	alertID := in.alertID
 	action := in.action
 	w := cmdutil.NewResultWriter(cmd)
+	if err := checkUploadFile(in.uploadFile); err != nil {
+		return err
+	}
 
 	ctx, err := cmdutil.Bootstrap(cmd)
 	if err != nil {
@@ -236,10 +269,11 @@ func runResolve(cmd *cobra.Command, args []string) error {
 	if err := checkDependentAlert(alert); err != nil {
 		return err
 	}
+	warnUnlikeName(cmd.ErrOrStderr(), alert, in.uploadFile)
 
 	// The same gate the -f path runs, so an action prompts identically however
 	// it was named.
-	if err := confirmResolution(cmd, ctx, alert, spec, alerts.KeyChoiceFlags); err != nil {
+	if err := confirmResolution(cmd, ctx, alert, &spec, alerts.KeyChoiceFlags); err != nil {
 		return err
 	}
 
@@ -251,11 +285,17 @@ func runResolve(cmd *cobra.Command, args []string) error {
 		// the same however the action was named.
 		return resolveexplain.Alert(ctx, err, alert, action)
 	}
+	upload, err := uploadAgain(w.Human, ctx, alertID, result, in.uploadFile)
+	if err != nil {
+		return err
+	}
 	// The web UI ignores dataset_rule_suggestion_id and reports success;
 	// qctl reports the staged change and what finishes the alert instead.
 	staged := resolveexplain.Staged(ctx, alert.DatasetID, result.DatasetRuleSuggestionID)
 	rerun := fmt.Sprintf("qctl alert resolve %d --action %s", alertID, action)
-	return w.Write(reportResolved(w.Human, client, token, alert, action, in.fileID, staged, rerun), alertName(alertID))
+	doc := reportResolved(w.Human, client, token, alert, action, in.fileID, staged, rerun)
+	upload.report(w.Human, &doc)
+	return w.Write(doc, alertName(alertID))
 }
 
 // oneFileStillOpen is why an alert stays unresolved after an action sent for
@@ -271,6 +311,12 @@ type resolvedAlert struct {
 	// DatasetRuleSuggestionID is the rule suggestion the resolve staged its
 	// keyword change as, "" when it staged none.
 	DatasetRuleSuggestionID string `json:"dataset_rule_suggestion_id,omitempty"`
+	// StoredItemID is the file --upload-file uploaded and published, 0 when
+	// it uploaded none.
+	StoredItemID int `json:"stored_item_id,omitempty"`
+	// IngestionJobID is the ingestion job that publish named, nil when it
+	// named none.
+	IngestionJobID *int `json:"ingestion_job_id,omitempty"`
 }
 
 // newResolvedAlert builds the document for action sent to before, from the
@@ -389,29 +435,17 @@ func isResolved(a *alerts.AlertFull) bool {
 
 // loadSuggestionGate previews the request gate and migration job over pending
 // suggestions, including carried rules from a recreated period.
-func loadSuggestionGate(out io.Writer, ctx *cmdutil.CommandContext, alert *alerts.AlertFull, migration *alerts.MigrationRead) (alerts.SuggestionGate, error) {
+func loadSuggestionGate(out io.Writer, ctx *cmdutil.CommandContext, alert *alerts.AlertFull, migration *alerts.MigrationRead,
+	readProfilingDetails bool,
+) (alerts.SuggestionGate, error) {
 	client, err := rule_suggestions.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
 	if err != nil {
 		return alerts.SuggestionGate{}, fmt.Errorf("failed to create rule-suggestions client: %w", err)
 	}
 	token := ctx.Credential.AccessToken
-	opts := rule_suggestions.ListOptions{
-		States: []string{"pending"},
-		Limit:  1000,
-	}
-	var rows []api.DatasetRuleSuggestionTinySchema
-	for page := 1; ; page++ {
-		opts.Page = page
-		list, err := client.List(token, alert.DatasetID, opts)
-		if err != nil {
-			return alerts.SuggestionGate{}, fmt.Errorf(
-				"failed to list pending rule suggestions for table %d (page %d): %w",
-				alert.DatasetID, page, err)
-		}
-		rows = append(rows, list.Results...)
-		if list.Next == nil {
-			break
-		}
+	rows, err := listPendingMigrationSuggestions(client, token, alert.DatasetID)
+	if err != nil {
+		return alerts.SuggestionGate{}, err
 	}
 
 	userCount := pendingUserCount(rows)
@@ -424,14 +458,16 @@ func loadSuggestionGate(out io.Writer, ctx *cmdutil.CommandContext, alert *alert
 		if row.State != api.SuggestionStatePending {
 			continue
 		}
-		if row.Source == api.SuggestionSourceProfiling {
+		if row.Source == api.SuggestionSourceProfiling && !readProfilingDetails {
 			details = append(details, api.DatasetRuleSuggestionSchema{
 				ID: row.ID, Action: row.Action, State: row.State, Source: row.Source,
 				InstanceName: row.InstanceName, IsRevalidationCandidate: row.IsRevalidationCandidate,
 			})
 			continue
 		}
-		if row.Source != api.SuggestionSourceUser && row.Source != api.SuggestionSourceRecreatedPeriod {
+		switch row.Source {
+		case api.SuggestionSourceUser, api.SuggestionSourceRecreatedPeriod, api.SuggestionSourceProfiling:
+		default:
 			continue
 		}
 		detail, err := client.Get(token, alert.DatasetID, row.ID.String())
@@ -448,6 +484,31 @@ func loadSuggestionGate(out io.Writer, ctx *cmdutil.CommandContext, alert *alert
 		details = append(details, *detail)
 	}
 	return withCarriedFits(alerts.BuildSuggestionGate(details, alert.MigrationModelID), alert, migration), nil
+}
+
+func listPendingMigrationSuggestions(client *rule_suggestions.Client, token string, datasetID int) ([]api.DatasetRuleSuggestionTinySchema, error) {
+	opts := rule_suggestions.ListOptions{
+		States: []string{"pending"},
+		Limit:  1000,
+	}
+	var rows []api.DatasetRuleSuggestionTinySchema
+	seen := make(map[uuid.UUID]bool)
+	for page := 1; ; page++ {
+		opts.Page = page
+		list, err := client.List(token, datasetID, opts)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list pending rule suggestions for table %d (page %d): %w", datasetID, page, err)
+		}
+		for _, row := range list.Results {
+			if !seen[row.ID] {
+				rows = append(rows, row)
+				seen[row.ID] = true
+			}
+		}
+		if list.Next == nil {
+			return rows, nil
+		}
+	}
 }
 
 func withCarriedFits(gate alerts.SuggestionGate, alert *alerts.AlertFull, migration *alerts.MigrationRead) alerts.SuggestionGate {
@@ -472,11 +533,8 @@ func pendingUserCount(rows []api.DatasetRuleSuggestionTinySchema) int {
 	return count
 }
 
-// confirmMigration prints what confirming will do, keyOutcome among it, and
-// gets agreement. Blockers fail fast: the backend would reject the call with
-// a 409 anyway (and roll the whole request back), so there is nothing to gain
-// by sending it.
-func confirmMigration(cmd *cobra.Command, gate alerts.SuggestionGate, alert *alerts.AlertFull, yes bool, keyOutcome string) error {
+// confirmMigration prints the pre-flight and asks for confirmation.
+func confirmMigration(cmd *cobra.Command, gate alerts.SuggestionGate, alert *alerts.AlertFull, yes, needsChoice bool, keyOutcome string) error {
 	out := cmdutil.NewResultWriter(cmd).Human
 	if preflight := gate.RenderPreflight(alert.DatasetID); preflight != "" {
 		fmt.Fprint(out, preflight)
@@ -489,16 +547,22 @@ func confirmMigration(cmd *cobra.Command, gate alerts.SuggestionGate, alert *ale
 		// depending on whether the pre-flight or the server noticed first.
 		return qerrors.NewBadUsagef(
 			"%d pending rule suggestion(s) block this migration — accept or dismiss each one first,\n"+
-				"or name it in spec.accept_suggestion_ids or spec.dismiss_suggestion_ids of an AlertResolution manifest:\n%s",
+				"or name it in spec.accept_suggestion_ids or spec.dismiss_suggestion_ids of an AlertResolution manifest. "+
+				"Use --suggestions dismiss to dismiss all previewed suggestions:\n%s",
 			len(gate.Blockers), strings.TrimRight(gate.RenderBlockers(alert.DatasetID), "\n"))
 	}
 
 	fmt.Fprint(out, keyOutcome)
-	return cmdutil.Confirm(cmd.ErrOrStderr(), yes,
-		fmt.Sprintf(
-			"confirmation required but stdin is not an interactive terminal — pass --yes to apply the migration on table %d",
-			alert.DatasetID),
-		fmt.Sprintf(
-			"Apply the draft schema migration on table %d (%s)?",
-			alert.DatasetID, alert.DatasetName))
+	if yes && needsChoice {
+		return qerrors.NewBadUsagef("pending rule suggestions on table %d require a choice with --yes: "+
+			"pass --suggestions accept or --suggestions dismiss, or name IDs in spec.accept_suggestion_ids or spec.dismiss_suggestion_ids",
+			alert.DatasetID)
+	}
+	nonInteractive := fmt.Sprintf("confirmation required but stdin is not an interactive terminal — pass --yes to apply the migration on table %d",
+		alert.DatasetID)
+	if needsChoice {
+		nonInteractive += " and choose --suggestions accept or --suggestions dismiss"
+	}
+	return cmdutil.Confirm(cmd.ErrOrStderr(), yes, nonInteractive,
+		fmt.Sprintf("Apply the draft schema migration on table %d (%s)?", alert.DatasetID, alert.DatasetName))
 }

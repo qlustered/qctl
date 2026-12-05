@@ -94,7 +94,9 @@ func TestSettingsSchemaToSettingsModel_ConvertsGeneratedFieldShapes(t *testing.T
 	syncKeyFields := []string{"order_id", "line_no"}
 	falsePerColumn := map[string][]string{"active": {"no"}}
 	truePerColumn := map[string][]string{"active": {"yes"}}
-	validForField := map[string][]string{"code": {"unknown"}}
+	validForField := map[string][]api.MarkedValidValueSchema{
+		"code": {{Value: "unknown", Form: api.MarkedValidValueSchemaFormAsSent}},
+	}
 	datetimePerColumn := map[string][]string{"created_at": {"2006-01-02"}}
 	ignoreMatchers := map[string][]string{"created_at": {"DateMatcher"}}
 	monetaryOverrides := map[string]bool{"amount": true}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/api"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 )
@@ -81,5 +82,34 @@ func TestAlertProposeFileIDRefusalsCostNoRequest(t *testing.T) {
 				t.Errorf("requests = %v, want none", requests)
 			}
 		})
+	}
+}
+
+// A keep proposed on a sender's note carries the note's thread in the payload.
+func TestAlertProposeFileCarriesCommentThreadID(t *testing.T) {
+	manifest := writeFile(t, `apiVersion: qluster.ai/v1
+kind: AlertResolution
+metadata:
+  id: "9"
+spec:
+  action: ignore_rule_for_row
+  ids: [1042]
+  comment_thread_id: 0190bbbb-1111-2222-3333-444444444444
+`)
+	mock := newEnv(t)
+	serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionIgnoreRuleForRow))
+	p := proposal(api.ChangeProposalStatePendingReview, 1)
+	action := api.AlertActionIgnoreRuleForRow
+	ids := []int{1042}
+	thread := uuid.MustParse("0190bbbb-1111-2222-3333-444444444444")
+	want := asJSON(t, api.AlertResolveSchema{Action: &action, Ids: &ids, CommentThreadID: &thread})
+	p.Payload = want
+	got := captureJSON(mock, "POST", proposalsURL, http.StatusCreated, p)
+
+	if _, _, err := run(t, "alert", "propose", "-f", manifest); err != nil {
+		t.Fatalf("propose: %v", err)
+	}
+	if !reflect.DeepEqual((*got)["payload"], interface{}(want)) {
+		t.Errorf("payload = %v, want %v", (*got)["payload"], want)
 	}
 }

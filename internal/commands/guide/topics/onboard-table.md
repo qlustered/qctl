@@ -39,15 +39,12 @@ the web app's new-table wizard sends: the server supplies `schema_name`,
 the quick create.
 
 Any other `spec` key on a new table, `spec.settings_model.key_columns` alone
-included, takes the **full create** instead. It needs all three of
-`schema_name`, `migration_policy` and `data_loading_process`, and its settings
-model starts from other defaults than the quick create's, date formats among
-them (`qctl explain table --grep "full create"`). Diff and apply print the
-path a create takes and the keys that chose it.
+included, takes the **full create**. It needs all three of `schema_name`,
+`migration_policy` and `data_loading_process`. Diff and apply print the path
+a create takes and the keys that chose it. Both paths start from the same
+settings defaults on current servers (`qctl explain table --grep "full create"`).
 
-To keep the quick create's defaults, create the table from the short form and
-apply the other settings afterwards as an update, leaving out `schema_name`,
-which cannot change. Key columns are best chosen in the first schema review
+Key columns are best chosen in the first schema review
 (`qctl guide onboard-series --section "first schema review"`). On an existing table,
 leaving a key out keeps its current value. More optional fields exist —
 discover them with the schema commands below.

@@ -21,7 +21,7 @@ clears.
 
 Final: `finished`, `killed`, `stopped`, `file_missing`. The backend never
 retries them; `qctl run ingestion-job` re-queues any of them except `killed`,
-which it refuses.
+which it refuses, and any job whose own alert is still unresolved.
 
 `error` and `blocked` are not final. `blocked` means the job waits on an alert:
 its own, or a blocker on its table, source or file — `qctl get latest-alert
@@ -34,8 +34,8 @@ is under its retry limit), so resolving the alert is usually the whole fix.
 Preview a filter, then run it:
 
 ```bash
-qctl run ingestion-job --dry-list --filter table-id=5,state=error
-qctl run ingestion-job --yes --filter table-id=5,state=error
+qctl run ingestion-job --dry-list --filter table-id=5,state=finished
+qctl run ingestion-job --yes --filter table-id=5,state=finished
 qctl run ingestion-job 123 456 --yes
 ```
 
@@ -49,10 +49,13 @@ or stopped, and a filter naming either kind is bad usage (exit 2), refused
 before config or credentials are loaded. IDs and `--filter` cannot be
 combined. A run re-queues every job it is given to reprocess its file,
 whatever its state — `finished` included — except a `killed` job, which it
-refuses (409, exit 2), and a `quarantine_reprocess` or `composite_carrier`
-job given by ID, which it refuses (409, exit 2) and which makes a request of
-two or more IDs run none of them, so always narrow a filter with `state=` or
-`states=`.
+refuses (409, exit 2); a `quarantine_reprocess` or `composite_carrier` job
+given by ID; and a job whose own alert, `status.alert_item_id` in
+`qctl describe ingestion-job <id>`, is unresolved and not row-level (the
+server's reason names the alert). Each of the last two is refused with 409
+`INGESTION_JOB_RERUN_REFUSED` (exit 2) and makes a request of two or more
+jobs run none of them, so always narrow a filter with `state=` or `states=`,
+and resolve a job's alert instead of re-running the job.
 
 ## Run profiling jobs
 

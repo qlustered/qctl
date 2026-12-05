@@ -4,14 +4,18 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/catalog"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/dry_runs"
 	"github.com/qlustered/qctl/internal/output"
+	"github.com/qlustered/qctl/internal/rule_versions"
 	"github.com/spf13/cobra"
 )
+
+const dryRunJobsDefaultColumns = "id,dataset_id,dataset_name,state,kind,result,rules,created_by_user,created_at,summary,snapshot_at"
 
 // NewDryRunJobsCommand creates the 'get dry-run-jobs' command
 func NewDryRunJobsCommand() *cobra.Command {
@@ -35,6 +39,9 @@ Examples:
 
   # List by table name
   qctl get dry-run-jobs --table orders_2024
+
+  # Filter by part of a rule name, ignoring case
+  qctl get dry-run-jobs orders --rule-name "Validation"
 
   # Watch mode (poll at interval)
   qctl get dry-run-jobs --table-id 123 --watch
@@ -61,6 +68,10 @@ Examples:
 				return err
 			}
 			params := &api.GetDryRunJobsParams{Page: &page, Limit: &limit}
+			ruleName, _ := cmd.Flags().GetString("rule-name")
+			if ruleName = strings.TrimSpace(ruleName); ruleName != "" {
+				params.RuleName = &ruleName
+			}
 
 			positional := ""
 			if len(args) == 1 {
@@ -95,7 +106,8 @@ Examples:
 	cmd.Flags().Int("interval", 2, "Poll interval in seconds for watch mode")
 	cmdutil.AddWatchTimeoutFlag(cmd, 0)
 	cmd.Flags().String("columns", "", "Comma-separated list of columns (table format only)\n"+
-		"Available: "+strings.Join(cmdutil.DeclareColumns(cmd, []dry_runs.DryRunJobTiny(nil)), ", "))
+		"Available: "+strings.Join(cmdutil.DeclareColumns(cmd, []dryRunJobRow(nil)), ", "))
+	cmd.Flags().String("rule-name", "", "Filter by part of a rule name (case-insensitive)")
 	cmd.Flags().Int("limit", 100, "Maximum number of dry-run jobs to return")
 	cmd.Flags().Int("page", 1, "Page number")
 
@@ -110,7 +122,7 @@ var dryRunMessageFields = []string{"summary", "error_message"}
 
 // fetchAndPrintDryRunJobs fetches and prints dry-run jobs
 func fetchAndPrintDryRunJobs(cmd *cobra.Command, ctx *cmdutil.CommandContext, client *dry_runs.Client, datasetID int, params *api.GetDryRunJobsParams) error {
-	setDefaultColumns(cmd, "id,dataset_id,dataset_name,state,summary,snapshot_at")
+	setDefaultColumns(cmd, dryRunJobsDefaultColumns)
 
 	resp, err := client.ListDryRunJobs(ctx.Credential.AccessToken, datasetID, params)
 	if err != nil {
@@ -118,7 +130,7 @@ func fetchAndPrintDryRunJobs(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 	}
 
 	if len(resp.Results) == 0 {
-		skip, err := printEmptyResult(cmd, ctx, "dry-run jobs", []dry_runs.DryRunJobTiny{}, resp.TotalRows)
+		skip, err := printEmptyResult(cmd, ctx, "dry-run jobs", []dryRunJobRow{}, resp.TotalRows)
 		if err != nil {
 			return err
 		}
@@ -133,13 +145,13 @@ func fetchAndPrintDryRunJobs(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 		return fmt.Errorf("failed to create output printer: %w", err)
 	}
 
-	return printListPage(cmd, resp.Results, dryRunJobsPage(params, resp), printer.Print)
+	return printListPage(cmd, dryRunJobItems(cmd, resp.Results), dryRunJobsPage(params, resp), printer.Print)
 }
 
 // watchDryRunJobs polls the dry-run-jobs page, writing each change as the
 // List the one-shot listing prints.
 func watchDryRunJobs(cmd *cobra.Command, ctx *cmdutil.CommandContext, client *dry_runs.Client, datasetID int, params *api.GetDryRunJobsParams, watch lwWatch) error {
-	setDefaultColumns(cmd, "id,dataset_id,dataset_name,state,summary,snapshot_at")
+	setDefaultColumns(cmd, dryRunJobsDefaultColumns)
 
 	printer, err := output.NewPrinterFromCmdWithMarkdown(cmd, dryRunMessageFields)
 	if err != nil {
@@ -150,11 +162,70 @@ func watchDryRunJobs(cmd *cobra.Command, ctx *cmdutil.CommandContext, client *dr
 		if err != nil {
 			return nil, err
 		}
-		return dryRunJobsPage(params, resp).list(resp.Results), nil
+		return dryRunJobsPage(params, resp).list(dryRunJobItems(cmd, resp.Results)), nil
 	})
 }
 
 // dryRunJobsPage is where resp sits among the dry-run jobs params asks for.
 func dryRunJobsPage(params *api.GetDryRunJobsParams, resp *dry_runs.DryRunJobsList) listPage {
 	return listPage{noun: "dry-run jobs", page: params.Page, limit: params.Limit, total: resp.TotalRows, more: resp.Next != nil}
+}
+
+type dryRunJobRow struct {
+	CreatedAt      time.Time             `json:"created_at"`
+	CreatedByUser  string                `json:"created_by_user"`
+	DatasetID      int                   `json:"dataset_id"`
+	DatasetName    string                `json:"dataset_name"`
+	ID             int                   `json:"id"`
+	IngestionJobID *int                  `json:"ingestion_job_id"`
+	Kind           api.DryRunKind        `json:"kind"`
+	Result         *api.DryRunResult     `json:"result"`
+	Rules          string                `json:"rules"`
+	SnapshotAt     *time.Time            `json:"snapshot_at"`
+	State          api.IngestionJobState `json:"state"`
+	Summary        *string               `json:"summary"`
+}
+
+func dryRunJobItems(cmd *cobra.Command, jobs []dry_runs.DryRunJobTiny) any {
+	if !isTableFormat(cmd) {
+		return jobs
+	}
+	rows := make([]dryRunJobRow, len(jobs))
+	for i, job := range jobs {
+		rows[i] = dryRunJobRow{
+			CreatedAt:      job.CreatedAt,
+			CreatedByUser:  rule_versions.FormatAuthor(job.CreatedByUser),
+			DatasetID:      job.DatasetID,
+			DatasetName:    job.DatasetName,
+			ID:             job.ID,
+			IngestionJobID: job.IngestionJobID,
+			Kind:           job.Kind,
+			Result:         job.Result,
+			Rules:          dryRunRuleLabels(job.Rules),
+			SnapshotAt:     job.SnapshotAt,
+			State:          job.State,
+			Summary:        job.Summary,
+		}
+	}
+	return rows
+}
+
+func dryRunRuleLabels(rules *[]api.DryRunRuleTinySchema) string {
+	if rules == nil {
+		return ""
+	}
+	labels := make([]string, len(*rules))
+	for i, rule := range *rules {
+		switch {
+		case rule.Name != nil && rule.Release != nil:
+			labels[i] = *rule.Name + "@" + *rule.Release
+		case rule.Name != nil:
+			labels[i] = *rule.Name
+		case rule.RuleRevisionID != nil:
+			labels[i] = rule.RuleRevisionID.String()
+		default:
+			labels[i] = "-"
+		}
+	}
+	return strings.Join(labels, ", ")
 }

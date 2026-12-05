@@ -73,26 +73,23 @@ func TestRegisterDataFlags(t *testing.T) {
 			t.Errorf("denylisted flag --%s should not be registered", name)
 		}
 	}
-	// alert_item_id is the one denylist entry that still gets a flag. It is
-	// denylisted because its GetDataParams field cannot carry a value, not
-	// because the parameter is unwanted, so RegisterDataFlags hand-registers it
-	// and datasets.WithAlertItemID puts it on the wire.
+	// The union field is excluded from derivation and registered explicitly.
 	if cmd.Flags().Lookup(paramflags.AlertItemIDFlag) == nil {
 		t.Errorf("--%s must be hand-registered even though it is denylisted", paramflags.AlertItemIDFlag)
 	}
 }
 
-// The denylist's real job for alert_item_id: keep it out of the params struct.
-// Writing it there is what panics the generated request builder.
-func TestBuildDataParamsNeverSetsAlertItemID(t *testing.T) {
+func TestBuildDataParamsSetsAlertItemID(t *testing.T) {
 	cmd := buildTestDataCmd(t, []string{"--is-bad-data", "--alert-item-id", "8817"})
 	params, err := BuildDataParams(cmd)
 	if err != nil {
 		t.Fatalf("BuildDataParams: %v", err)
 	}
-	if params.AlertItemID != nil {
-		t.Error("BuildDataParams wrote GetDataParams.AlertItemID; that field is unsendable " +
-			"and the generated builder panics on it")
+	if params.AlertItemID == nil {
+		t.Fatal("BuildDataParams omitted AlertItemID")
+	}
+	if id, err := params.AlertItemID.AsGetDataParamsAlertItemID0(); err != nil || id != 8817 {
+		t.Errorf("AlertItemID = %d, %v, want 8817", id, err)
 	}
 }
 

@@ -2,6 +2,7 @@ package describe
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -77,23 +78,49 @@ func TestDescribeCloudSource_QuarantineBreakdown(t *testing.T) {
 	}
 }
 
-func TestDescribeCloudSource_SkipsQuarantineBreakdown(t *testing.T) {
+func TestDescribeCloudSource_PlaceholderOnlyQuarantine(t *testing.T) {
 	zero := 0
+	for name, badRows := range map[string]*int{"zero rows": &zero, "unknown rows": nil} {
+		t.Run(name, func(t *testing.T) {
+			tiny := sampleCloudSourceTinyResponse()
+			tiny.BadRowsCount = badRows
+			counts := func(w http.ResponseWriter, r *http.Request) {
+				if query := r.URL.Query(); len(query) != 1 || query.Get("data_source_model_id") != "42" {
+					t.Errorf("counts query = %v, want only data_source_model_id=42", query)
+				}
+				body := strings.Replace(emptyQuarantineCountsJSON, `"placeholder_rows":0`, `"placeholder_rows":3`, 1)
+				testutil.RespondJSON(w, http.StatusOK, json.RawMessage(body))
+			}
+			for _, format := range []string{"table", "json", "yaml"} {
+				out, stderr, err := serveDescribeCloudSourceWithCounts(t,
+					cloudSourceJSON(sampleCloudSourceFullResponse()), cloudSourceJSON(tiny), counts, "42", "-o", format)
+				if err != nil || stderr != "" {
+					t.Fatalf("%s: err = %v, stderr = %q", format, err, stderr)
+				}
+				assertNoCloudSourceBreakdown(t, out)
+				if format == "table" {
+					if !strings.Contains(out, "\nPlaceholders: 3 records") {
+						t.Errorf("missing Placeholders line:\n%s", out)
+					}
+					continue
+				}
+				if got := structuredPayload(t, format, out)["quarantine_placeholder_rows"]; fmt.Sprint(got) != "3" {
+					t.Errorf("%s: quarantine_placeholder_rows = %v, want 3", format, got)
+				}
+			}
+		})
+	}
+}
+
+func TestDescribeCloudSource_SeriesSkipsQuarantineBreakdown(t *testing.T) {
 	series := uuid.MustParse("0b8f6a1e-3c2d-4e5f-8a9b-0c1d2e3f4a5b")
-	for _, name := range []string{"zero rows", "unknown rows", "series without bindings", "series with bindings"} {
+	for _, name := range []string{"series without bindings", "series with bindings"} {
 		t.Run(name, func(t *testing.T) {
 			full, tiny := sampleCloudSourceFullResponse(), sampleCloudSourceTinyResponse()
-			switch name {
-			case "zero rows":
-				tiny.BadRowsCount = &zero
-			case "unknown rows":
-				tiny.BadRowsCount = nil
-			default:
-				full.TableSeriesID = &series
-				if name == "series with bindings" {
-					cursors := []api.PeriodSyncCursorSchema{{DatasetID: 12, SettingsModelID: 3, PeriodKey: "2026-07"}}
-					full.PeriodDeltaCursors = &cursors
-				}
+			full.TableSeriesID = &series
+			if name == "series with bindings" {
+				cursors := []api.PeriodSyncCursorSchema{{DatasetID: 12, SettingsModelID: 3, PeriodKey: "2026-07"}}
+				full.PeriodDeltaCursors = &cursors
 			}
 			counts := func(w http.ResponseWriter, r *http.Request) {
 				t.Errorf("unexpected count request: %s", r.URL)

@@ -50,13 +50,13 @@ series's individual periods and then one table's blockers:
 
 ## Read the NEXT ACTIONS footer
 
-`describe alert` ends with runnable commands. An action that needs request
-fields is listed as the command that writes its manifest, never as a bare
-`--action` line that would fail. Under each command is the backend's catalog
-entry for the action on this issue type: what it does, its scope (`file`,
-`source`, `table`, `rows` or `none`), whether it modifies data, whether it can
-be undone, and the follow-on work it triggers. Choose by those lines, not by
-the action's name:
+`describe alert` ends with suggested commands. When flags can supply the
+required inputs, the footer shows the flags with placeholders. When an action
+requires a manifest, it shows the `--dry-run` command that generates one.
+Under each command, the backend's catalog entry describes what the action
+does on this issue type, its scope (`file`, `source`, `table`, `rows` or
+`none`), whether it modifies data, whether it can be undone, and what runs
+afterward. For example, a file header alert can show these actions.
 
     qctl describe alert 9
 
@@ -96,9 +96,17 @@ usually fixes it.
 
 ## Actions that need input
 
-Generate the manifest, fill it in, send it. On a warning `--action` refuses
-such an action outright (exit 2), so the manifest is the only path; on a
-blocker qctl sends it and the backend refuses it.
+For a cell-override conflict, the footer shows how to keep the current fix
+or take the upstream value. Replace `<id>` with the affected row's ID. Repeat
+`--row-id` to select multiple rows.
+
+    #   qctl alert resolve 9 --action reapply_cell_override --row-id <id>
+    #   qctl alert resolve 9 --action discard_cell_override --row-id <id>
+
+To edit the fix, use `reapply_cell_override --dry-run` to generate a manifest
+and fill in `spec.ids` and `spec.new_value`. Other actions that need a
+manifest, such as `map_value`, follow the same workflow. Generate the
+manifest, edit it, then submit it.
 
     qctl alert resolve 9 --action map_value --dry-run > fix.yaml
     qctl alert resolve -f fix.yaml --yes
@@ -211,8 +219,10 @@ Value mappings, datetime formats, `accept_gtin_prefix` and some parameterless
 actions also resolve matching issues on the table's other data sources and
 store settings for future data. External users resolve matching issues only
 within the named issue's cloud source. These actions do not prompt; the footer
-marks their reach. `apply_migration` prompts (pass `--yes`) and applies the
-table's whole draft migration; on a mirror or append table's first migration it
+marks their reach. `apply_migration` prompts before applying the table's whole
+draft. With `--yes`, pending suggestions require `--suggestions accept`,
+`--suggestions dismiss`, or suggestion IDs in the resolution manifest. On a
+mirror or append table's first migration it
 also needs `--key-columns <a,b>` or `--no-key-columns`, and `qctl describe
 table-schema <table>` shows the key step and key candidates.
 
@@ -281,12 +291,12 @@ action's name with `not open to you` where you may do neither.
   it as a resolve. `resolve` there is refused with 403
   `CHANGE_PROPOSAL_REQUIRED`, and an action not open to you with 403
   `CHANGE_REVIEW_POLICY_DENIED` (both exit 4).
-- `propose` takes the same `--action`, `-f` and `--dry-run` inputs as
-  `resolve`, never prompts and has no `--yes`.
-- While a live change proposal holds the whole issue, `describe` names it
-  under HELD BY CHANGE PROPOSAL. A proposal holding only some of its rows is
-  listed in the `row_change_proposals` field of `-o json` instead. Another
-  proposal for a held issue or row is refused with 409
+- Use `propose --dry-run` and `propose -f` for a row action that needs
+  review. Put the row selection and any other inputs in the manifest.
+  Proposals are submitted without a confirmation prompt.
+- While a live change proposal holds the issue, or some of its rows,
+  `describe` names it under HELD BY CHANGE PROPOSAL, a row holder with the
+  rows it holds. Another proposal for a held issue or row is refused with 409
   `CHANGE_PROPOSAL_ACTIVE`; follow that proposal instead.
 - An action that is not open to you is a decision for someone else: say so
   and name the action rather than looking for another way to run it.

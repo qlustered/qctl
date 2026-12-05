@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,6 +30,7 @@ type instantiateBindings struct {
 	// produced maps each spec.produced_fields rule field to its column, ""
 	// when the manifest leaves the column to the server.
 	produced map[string]string
+	unmapped []string
 	// preview is the revision's field_column_candidates by field, or nil when
 	// the server sent none, sent an entry without a status, or previewHolds
 	// is false.
@@ -42,6 +44,9 @@ func newInstantiateBindings(manifest *dataset_rules.TableRuleApplyManifest, rev 
 		for _, field := range *manifest.Spec.ProducedFields {
 			b.produced[field.RuleFieldName] = field.DatasetFieldName
 		}
+	}
+	if manifest.Spec.UnmappedFields != nil {
+		b.unmapped = *manifest.Spec.UnmappedFields
 	}
 	if rev.FieldColumnCandidates == nil || len(*rev.FieldColumnCandidates) == 0 {
 		return b
@@ -59,7 +64,27 @@ func newInstantiateBindings(manifest *dataset_rules.TableRuleApplyManifest, rev 
 	return b
 }
 
-// previewHolds reports whether no explicit or produced field inherits a
+// validateUnmappedFields checks each excluded field against the revision and
+// the manifest's other binding instructions.
+func (b *instantiateBindings) validateUnmappedFields(rev *rule_versions.RuleRevisionFull, source string) error {
+	if len(b.unmapped) == 0 {
+		return nil
+	}
+	fields := ruleMappedColumns(rev)
+	for i, field := range b.unmapped {
+		switch {
+		case !slices.Contains(fields, field):
+			return qerrors.NewBadUsagef("spec.unmapped_fields[%d] %q in %s is not a field of the rule revision", i, field, source)
+		case b.hasExplicitBinding(field):
+			return qerrors.NewBadUsagef("spec.unmapped_fields[%d] %q in %s is also in column_mapping or produced_fields", i, field, source)
+		case !slices.Contains(optionalColumnsOf(rev), field):
+			return qerrors.NewBadUsagef("spec.unmapped_fields[%d] %q in %s is required and must be mapped", i, field, source)
+		}
+	}
+	return nil
+}
+
+// previewHolds reports whether no field handled by the manifest inherits a
 // column in preview that the create leaves unclaimed. Such a column is open
 // to the other fields at create time but not in the preview.
 func (b *instantiateBindings) previewHolds(preview map[string]api.RuleFieldColumnCandidatesSchema) bool {
@@ -81,11 +106,16 @@ func (b *instantiateBindings) previewHolds(preview map[string]api.RuleFieldColum
 	return true
 }
 
-// chosen reports whether the create maps or produces field itself.
-func (b *instantiateBindings) chosen(field string) bool {
+// hasExplicitBinding reports whether the create maps or produces field.
+func (b *instantiateBindings) hasExplicitBinding(field string) bool {
 	_, mapped := b.explicit[field]
 	_, produced := b.produced[field]
 	return mapped || produced
+}
+
+// chosen reports whether the manifest sets or excludes the field's binding.
+func (b *instantiateBindings) chosen(field string) bool {
+	return b.hasExplicitBinding(field) || slices.Contains(b.unmapped, field)
 }
 
 // claimed reports whether the create maps or produces a field to column.
@@ -103,14 +133,17 @@ func (b *instantiateBindings) claimed(column string) bool {
 	return false
 }
 
-// predicted is the preview's binding of field, and false when the preview
-// has none or the create claims the column it names.
+// predicted returns the preview's binding when it still applies to field.
 func (b *instantiateBindings) predicted(field string) (api.RuleFieldColumnCandidatesSchema, bool) {
 	item, ok := b.preview[field]
 	if !ok || b.chosen(field) {
 		return item, false
 	}
 	if item.Status == api.Bound && (item.BoundTo == nil || b.claimed(*item.BoundTo)) {
+		return item, false
+	}
+	// Excluding a field can resolve a collision on a shared candidate.
+	if item.Status == api.Ambiguous && len(b.unmapped) > 0 {
 		return item, false
 	}
 	return item, true
@@ -129,12 +162,19 @@ func (b *instantiateBindings) unbound() []api.RuleFieldBindingSchema {
 	return out
 }
 
-// auto is the column the preview binds each field the create leaves to the
-// server, where the preview binds one.
-func (b *instantiateBindings) auto() map[string]string {
+// auto returns the forecast automatic mappings. With exclusions, nil signals
+// that the resulting mapping cannot be used to identify an exact duplicate.
+func (b *instantiateBindings) auto(rev *rule_versions.RuleRevisionFull) map[string]string {
 	out := map[string]string{}
-	for field := range b.preview {
-		if item, ok := b.predicted(field); ok && item.Status == api.Bound && item.BoundTo != nil {
+	for _, field := range ruleMappedColumns(rev) {
+		if b.chosen(field) {
+			continue
+		}
+		item, ok := b.predicted(field)
+		if len(b.unmapped) > 0 && !ok {
+			return nil
+		}
+		if ok && item.Status == api.Bound {
 			out[field] = *item.BoundTo
 		}
 	}
@@ -157,6 +197,8 @@ func (b *instantiateBindings) confirmationEntries(rev *rule_versions.RuleRevisio
 		}
 		item, ok := b.predicted(field)
 		switch {
+		case slices.Contains(b.unmapped, field):
+			entries = append(entries, bindingEntry{field: field, note: "left unmapped"})
 		case !ok:
 			entries = append(entries, bindingEntry{field: field, note: "bound by the server"})
 		case item.Status == api.Bound && item.BoundTo != nil:

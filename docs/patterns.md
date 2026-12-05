@@ -146,11 +146,12 @@ qctl
 │                       pii-grants, privilege-audit, privilege-requests, profiling-jobs,
 │                       queue-messages, rule, rule-ignores, rule-review-policy, rule-reviews,
 │                       rule-revisions, rule-runs, rule-suggestions, rule-upgrades, rules,
-│                       slack-config, soft-deleted-tables, standard-field,
-│                       standard-field-suggestions, standard-fields, submission-statuses, table,
-│                       table-config, table-kind, table-kind-suggestions, table-kinds,
-│                       table-members, table-rule, table-rules, table-schema, table-series,
-│                       table-series-suggestion, tables, tables-overview, value-recommendations
+│                       sender-notes, skipped-total-lines, slack-config, soft-deleted-tables,
+│                       standard-field, standard-field-suggestions, standard-fields,
+│                       submission-statuses, table, table-config, table-kind,
+│                       table-kind-suggestions, table-kinds, table-members, table-rule,
+│                       table-rules, table-schema, table-series, table-series-suggestion,
+│                       tables, tables-overview, value-recommendations
 ├── guide               [topic]
 ├── info
 ├── inspect             composite-dry-run-job, deliverable, dry-run-job
@@ -554,12 +555,16 @@ Loading: `pkgmanifest.LoadBytes(data)` → check `APIVersion` + `Kind` → `pkgm
   (`GetRuleRevisionBindingPreview`, again with `upgraded_from` for an
   upgrade), then sends `column_mapping` as written: keys must name input or
   validates/corrects/enriches fields (exit 2 otherwise), and the server binds
-  every field left out (`internal/commands/apply/table_rule_bindings.go`
+  every field left out of `column_mapping`, `produced_fields` and
+  `unmapped_fields` (`internal/commands/apply/table_rule_bindings.go`
   renders the bindings, the local unbound refusal and the 422
   `RULE_FIELD_MAPPING_UNRESOLVED` candidates). `spec.column` is sugar for the
   one-required-field case: it expands to a full `column_mapping` before the
   confirmation prompt and is rejected outright for multi-field rules or
   alongside `column_mapping`.
+- `spec.unmapped_fields` is an instantiate-only list of optional rule fields
+  to leave unbound. The server skips automatic binding and predecessor
+  inheritance for those fields. Apply and diff reject the list in patch mode.
 - `spec.upgradedFrom` is an instantiate-only, apply-only dataset-rule UUID or
   `r-*` alias. `resolveUpgradeSource` resolves the alias in the active server
   scope, fetches the predecessor, validates the same dataset and rule family,
@@ -955,8 +960,9 @@ arg is a table id-or-name resolved with `datasets.Client.ResolveID`.
 - `-f` flag is `StringArrayVar` — accepts multiple files
 - Validates all files are `.py` before bootstrapping auth
 - Client file limit: 500,000 Unicode code points; server preflight also caps UTF-8 bytes at 500,000
-- Flags: `--force` (skip, rather than reject, a locked revision whose code changed), `--yes`, `--check`
+- Flags: `--force` (skip, rather than reject, a locked revision whose code changed), `--yes`, `--check`, `--status`
 - `--check`: `checkRuleFile` sends `submitRequest`'s body — the one `submitRuleFile` sends — to `CheckRuleVersion` (`POST rule-revisions/check`) and renders `api.RuleRevisionCheckResponseSchema` with `displayRulesCheckResult`. Errors go through `renderSubmitError`; `handleCheckError` (`internal/rule_versions/client.go`) turns 404/405 into exit 5 and prefixes a 422 with `submit would reject this file`.
+- `--status`: `runRuleFileStatus` in `internal/commands/submit/rule_status.go` sends `file_text` via `rule_versions.Client.RuleFileStatus`. The `POST rule-revisions/status` route uses `rule:list`. A successful report exits 1 when any status differs from `in_sync`.
 - Shows "Unchanged rule(s):" section for rules already at latest version
 - Phase 3 (revise & resubmit): request wrapper `rule_versions.RuleVersionSubmitRequest{FileText, Force, Verbose}`; `Verbose` is set when Bootstrap verbosity ≥ 1 and asks the backend for the full diff on a locked-revision conflict. The client returns `*rule_versions.VersionConflictError{Diff, Err}` only for a 422 `ERR_RULE_VERSION_CONFLICT` with a non-empty `detail.diff` (`errors.As` in the command; `Unwrap` preserves exit-code mapping).
 - Draft breadcrumbs: after a successful submit, `printReviewBreadcrumbs` looks up each added slug via `GetAllRuleRevisions(SearchQuery=<slug>, OnlyDefault=false)` and prints `Next: qctl review request <name> --release <release>` for revisions in `draft`. Every matching page is read; lookup failures remain best-effort and print nothing.
@@ -1244,12 +1250,12 @@ parallel-array response needs specialized alignment, annotations, and aliasing.
   into the struct. Flag name = wire (`form` tag) name with `_`→`-` and trailing `-` trimmed. Denylist:
   `full_values`, `oauth_session`, `alert_item_id`. `page`/`limit` default to 1/20; all others stay nil
   unless set. Adding a backend parameter yields a flag automatically — no hand-maintained mapping.
-  The denylist governs DERIVATION, not the flag set: `alert_item_id` is on it because oapi-codegen
-  emits its `int | str` union as a struct, which `KindForField` cannot derive, yet `--alert-item-id` is a flag on both
-  `get data` and `download data` — hand-registered by `internal/paramflags/alertitem.go` and put on
-  the wire by `datasets.WithAlertItemID`, a `RequestEditorFn` that appends the query parameter
-  (`internal/datasets/alert_item_filter.go`). `paramflags.AlertItemIDFilter` reads it back and
-  refuses it, exit 2, when it is non-positive or when `--is-bad-data` is absent.
+  Both `get data` and `download data` register `--alert-item-id` by hand because `KindForField`
+  cannot derive the `int | str` union struct. Each parameter builder sets the generated
+  `AlertItemID` union through its integer accessor. `paramflags.AlertItemIDFilter` rejects
+  non-positive IDs and requires `--is-bad-data` for shared tables. On an owned table,
+  `paramflags.CheckAlertItemOnCleanRows` looks up the alert before a clean-rows request and
+  requires `--is-bad-data` for blockers.
   `paramflags.ValidateDataFilterFlags` performs the matching pre-request check for every active
   generated quarantine-only option the current command exposes: `quarantine_hold`,
   `passes_validation_`, `awaiting_processing_`, `dataset_rule_ids_`, `include_dataset_rule_ids`,
