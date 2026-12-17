@@ -471,3 +471,96 @@ func TestTableSeriesApplyNotesMembersItRenamesThatAreNamedByName(t *testing.T) {
 		t.Errorf("stdout = %q", out.String())
 	}
 }
+
+// TestTableSeriesApplyKeepsTheOtherDatabaseRefusal: the 409
+// refuse_table_in_other_database_async raises (atlas
+// cettings/cettings/controllers/table_series_membership.py) on a member add
+// or move reaches the user with its table and series names, its loc and the
+// hint.
+func TestTableSeriesApplyKeepsTheOtherDatabaseRefusal(t *testing.T) {
+	for _, moving := range []bool{false, true} {
+		t.Run(map[bool]string{false: "add", true: "move"}[moving], func(t *testing.T) {
+			mock, path := seriesWriteSetup(t, "  members:\n    - table: 42\n      period_key: 2026-10\n")
+			target := table_series.Series{ID: uuid.MustParse(emptySeriesTestID), Name: "Monthly bordereau", Members: []table_series.Member{}}
+			old := table_series.Series{ID: uuid.MustParse(seriesTestID), Name: "Old series",
+				Members: []table_series.Member{{SeriesID: uuid.MustParse(seriesTestID), DatasetID: 42, PeriodKey: "2026-09"}}}
+			mock.RegisterHandler("GET", seriesTestPath, func(w http.ResponseWriter, _ *http.Request) {
+				items := []table_series.Series{target}
+				if moving {
+					items = append(items, old)
+				}
+				testutil.RespondJSON(w, http.StatusOK, items)
+			})
+			method, route, field := "POST", seriesTestPath+"/"+emptySeriesTestID+"/members", "dataset_id"
+			if moving {
+				method, route, field = "PATCH", seriesTestPath+"/"+seriesTestID+"/members/42", "series_id"
+			}
+			msg := "Table **Old series · Sep 2026** is in another destination or database than the tables of series " +
+				"**Monthly bordereau**. The tables of a series share one database."
+			mock.RegisterHandler(method, route, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusConflict, map[string]any{"detail": map[string]any{
+					"msg": msg, "title": "Error", "severity": "error", "error_code": "SERIES_TABLE_IN_OTHER_DATABASE",
+					"error_id": "req-1", "loc": []string{"body", field},
+				}})
+			})
+			_, err := runRoot(t, "apply", "-f", path, "--yes")
+			if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+				t.Fatalf("exit = %d, want %d; error = %v", code, qerrors.ExitBadUsage, err)
+			}
+			for _, want := range []string{
+				"Table Old series · Sep 2026 is in another destination or database than the tables of series Monthly bordereau. " +
+					"The tables of a series share one database.\nField: " + field + "\n(Code: SERIES_TABLE_IN_OTHER_DATABASE, ID: req-1)\n" +
+					"Hint: A table joins a series only in the destination and database of its undeleted tables;",
+				"`qctl get table <table> -o yaml` shows a table's spec.destination_id and spec.database_name",
+			} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error lacks %q:\n%v", want, err)
+				}
+			}
+			if got := seriesMutationRequests(mock); !reflect.DeepEqual(got, []string{method + " " + route}) {
+				t.Errorf("writes = %v", got)
+			}
+		})
+	}
+}
+
+// TestTableSeriesApplyReadOnlyTokenRefusal: the 403
+// refuse_read_only_token_write raises (atlas capi/capi/auth/permissions.py)
+// keeps its message and gets the login hint, and no organization-scope note,
+// which another 403 on the same write does get.
+func TestTableSeriesApplyReadOnlyTokenRefusal(t *testing.T) {
+	for _, tc := range []struct {
+		code, msg string
+		scoped    bool
+	}{
+		{"AUTH_ERR_TOKEN_READ_ONLY", "This token is read-only: it cannot change anything.", false},
+		{"AUTH_ERR_ORG_MISMATCH", "Bearer token is not authorized for this organization.", true},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			mock, path := seriesWriteSetup(t, "  members:\n    - table: 42\n      period_key: 2026-10\n")
+			target := table_series.Series{ID: uuid.MustParse(emptySeriesTestID), Name: "Monthly bordereau", Members: []table_series.Member{}}
+			mock.RegisterHandler("GET", seriesTestPath, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, []table_series.Series{target})
+			})
+			mock.RegisterHandler("POST", seriesTestPath+"/"+emptySeriesTestID+"/members", func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusForbidden, map[string]any{"detail": map[string]any{
+					"msg": tc.msg, "title": "Error", "severity": "error", "error_code": tc.code, "error_id": "req-1",
+				}})
+			})
+			_, err := runRoot(t, "apply", "-f", path, "--yes")
+			if code := qerrors.GetExitCode(err); code != qerrors.ExitUnauthorized {
+				t.Fatalf("exit = %d, want %d; error = %v", code, qerrors.ExitUnauthorized, err)
+			}
+			if want := tc.msg + "\n(Code: " + tc.code + ", ID: req-1)"; !strings.Contains(err.Error(), want) {
+				t.Errorf("error lacks %q:\n%v", want, err)
+			}
+			hint := "Hint: This login can only read. A change needs a full-access login: ask the user to run `qctl auth login`"
+			if got := strings.Contains(err.Error(), hint); got == tc.scoped {
+				t.Errorf("login hint present = %t:\n%v", got, err)
+			}
+			if got := strings.Contains(err.Error(), "Scoped to organization"); got != tc.scoped {
+				t.Errorf("scope note present = %t, want %t:\n%v", got, tc.scoped, err)
+			}
+		})
+	}
+}

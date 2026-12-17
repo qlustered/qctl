@@ -543,7 +543,7 @@ func stayedSummary(s api.SeriesPeriodStayedWithReplacedTableSchema) string {
 		n    int
 		what string
 	}{
-		{s.UnresolvedAlerts, "unresolved alerts (now resolved)"},
+		{s.UnresolvedAlerts, "unresolved blocker alerts (now resolved, except column findings)"},
 		{s.CommentThreads, "comment threads"},
 		{s.DataReviews, "data reviews"},
 		{s.DataActionReviews, "data action reviews"},

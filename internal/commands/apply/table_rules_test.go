@@ -3879,78 +3879,72 @@ spec:
 	}
 }
 
-// Clearing a declaration an enabled rule carries is refused before the
-// request, because the backend cannot land it: a linked table reading an
-// active dropped column gets a 409 at PATCH time, while an unreferenced drop
-// can pass its dry run but fail promotion and leave the candidate pending.
-// The latter is pinned backend-side by TestAClearedProducedFieldIsNotPromoted.
-func TestApplyTableRulePatch_ClearingAnEnabledLiveDeclarationIsRefused(t *testing.T) {
-	env, mock := setupTableRuleApplyEnv(t)
-	defer env.Cleanup()
-	defer mock.Close()
-	confirmYes(t)
-
+// splitNameRuleProducing is an enabled rule of splitNameRevision producing
+// first_name and last_name, with the bindings the server adds for them.
+func splitNameRuleProducing() dataset_rules.DatasetRuleDetail {
 	detail := sampleDatasetRuleDetailForApply()
-	detail.ProducedFields = &[]api.ProducedFieldResponseSchema{{
-		RuleFieldName:    "normalized",
-		DatasetFieldName: "normalized_email",
-		FieldSchema:      map[string]interface{}{"type": "String"},
-	}}
-	registerRuleDetailGet(mock, detail)
-	patched := false
-	mock.RegisterHandler("PATCH", "/api/orgs/"+testOrgID+"/datasets/1/dataset-rules/"+testTableRuleID,
-		func(w http.ResponseWriter, _ *http.Request) {
-			patched = true
-			testutil.RespondJSON(w, http.StatusOK, detail)
-		})
-
-	manifest := `
-apiVersion: qluster.ai/v1
-kind: TableRule
-metadata:
-  id: ` + testTableRuleID + `
-spec:
-  dataset_id: 1
-  produced_fields: []
-`
-	manifestPath := env.CreateFile("patch-drop.yaml", manifest)
-	_, err := execApply(t, manifestPath)
-	if err == nil {
-		t.Fatal("expected clearing a live declaration to be refused")
+	detail.ColumnMappingDict = map[string]string{"full_name": "name", "first_name": "customer_first", "last_name": "customer_last"}
+	detail.ProducedFields = &[]api.ProducedFieldResponseSchema{
+		{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "String", "args": []interface{}{64}}},
+		{RuleFieldName: "last_name", DatasetFieldName: "customer_last", FieldSchema: map[string]interface{}{"type": "String"}},
 	}
-	if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
-		t.Errorf("exit code = %d, want %d (client-side rejection)", code, qerrors.ExitBadUsage)
-	}
-	if patched {
-		t.Error("the refusal must happen before the request, not after it")
-	}
-	if !strings.Contains(err.Error(), "normalized") {
-		t.Errorf("the error must name the output field being dropped, got: %v", err)
-	}
+	return detail
 }
 
-// A paused rule takes Atlas's direct replacement path, so an explicit clear
-// is sent as [] instead of being mistaken for either an absent key or the
-// promotion dead end an enabled rule would enter.
-func TestApplyTableRulePatch_PausedRuleSendsExplicitProducedFieldsClear(t *testing.T) {
+// producedPatch is a TableRule patch setting spec.produced_fields, and the
+// server it is applied against.
+type producedPatch struct {
+	detail dataset_rules.DatasetRuleDetail
+	// rev answers the rule-revision fetch; nil registers no route, so a fetch
+	// fails the apply.
+	rev *api.RuleRevisionFullSchema
+	// applied is table 1's applied schema, column to is_deleted; nil
+	// registers no route, so a read fails the apply.
+	applied map[string]bool
+	// producedFields is the YAML after `produced_fields:`.
+	producedFields string
+	args           []string
+}
+
+// registerAppliedSchema answers table datasetID's migration details with an
+// applied schema holding columns, each mapped to its is_deleted.
+func registerAppliedSchema(mock *testutil.MockAPIServer, datasetID int, columns map[string]bool) {
+	fields := map[string]api.FieldMigrationInfo{}
+	for name, deleted := range columns {
+		isDeleted := deleted
+		fields[name] = api.FieldMigrationInfo{Current: &api.FieldDatabaseDetailDict{IsDeleted: &isDeleted}}
+	}
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/"+strconv.Itoa(datasetID)+"/migration-details",
+		func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, api.MigrationDetailResponse{DatasetID: datasetID, Fields: fields})
+		})
+}
+
+// applyProducedFieldPatch applies p and returns the output and the PATCH body
+// it sent.
+func applyProducedFieldPatch(t *testing.T, p producedPatch) (string, string) {
+	t.Helper()
 	env, mock := setupTableRuleApplyEnv(t)
 	defer env.Cleanup()
 	defer mock.Close()
 	confirmYes(t)
 
-	detail := sampleDatasetRuleDetailForApply()
-	detail.State = api.DatasetRuleStateDisabled
-	detail.ProducedFields = &[]api.ProducedFieldResponseSchema{{
-		RuleFieldName:    "normalized",
-		DatasetFieldName: "normalized_email",
-		FieldSchema:      map[string]interface{}{"type": "String"},
-	}}
-	registerRuleDetailGet(mock, detail)
+	registerRuleDetailGet(mock, p.detail)
+	if p.rev != nil {
+		rev := *p.rev
+		mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/rule-revisions/"+testRuleRevID+"/details",
+			func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, rev)
+			})
+	}
+	if p.applied != nil {
+		registerAppliedSchema(mock, 1, p.applied)
+	}
 	var rawBody []byte
 	mock.RegisterHandler("PATCH", "/api/orgs/"+testOrgID+"/datasets/1/dataset-rules/"+testTableRuleID,
 		func(w http.ResponseWriter, r *http.Request) {
 			rawBody, _ = io.ReadAll(r.Body)
-			testutil.RespondJSON(w, http.StatusOK, detail)
+			testutil.RespondJSON(w, http.StatusOK, p.detail)
 		})
 
 	manifest := `
@@ -3960,15 +3954,178 @@ metadata:
   id: ` + testTableRuleID + `
 spec:
   dataset_id: 1
-  produced_fields: []
-`
-	manifestPath := env.CreateFile("patch-paused-clear.yaml", manifest)
-	if _, err := execApply(t, manifestPath); err != nil {
-		t.Fatalf("expected paused-rule clear to apply, got: %v", err)
+  produced_fields:` + p.producedFields
+	out, err := execApply(t, env.CreateFile("patch-produced.yaml", manifest), p.args...)
+	if code := qerrors.GetExitCode(err); code != 0 {
+		t.Fatalf("exit code = %d (%v), want 0", code, err)
 	}
+	if len(rawBody) == 0 {
+		t.Fatal("the PATCH was never sent")
+	}
+	return out, strings.TrimSpace(string(rawBody))
+}
 
-	if got, want := strings.TrimSpace(string(rawBody)), `{"produced_fields":[]}`; got != want {
-		t.Errorf("patch body = %s, want exactly %s", got, want)
+// assertProducedColumnsBlock fails unless the confirmation's "Produced
+// columns:" block holds every want line.
+func assertProducedColumnsBlock(t *testing.T, out string, want ...string) {
+	t.Helper()
+	_, block, ok := strings.Cut(out, "Produced columns:\n")
+	if !ok {
+		t.Fatalf("no \"Produced columns:\" block in:\n%s", out)
+	}
+	block, _, _ = strings.Cut(block, "\n\n")
+	for _, w := range want {
+		if !strings.Contains(block, w) {
+			t.Errorf("missing %q in the produced-columns block:\n%s", w, block)
+		}
+	}
+}
+
+// keepFirstNameYAML keeps splitNameRuleProducing's first_name declaration
+// and drops last_name.
+const keepFirstNameYAML = `
+    - rule_field_name: first_name
+      dataset_field_name: customer_first
+`
+
+// Dropping an enrichment output an enabled rule neither reads nor corrects is
+// sent, and the confirmation says the column is soft-deleted, the rule and
+// every other enabled rule reading it disabled.
+func TestApplyTableRulePatch_DroppingAnEnrichmentOutputIsSentAndExplained(t *testing.T) {
+	rev := splitNameRevision()
+	out, body := applyProducedFieldPatch(t, producedPatch{
+		detail: splitNameRuleProducing(), rev: &rev, producedFields: keepFirstNameYAML,
+		applied: map[string]bool{"customer_first": false, "customer_last": false},
+	})
+	want := `{"produced_fields":[{"rule_field_name":"first_name","dataset_field_name":"customer_first","field_schema":{"args":[64],"type":"String"}}]}`
+	if body != want {
+		t.Errorf("patch body = %s, want exactly %s", body, want)
+	}
+	assertProducedColumnsBlock(t, out,
+		"soft-deleted : customer_last when the table's draft migration is applied",
+		"rule         : disabled once the migration is applied",
+		"other rules  : every enabled rule whose mapping or row filter names a soft-deleted column is disabled",
+		"'qctl get alerts --table-id 1 --issue-type needs_review_migration' finds it")
+	if n := strings.Count(out, "Produced columns:"); n != 1 {
+		t.Errorf("the block is printed %d times, want once", n)
+	}
+}
+
+// Under --yes there is no confirmation, so the block follows the outcome
+// instead, once.
+func TestApplyTableRulePatch_YesPrintsTheEffectsAfterTheOutcome(t *testing.T) {
+	rev := splitNameRevision()
+	out, _ := applyProducedFieldPatch(t, producedPatch{
+		detail: splitNameRuleProducing(), rev: &rev, producedFields: keepFirstNameYAML,
+		applied: map[string]bool{"customer_first": false, "customer_last": false}, args: []string{"--yes"},
+	})
+	if n := strings.Count(out, "Produced columns:"); n != 1 {
+		t.Fatalf("the block is printed %d times, want once:\n%s", n, out)
+	}
+	if strings.Index(out, "Table rule updated") > strings.Index(out, "Produced columns:") {
+		t.Errorf("the block must follow the outcome:\n%s", out)
+	}
+	assertProducedColumnsBlock(t, out, "soft-deleted : customer_last", "rule         : disabled")
+}
+
+// A column the applied schema lacks is only in the draft migration -- a
+// pending_validation rule's right after instantiate -- so the drop removes it
+// from there and the rule has no consequence.
+func TestApplyTableRulePatch_DroppingADraftOnlyColumnRemovesItFromTheDraft(t *testing.T) {
+	rev := splitNameRevision()
+	detail := splitNameRuleProducing()
+	detail.State = api.DatasetRuleStatePendingValidation
+	out, body := applyProducedFieldPatch(t, producedPatch{
+		detail: detail, rev: &rev, producedFields: keepFirstNameYAML, applied: map[string]bool{},
+	})
+	if !strings.Contains(body, `"produced_fields":[{"rule_field_name":"first_name"`) {
+		t.Errorf("patch body = %s, want the drop sent", body)
+	}
+	assertProducedColumnsBlock(t, out, "removed      : customer_last from the table's draft migration")
+	for _, unwanted := range []string{"soft-deleted", "rule         :", "other rules"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("unexpected %q for a draft-only column:\n%s", unwanted, out)
+		}
+	}
+}
+
+// Clearing an output the revision corrects -- and so reads -- is sent, and the
+// confirmation says the promotion will be refused.
+func TestApplyTableRulePatch_ClearingACorrectedOutputIsSentAndExplained(t *testing.T) {
+	rev := splitNameRevision()
+	rev.CorrectsColumns = []string{"full_name_fixed"}
+	detail := sampleDatasetRuleDetailForApply()
+	detail.ColumnMappingDict = map[string]string{"full_name": "name", "full_name_fixed": "name_fixed"}
+	detail.ProducedFields = &[]api.ProducedFieldResponseSchema{{
+		RuleFieldName:    "full_name_fixed",
+		DatasetFieldName: "name_fixed",
+		FieldSchema:      map[string]interface{}{"type": "String"},
+	}}
+
+	out, body := applyProducedFieldPatch(t, producedPatch{
+		detail: detail, rev: &rev, producedFields: " []\n", applied: map[string]bool{"name_fixed": false},
+	})
+	if body != `{"produced_fields":[]}` {
+		t.Errorf("patch body = %s, want exactly {\"produced_fields\":[]}", body)
+	}
+	assertProducedColumnsBlock(t, out,
+		"soft-deleted : name_fixed",
+		"rule         : promotion refused once the migration is applied",
+		"the rule is disabled for reading a hidden column")
+}
+
+// Retyping an output an enabled rule writes is sent, and the confirmation
+// names the column without a rule consequence. No column is dropped, so the
+// table's schema is not read.
+func TestApplyTableRulePatch_RetypingAnOutputIsSent(t *testing.T) {
+	rev := splitNameRevision()
+	out, body := applyProducedFieldPatch(t, producedPatch{detail: splitNameRuleProducing(), rev: &rev, producedFields: `
+    - rule_field_name: first_name
+      dataset_field_name: customer_first
+      field_schema:
+        type: Text
+    - rule_field_name: last_name
+      dataset_field_name: customer_last
+      field_schema:
+        type: String
+`})
+	want := `{"produced_fields":[` +
+		`{"rule_field_name":"first_name","dataset_field_name":"customer_first","field_schema":{"type":"Text"}},` +
+		`{"rule_field_name":"last_name","dataset_field_name":"customer_last","field_schema":{"type":"String"}}]}`
+	if body != want {
+		t.Errorf("patch body = %s, want exactly %s", body, want)
+	}
+	assertProducedColumnsBlock(t, out, "retyped      : customer_first")
+	if strings.Contains(out, "soft-deleted") || strings.Contains(out, "rule         :") {
+		t.Errorf("a retype hides nothing, got:\n%s", out)
+	}
+}
+
+// A paused rule takes Atlas's direct replacement path, so an explicit clear
+// is sent as [] rather than mistaken for an absent key, the confirmation
+// claims no candidate consequence, and no rule revision is fetched for it.
+func TestApplyTableRulePatch_PausedRuleSendsExplicitProducedFieldsClear(t *testing.T) {
+	detail := sampleDatasetRuleDetailForApply()
+	detail.State = api.DatasetRuleStateDisabled
+	detail.ColumnMappingDict = map[string]string{"full_name": "name", "first_name": "customer_first"}
+	detail.ProducedFields = &[]api.ProducedFieldResponseSchema{{
+		RuleFieldName:    "first_name",
+		DatasetFieldName: "customer_first",
+		FieldSchema:      map[string]interface{}{"type": "String"},
+	}}
+
+	out, body := applyProducedFieldPatch(t, producedPatch{
+		detail: detail, producedFields: " []\n", applied: map[string]bool{"customer_first": false},
+	})
+	if body != `{"produced_fields":[]}` {
+		t.Errorf("patch body = %s, want exactly {\"produced_fields\":[]}", body)
+	}
+	assertProducedColumnsBlock(t, out,
+		"soft-deleted : customer_first",
+		"rule         : stays paused",
+		"next         : apply the table's draft migration from its review alert")
+	if strings.Contains(out, "candidate") || strings.Contains(out, "promotion") {
+		t.Errorf("a paused rule takes no candidate path, got:\n%s", out)
 	}
 }
 

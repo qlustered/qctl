@@ -289,6 +289,51 @@ func TestTableSchemaColumnFieldsMatchTheManifest(t *testing.T) {
 	}
 }
 
+// TestTableSchemaSpecFieldsMatchTheManifest keeps `qctl explain table-schema`
+// in step with the spec keys and the column_deletions entry keys
+// `qctl apply -f` parses.
+func TestTableSchemaSpecFieldsMatchTheManifest(t *testing.T) {
+	var spec []schema.FieldInfo
+	for _, f := range tableSchemaManifestSchema.Fields {
+		if f.Name == "spec" {
+			for _, p := range f.Properties {
+				if !strings.Contains(p.Name, ".") {
+					spec = append(spec, p)
+				}
+			}
+		}
+	}
+	for _, tc := range []struct {
+		path   string
+		fields []schema.FieldInfo
+		decode any
+	}{
+		{"spec", spec, datasets.TableSchemaSpec{}},
+		{"spec.column_deletions.<column>", tableSchemaColumnDeletionFields, datasets.ColumnDeletionDecision{}},
+	} {
+		var want []string
+		rt := reflect.TypeOf(tc.decode)
+		for i := 0; i < rt.NumField(); i++ {
+			if key, _, _ := strings.Cut(rt.Field(i).Tag.Get("yaml"), ","); key != "" && key != "-" {
+				want = append(want, key)
+			}
+		}
+		got := make([]string, 0, len(tc.fields))
+		for _, f := range tc.fields {
+			got = append(got, f.Name)
+		}
+		sort.Strings(want)
+		sort.Strings(got)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("explain table-schema.%s documents %v, but %s decodes %v", tc.path, got, rt, want)
+		}
+	}
+	nested, err := findManifestField(tableSchemaManifestSchema, "spec.column_deletions.<column>")
+	if err != nil || !reflect.DeepEqual(nested.Properties, tableSchemaColumnDeletionFields) {
+		t.Errorf("spec.column_deletions.<column> does not drill into its entry's fields: %v", err)
+	}
+}
+
 // TestDeliverableSpecFieldsMatchTheManifest keeps `qctl explain deliverable`
 // in step with the spec keys `qctl apply -f` decodes, down to a sheet's
 // columns and row order.

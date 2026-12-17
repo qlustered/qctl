@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,6 +124,31 @@ func TestStrictUnmarshalRejectsNullStringListElements(t *testing.T) {
 		if got.Spec.NullValues == nil || len(*got.Spec.NullValues) == 0 || (*got.Spec.NullValues)[0] != "NULL" {
 			t.Errorf("null_values = %#v, want literal NULL", got.Spec.NullValues)
 		}
+	}
+}
+
+// yaml.v3 drops a null element of a struct list, so a YAML [null] would
+// decode as an empty list.
+func TestStrictUnmarshalRejectsNullStructListElements(t *testing.T) {
+	type item struct {
+		Label string `yaml:"label" json:"label"`
+	}
+	type document struct {
+		Spec struct {
+			Items    *[]item `yaml:"items" json:"items"`
+			Pointers []*item `yaml:"pointers" json:"pointers"`
+		} `yaml:"spec" json:"spec"`
+	}
+	for _, data := range []string{"spec:\n  items: [null]\n", "spec:\n  items:\n    - label: a\n    - ~\n"} {
+		var got document
+		err := StrictUnmarshal([]byte(data), &got)
+		if err == nil || !strings.Contains(err.Error(), "spec.items[") || !strings.Contains(err.Error(), "list of objects") {
+			t.Errorf("StrictUnmarshal(%q) error = %v, want a null element refusal", data, err)
+		}
+	}
+	var got document
+	if err := StrictUnmarshal([]byte("spec:\n  pointers: [null]\n"), &got); err != nil || len(got.Spec.Pointers) != 1 {
+		t.Errorf("a null element of a pointer list: %v, %v; want it kept", err, got.Spec.Pointers)
 	}
 }
 
@@ -832,5 +858,53 @@ func TestLoadBytes_TableRuleStillRefusesUnknownMetadataKeys(t *testing.T) {
 	data := "apiVersion: qluster.ai/v1\nkind: TableRule\nmetadata:\n  instance_name: email_check\n  bogus: x\nspec:\n  dataset_id: 8\n"
 	if _, err := LoadBytes([]byte(data)); err == nil || !strings.Contains(err.Error(), "bogus: unknown field") {
 		t.Errorf("TableRule metadata.bogus: err = %v, want the unknown-field error", err)
+	}
+}
+
+// metadata.code is a BusinessUnit's identity, so a BusinessUnit document
+// carries it through the envelope, in YAML and in JSON alike, and Ref names
+// the document by it.
+func TestLoadBytes_BusinessUnitAcceptsMetadataCode(t *testing.T) {
+	for name, data := range map[string]string{
+		"yaml": "apiVersion: qluster.ai/v1\nkind: BusinessUnit\nmetadata:\n  code: MAR\nspec:\n  name: Marine\n",
+		"json": `{"apiVersion":"qluster.ai/v1","kind":"BusinessUnit","metadata":{"code":"MAR"},"spec":{"name":"Marine"}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, err := LoadBytes([]byte(data))
+			if err != nil {
+				t.Fatalf("BusinessUnit with metadata.code refused: %v", err)
+			}
+			if m.Metadata.Code != "MAR" || m.Metadata.Ref() != "MAR" {
+				t.Errorf("Metadata.Code = %q, Ref() = %q, want MAR", m.Metadata.Code, m.Metadata.Ref())
+			}
+		})
+	}
+}
+
+// A BusinessUnit without metadata.code is refused, whatever else its
+// metadata names.
+func TestLoadBytes_BusinessUnitRequiresMetadataCode(t *testing.T) {
+	_, err := LoadBytes([]byte("apiVersion: qluster.ai/v1\nkind: BusinessUnit\nmetadata:\n  name: Marine\nspec:\n  name: Marine\n"))
+	var validation *ValidationError
+	if !errors.As(err, &validation) || validation.Field != "metadata.code" {
+		t.Errorf("err = %v, want the metadata.code validation error", err)
+	}
+}
+
+// Every other kind refuses metadata.code with the error any unknown metadata
+// key gets, and a BusinessUnit refuses TableRule's instance_name.
+func TestLoadBytes_MetadataCodeAndInstanceNameStayWithTheirKinds(t *testing.T) {
+	for name, tc := range map[string]struct{ data, want string }{
+		"table code":          {"apiVersion: qluster.ai/v1\nkind: Table\nmetadata:\n  name: orders\n  code: MAR\nspec: {}\n", "code: unknown field"},
+		"table-rule code":     {"apiVersion: qluster.ai/v1\nkind: TableRule\nmetadata:\n  instance_name: x\n  code: MAR\nspec: {}\n", "code: unknown field"},
+		"business-unit inst.": {"apiVersion: qluster.ai/v1\nkind: BusinessUnit\nmetadata:\n  code: MAR\n  instance_name: x\nspec: {}\n", "instance_name: unknown field"},
+		"table code json":     {`{"apiVersion":"qluster.ai/v1","kind":"Table","metadata":{"name":"orders","code":"MAR"},"spec":{}}`, `unknown JSON field "code" at $.metadata`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := LoadBytes([]byte(tc.data))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want it to contain %q", err, tc.want)
+			}
+		})
 	}
 }

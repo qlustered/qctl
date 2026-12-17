@@ -80,6 +80,14 @@ type PreloadCheckFindingInfo struct {
 	PresentKeyCount      *int     `yaml:"present_key_count,omitempty" json:"present_key_count,omitempty"`
 }
 
+// ColumnsNoLongerSentInfo is what drop_columns_no_longer_sent recorded on a
+// preload_check_held alert: the columns dropped and the dataset rules it
+// disabled because they read them.
+type ColumnsNoLongerSentInfo struct {
+	Columns                []string `yaml:"columns" json:"columns"`
+	DisabledDatasetRuleIDs []string `yaml:"disabled_dataset_rule_ids" json:"disabled_dataset_rule_ids"`
+}
+
 // AlertBodyInfo holds selected alert body fields.
 type AlertBodyInfo struct {
 	// DeclaredSeverity is the severity the RULE gave this issue, not its own
@@ -138,14 +146,34 @@ type AlertBodyInfo struct {
 	// about a preload_check_held or series_file_routing alert, or why nobody
 	// was asked; OfferedPeriodKeys are the periods a series_file_routing
 	// alert's question offered. RemovedRowCount is how many rows loading a
-	// preload_check_held alert's file would remove, and SentToPeriodKey the
-	// period send_held_file_to_period sent it to.
-	Findings          []PreloadCheckFindingInfo `yaml:"findings,omitempty" json:"findings,omitempty"`
-	AskedUserID       string                    `yaml:"asked_user_id,omitempty" json:"asked_user_id,omitempty"`
-	NotAskedReason    string                    `yaml:"not_asked_reason,omitempty" json:"not_asked_reason,omitempty"`
-	OfferedPeriodKeys []string                  `yaml:"offered_period_keys,omitempty" json:"offered_period_keys,omitempty"`
-	RemovedRowCount   *int                      `yaml:"removed_row_count,omitempty" json:"removed_row_count,omitempty"`
-	SentToPeriodKey   string                    `yaml:"sent_to_period_key,omitempty" json:"sent_to_period_key,omitempty"`
+	// preload_check_held alert's file would remove, SentToPeriodKey the
+	// period send_held_file_to_period sent it to, and ColumnsNoLongerSent
+	// what drop_columns_no_longer_sent recorded.
+	Findings            []PreloadCheckFindingInfo `yaml:"findings,omitempty" json:"findings,omitempty"`
+	AskedUserID         string                    `yaml:"asked_user_id,omitempty" json:"asked_user_id,omitempty"`
+	NotAskedReason      string                    `yaml:"not_asked_reason,omitempty" json:"not_asked_reason,omitempty"`
+	OfferedPeriodKeys   []string                  `yaml:"offered_period_keys,omitempty" json:"offered_period_keys,omitempty"`
+	RemovedRowCount     *int                      `yaml:"removed_row_count,omitempty" json:"removed_row_count,omitempty"`
+	SentToPeriodKey     string                    `yaml:"sent_to_period_key,omitempty" json:"sent_to_period_key,omitempty"`
+	ColumnsNoLongerSent *ColumnsNoLongerSentInfo  `yaml:"columns_no_longer_sent,omitempty" json:"columns_no_longer_sent,omitempty"`
+	// Source, Provenance, DroppedColumns, Files and FileCount are a
+	// dropped_column_data alert's: what drops its columns, who added that
+	// entry or deleted the column (nil when not recorded), each column's
+	// totals, the latest files, newest first, and how many files dropped
+	// data. Acknowledged, StoppedIgnoring, RestoreRequested and Unhidden are
+	// its past decisions.
+	Source           *DroppedColumnSourceInfo           `yaml:"source,omitempty" json:"source,omitempty"`
+	Provenance       *IgnoreEntryProvenanceInfo         `yaml:"provenance,omitempty" json:"provenance,omitempty"`
+	DroppedColumns   map[string]DroppedColumnTotalsInfo `yaml:"dropped_columns,omitempty" json:"dropped_columns,omitempty"`
+	Files            []DroppedColumnFileInfo            `yaml:"files,omitempty" json:"files,omitempty"`
+	FileCount        *int                               `yaml:"file_count,omitempty" json:"file_count,omitempty"`
+	Acknowledged     *DroppedColumnDecisionInfo         `yaml:"acknowledged,omitempty" json:"acknowledged,omitempty"`
+	StoppedIgnoring  *DroppedColumnDecisionInfo         `yaml:"stopped_ignoring,omitempty" json:"stopped_ignoring,omitempty"`
+	RestoreRequested *DroppedColumnDecisionInfo         `yaml:"restore_requested,omitempty" json:"restore_requested,omitempty"`
+	Unhidden         *DroppedColumnDecisionInfo         `yaml:"unhidden,omitempty" json:"unhidden,omitempty"`
+	// HeaderCellFailures are the header cells a header_cell_not_found
+	// alert's file could not be read for, in the body's order.
+	HeaderCellFailures []HeaderCellFailureInfo `yaml:"header_cell_failures,omitempty" json:"header_cell_failures,omitempty"`
 }
 
 // AlertSpec defines the specification/details of an alert
@@ -744,6 +772,9 @@ func populateBodyCollections(info *AlertBodyInfo, body *api.AlertBodySchema) boo
 		info.OfferedPeriodKeys = always.OfferedPeriodKeys
 		info.RemovedRowCount = always.RemovedRowCount
 		info.SentToPeriodKey = always.SentToPeriodKey
+		info.ColumnsNoLongerSent = always.ColumnsNoLongerSent
+		copyDroppedColumnBody(info, always)
+		info.HeaderCellFailures = always.HeaderCellFailures
 		hasContent = true
 	}
 	if body.DuplicatesHeaders != nil && len(*body.DuplicatesHeaders) > 0 {
@@ -772,7 +803,10 @@ func defaultTierBody(body *api.AlertBodySchema) *AlertBodyInfo {
 	hasReason := populateReasonBody(&info, body)
 	hasConflict := populateConflictBody(&info, body)
 	hasHeld := populateHeldFileBody(&info, body)
-	if info.RelatedAlertIDs == nil && info.PrefixCandidates == nil && !hasReason && !hasConflict && !hasHeld {
+	hasDropped := populateDroppedColumnBody(&info, body)
+	info.HeaderCellFailures = headerCellFailuresOf(body)
+	if info.RelatedAlertIDs == nil && info.PrefixCandidates == nil && !hasReason && !hasConflict && !hasHeld && !hasDropped &&
+		info.HeaderCellFailures == nil {
 		return nil
 	}
 	return &info
@@ -819,13 +853,30 @@ func populateHeldFileBody(info *AlertBodyInfo, body *api.AlertBodySchema) bool {
 	if body.SentToPeriodKey != nil {
 		info.SentToPeriodKey = *body.SentToPeriodKey
 	}
+	info.ColumnsNoLongerSent = ColumnsNoLongerSentOf(body)
 	return hasHeldFileBody(info)
 }
 
 // hasHeldFileBody reports whether populateHeldFileBody set any field of info.
 func hasHeldFileBody(info *AlertBodyInfo) bool {
 	return info.FromAddress != "" || info.ReceivedAt != "" || info.Findings != nil || info.AskedUserID != "" || info.NotAskedReason != "" || info.OfferedPeriodKeys != nil ||
-		info.RemovedRowCount != nil || info.SentToPeriodKey != ""
+		info.RemovedRowCount != nil || info.SentToPeriodKey != "" || info.ColumnsNoLongerSent != nil
+}
+
+// ColumnsNoLongerSentOf copies body.columns_no_longer_sent, nil when body is
+// nil or does not carry it.
+func ColumnsNoLongerSentOf(body *api.AlertBodySchema) *ColumnsNoLongerSentInfo {
+	if body == nil || body.ColumnsNoLongerSent == nil {
+		return nil
+	}
+	info := &ColumnsNoLongerSentInfo{
+		Columns:                append([]string{}, body.ColumnsNoLongerSent.Columns...),
+		DisabledDatasetRuleIDs: make([]string, 0, len(body.ColumnsNoLongerSent.DisabledDatasetRuleIds)),
+	}
+	for _, id := range body.ColumnsNoLongerSent.DisabledDatasetRuleIds {
+		info.DisabledDatasetRuleIDs = append(info.DisabledDatasetRuleIDs, id.String())
+	}
+	return info
 }
 
 func preloadCheckFindingInfo(f api.PreloadCheckFinding) PreloadCheckFindingInfo {

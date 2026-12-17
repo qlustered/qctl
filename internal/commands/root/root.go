@@ -12,6 +12,7 @@ import (
 	"github.com/qlustered/qctl/internal/commands/api_resources"
 	"github.com/qlustered/qctl/internal/commands/apply"
 	"github.com/qlustered/qctl/internal/commands/auth"
+	"github.com/qlustered/qctl/internal/commands/business_unit"
 	"github.com/qlustered/qctl/internal/commands/cache"
 	"github.com/qlustered/qctl/internal/commands/change_proposal"
 	"github.com/qlustered/qctl/internal/commands/comment_thread"
@@ -21,6 +22,7 @@ import (
 	"github.com/qlustered/qctl/internal/commands/create"
 	"github.com/qlustered/qctl/internal/commands/data_review"
 	"github.com/qlustered/qctl/internal/commands/delete"
+	"github.com/qlustered/qctl/internal/commands/deleted_column"
 	"github.com/qlustered/qctl/internal/commands/deliverable"
 	"github.com/qlustered/qctl/internal/commands/deliverable_run"
 	"github.com/qlustered/qctl/internal/commands/describe"
@@ -286,6 +288,7 @@ func init() {
 	rootCmd.AddCommand(deliverable_run.NewCommand())
 	rootCmd.AddCommand(comment_thread.NewCommand())
 	rootCmd.AddCommand(suggestion.NewCommand())
+	rootCmd.AddCommand(deleted_column.NewCommand())
 	rootCmd.AddCommand(alert.NewCommand())
 	rootCmd.AddCommand(notification.NewCommand())
 	rootCmd.AddCommand(slack.NewCommand())
@@ -303,6 +306,7 @@ func init() {
 	rootCmd.AddCommand(duplicate_group.NewCommand())
 	rootCmd.AddCommand(reveal.NewCommand())
 	rootCmd.AddCommand(change_proposal.NewCommand())
+	rootCmd.AddCommand(business_unit.NewCommand())
 
 	// `help` is a command node like any other, so it must carry an annotation
 	// too; newHelpCommand sets it. Registering our own is what keeps `qctl

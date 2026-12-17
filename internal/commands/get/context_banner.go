@@ -14,10 +14,14 @@ import (
 	"golang.org/x/term"
 )
 
+// wideFormat is the -o value of a table with every column.
+const wideFormat = "wide"
+
 // printContextBanner writes "Context: X | Org: Y" to stderr when format is
-// table AND stdout is a TTY. No-op otherwise (piped output stays clean).
+// table or wide AND stdout is a TTY. No-op otherwise (piped output stays
+// clean).
 func printContextBanner(cmd *cobra.Command, ctx *cmdutil.CommandContext) {
-	if !isTableFormat(cmd) || !stdoutIsTTY(cmd) {
+	if format, _ := cmd.Flags().GetString("output"); (!isTableFormat(cmd) && format != wideFormat) || !stdoutIsTTY(cmd) {
 		return
 	}
 	fmt.Fprintf(cmd.ErrOrStderr(), "Context: %s | Org: %s\n\n",

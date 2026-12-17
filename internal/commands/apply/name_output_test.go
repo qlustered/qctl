@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/backup_settings"
+	"github.com/qlustered/qctl/internal/business_units"
 	"github.com/qlustered/qctl/internal/cloud_sources"
 	"github.com/qlustered/qctl/internal/dataset_kinds"
 	"github.com/qlustered/qctl/internal/datasets"
@@ -67,6 +68,9 @@ func TestApplyNamePrintsEveryKindInFileOrder(t *testing.T) {
 	respond("GET", "/table-series/"+id.String(), http.StatusOK, table_series.Series{ID: id, Name: "Monthly"})
 	respond("GET", "/deliverables", http.StatusOK, map[string]any{"results": []any{}, "total_rows": 0})
 	respond("POST", "/deliverables", http.StatusOK, deliverables.Deliverable{ID: id, Slug: "report", Name: "Report", FilenamePattern: "report.xlsx"})
+	unit := business_units.Unit{ID: id, Code: "MAR", Name: "Marine", OrganizationID: uuid.MustParse(testOrgID)}
+	respond("GET", "/business-units", http.StatusOK, business_units.Page{Results: []business_units.Unit{}, TotalRows: testutil.IntPtr(0)})
+	respond("POST", "/business-units", http.StatusCreated, unit)
 
 	cases := []struct{ kind, document, name string }{
 		{"Table", tableDoc("orders"), "table/1"},
@@ -85,6 +89,7 @@ func TestApplyNamePrintsEveryKindInFileOrder(t *testing.T) {
 		{"TableKind", "metadata: {slug: orders}\nspec: {name: Orders, standard_fields: []}\n", "table-kind/" + id.String()},
 		{"TableSeries", "metadata: {name: Monthly}\nspec: {members: []}\n", "table-series/" + id.String()},
 		{"Deliverable", "metadata: {slug: report}\nspec: {name: Report, filename_pattern: report.xlsx}\n", "deliverable/" + id.String()},
+		{"BusinessUnit", "metadata: {code: MAR}\nspec: {name: Marine}\n", "business-unit/" + id.String()},
 	}
 	var kinds, documents, names []string
 	for _, tc := range cases {
@@ -110,7 +115,7 @@ func TestApplyNamePrintsEveryKindInFileOrder(t *testing.T) {
 	if want := strings.Join(names, "\n") + "\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
-	if !strings.Contains(stderr, "16 documents: 16 succeeded") || !strings.Contains(stderr, "created") {
+	if !strings.Contains(stderr, "17 documents: 17 succeeded") || !strings.Contains(stderr, "created") {
 		t.Errorf("stderr lacks the results and summary: %s", stderr)
 	}
 	if gets := countRequests(mock, "/rule-revisions/"+testRuleID+"/details"); gets != 1 {
@@ -136,6 +141,7 @@ func TestApplyNamePrintsEveryKindInFileOrder(t *testing.T) {
 	respond("GET", "/table-series", http.StatusOK, []table_series.Series{{ID: id, Name: "Monthly"}})
 	respond("GET", "/deliverables", http.StatusOK, map[string]any{"results": []any{map[string]any{"id": id, "slug": "report"}}, "total_rows": 1})
 	respond("GET", "/deliverables/"+id.String(), http.StatusOK, deliverables.Deliverable{ID: id, Slug: "report", Name: "Report", FilenamePattern: "report.xlsx"})
+	respond("GET", "/business-units", http.StatusOK, business_units.Page{Results: []business_units.Unit{unit}, TotalRows: testutil.IntPtr(1)})
 	registerRuleDetailGet(mock, sampleDatasetRuleDetailForApply())
 	unchanged := append([]string{}, documents[12:]...)
 	unchanged = append(unchanged, "apiVersion: qluster.ai/v1\nkind: Rule\nmetadata: {id: "+testRuleID+"}\nspec: {}\n",
@@ -144,7 +150,7 @@ func TestApplyNamePrintsEveryKindInFileOrder(t *testing.T) {
 	wanted = append(wanted, "rule/"+testRuleID, "table-rule/"+testTableRuleID)
 	before := len(mock.Requests())
 	stdout, stderr, err = execApplyStreams(t, env.CreateFile("unchanged.yaml", strings.Join(unchanged, "---\n")), "-o", "name")
-	if err != nil || stdout != strings.Join(wanted, "\n")+"\n" || strings.Count(stderr, "unchanged") != 6 {
+	if err != nil || stdout != strings.Join(wanted, "\n")+"\n" || strings.Count(stderr, "unchanged") != 7 {
 		t.Fatalf("unchanged stdout = %q, stderr = %q, err = %v", stdout, stderr, err)
 	}
 	for _, request := range mock.Requests()[before:] {

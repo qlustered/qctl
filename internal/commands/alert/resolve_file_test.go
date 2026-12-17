@@ -827,3 +827,37 @@ func TestAMaskedValueRefusalExitsTwoWithTheBackendsMessage(t *testing.T) {
 		t.Errorf("qctl must send the value as given and let the backend decide: %+v", sent)
 	}
 }
+
+// An action a resolved alert still offers leaves it resolved, so both paths
+// say it was already resolved rather than that the action resolved it.
+func TestResolveOnAnAlreadyResolvedAlertSaysSo(t *testing.T) {
+	for _, tc := range []struct {
+		issueType api.AlertType
+		action    api.AlertAction
+	}{
+		{api.AlertTypeSevereRuleBug, api.AlertActionRetryRequeue},
+		{api.AlertTypePreloadCheckHeld, api.AlertActionWithdrawHeldFileReleaseVeto},
+	} {
+		alert := blockerOffering(tc.issueType, tc.action)
+		done := true
+		alert.Resolved = &done
+		want := "alert 9 — action " + string(tc.action) + " accepted; the alert was already resolved and stays resolved"
+		manifest := writeManifest(t, "apiVersion: qluster.ai/v1\nkind: AlertResolution\nmetadata:\n  id: 9\nspec:\n  action: "+
+			string(tc.action)+"\n")
+		for name, args := range map[string][]string{
+			"--action": {"alert", "resolve", "9", "--action", string(tc.action)},
+			"-f":       {"alert", "resolve", "-f", manifest},
+		} {
+			t.Run(string(tc.action)+" "+name, func(t *testing.T) {
+				bodies, _ := captureResolve(t, alert)
+				out, err := runAlertCommand(t, args...)
+				if err != nil {
+					t.Fatalf("resolve: %v\n%s", err, out)
+				}
+				if len(*bodies) != 1 || !strings.Contains(out, want) || strings.Contains(out, "alert 9 resolved —") {
+					t.Errorf("sent %d resolves; output:\n%s", len(*bodies), out)
+				}
+			})
+		}
+	}
+}

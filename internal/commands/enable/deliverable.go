@@ -33,9 +33,11 @@ revision is chosen, and the command refuses when it has none or several.
 
 The following runs are the deliverable's open, rendered and stale runs in
 new_period or reissue_enabled mode that are on another revision. Each moves to
-the enabled revision, and a rendered one becomes stale (revision_superseded)
-and has to be rendered again. The command lists them as read just before the
-enable. When one cannot move, nothing is enabled and the command exits 2
+the enabled revision. A rendered one becomes stale, and it and a stale one
+take the reason revision_superseded: their file cannot be downloaded until
+they are rendered again, as a stale run's earlier manifest_drift allowed. The
+command lists them as read just before the enable, each with its state and
+stale reason and an arrow to what the move changes them to. When one cannot move, nothing is enabled and the command exits 2
 naming each run and why.
 
 A revision with validation errors is not enabled: the command exits 2 listing
@@ -257,12 +259,36 @@ func (e enableOutcome) writeRuns(runs []deliverables.Run, heading string) {
 	}
 	fmt.Fprintln(e.human, heading)
 	for _, run := range runs {
-		state := terminal.Sanitize(string(run.State))
-		if run.State == api.DeliverableRunStateRendered {
-			state += " → stale (revision_superseded; re-render required)"
-		}
-		fmt.Fprintf(e.human, "  run %d (%s): %s\n", run.ID, terminal.Sanitize(string(run.RevisionMode)), state)
+		fmt.Fprintf(e.human, "  run %d (%s): %s\n", run.ID, terminal.Sanitize(string(run.RevisionMode)), movedRunState(run))
 	}
+}
+
+// supersededReason is the stale_reason a moved run that is rendered or holds a
+// rendered file takes.
+const supersededReason = "revision_superseded"
+
+// movedRunState is run's state, with its stale_reason when it has one, followed
+// by the state and reason a move gives it when they differ: a run that is
+// rendered or holds a rendered file takes supersededReason, and a rendered one
+// becomes stale.
+func movedRunState(run deliverables.Run) string {
+	reason := ""
+	if run.StaleReason != nil {
+		reason = *run.StaleReason
+	}
+	state := terminal.Sanitize(string(run.State))
+	if reason != "" {
+		state += " (" + terminal.Sanitize(reason) + ")"
+	}
+	if (run.State != api.DeliverableRunStateRendered && run.RenderedFileKey == nil) || reason == supersededReason {
+		return state
+	}
+	after := run.State
+	if after == api.DeliverableRunStateRendered {
+		after = api.DeliverableRunStateStale
+	}
+	return fmt.Sprintf("%s → %s (%s; re-render required, no download until then)",
+		state, terminal.Sanitize(string(after)), supersededReason)
 }
 
 // machineDocument reports whether the format is -o json or -o yaml.

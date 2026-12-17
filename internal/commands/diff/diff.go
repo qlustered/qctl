@@ -4,7 +4,6 @@ package diff
 
 import (
 	"bytes"
-	"cmp"
 	stderrors "errors"
 	"fmt"
 	"io"
@@ -27,6 +26,7 @@ type diffFunc func(cmd *cobra.Command, doc document) error
 
 // diffKinds is diff's dispatch table — deliberately a subset of apply's.
 var diffKinds = map[string]diffFunc{
+	"BusinessUnit":      diffBusinessUnit,
 	"CloudSource":       diffCloudSource,
 	"Deliverable":       diffDeliverable,
 	"StandardField":     diffConcept,
@@ -62,9 +62,10 @@ followed by the exact request body; TableSeries and Deliverable, which apply
 writes in several, print each request in order, as described below.
 Read-only: nothing is applied and no confirmation is asked.
 
-Currently supports kind: CloudSource, Deliverable, StandardField, Table,
-TableKind, TableRule in patch mode (metadata.id set), TableRuleTemplate,
-TableSchema, TableSeries, and LinkedTable (kind: CompositeDataset is an alias).
+Currently supports kind: BusinessUnit, CloudSource, Deliverable,
+StandardField, Table, TableKind, TableRule in patch mode (metadata.id set),
+TableRuleTemplate, TableSchema, TableSeries, and LinkedTable (kind:
+CompositeDataset is an alias).
 Other kinds, and instantiate-mode TableRule manifests, are rejected.
 
 CloudSource runs the checks and reads apply runs, then prints, for an update,
@@ -139,6 +140,7 @@ Real failures use qctl's typed exit codes (2 bad usage, 3 not found,
 failure also exits 1 — distinguishable by its stderr output.
 
 Examples:
+  qctl diff -f business-units.yaml
   qctl diff -f cloud-sources.yaml
   qctl diff -f deliverable.yaml
   qctl diff -f table.yaml
@@ -248,7 +250,7 @@ func planDocument(cmd *cobra.Command, doc document, total int) (plannedDocument,
 		return plannedDocument{}, err
 	}
 	label := terminal.Sanitize(manifest.Kind)
-	if name := cmp.Or(manifest.Metadata.Name, manifest.Metadata.ID, manifest.Metadata.Slug); name != "" {
+	if name := manifest.Metadata.Ref(); name != "" {
 		label += "/" + strings.ReplaceAll(terminal.Sanitize(name), "\n", `\n`)
 	}
 	return plannedDocument{doc: doc, preview: preview, label: label}, nil

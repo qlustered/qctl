@@ -289,15 +289,19 @@ question, so a script names the loaded file it replaces:
 
     qctl upload file ./broker-a-claims-2026-H1-v2.csv --cloud-source-id 41 --period 2026-H1 --yes --replaces 812
 
-Decide a held file once, with one of the actions its alert lists:
+Decide each hold once, with one of the actions its alert lists:
 
     qctl get alerts --series Claims --issue-type preload_check_held
     qctl describe alert <alert-id>
     qctl alert resolve <alert-id> --action release_held_file --yes
     qctl alert resolve <alert-id> --action reject_held_file --yes
 
-`release_held_file` loads it in place of the loaded file. `reject_held_file`
-never loads it, and on a protected context it also needs `--context <name>`.
+`release_held_file` records the alert's findings as answered and requeues the
+file to load in place of the loaded file; that run checks it again, and a
+finding the release did not answer holds it again under a new
+`preload_check_held` alert. `reject_held_file` trashes it, so it loads only if
+`qctl undelete file` restores it, and on a protected context it also needs
+`--context <name>`.
 `send_held_file_to_period` routes it to another period. It takes the period
 key in `new_value`, so write its manifest, fill in `new_value`, then send it:
 

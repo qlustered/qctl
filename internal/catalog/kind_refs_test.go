@@ -253,12 +253,15 @@ var idFlagKindsByCommand = map[string]string{
 // because no command's -o name prints what they name.
 var idFlagExceptions = map[string]string{
 	"anchor-row-id": "a row id; no row kind",
+	"answer-id":     "a label the statement sender chose; no kind",
+	"before-id":     "a statement log cursor; no command takes a log entry by reference",
 	"delete-id":     "a row delete id; no row-delete kind",
 	"group-id":      "composite spec group UUID",
 	"model-id":      "an id within get history --model, of whatever kind that names",
 	"revision-id":   "composite spec revision UUID",
 	"row-id":        "row ids; no row kind",
 	"to-id":         "a user UUID; no user kind",
+	"user-id":       "a user UUID; no user kind",
 }
 
 func TestIDFlagsTakeTheirKind(t *testing.T) {

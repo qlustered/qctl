@@ -262,10 +262,12 @@ func printSubmissionNames(cmd *cobra.Command, kind, field string, items any) err
 }
 
 // printSubmissionReportHint names the command that emails a broker the
-// issues report of the first row with one ready to send.
+// issues report of the first row with one ready to send, and the file it
+// covers.
 func printSubmissionReportHint(cmd *cobra.Command, rows []submissions.Row) {
 	if t := submissions.ReportToSend(rows); t != nil {
-		fmt.Fprintf(cmd.ErrOrStderr(), "Next: qctl file send-issues-report %d   # email the broker the rows it can fix (REPORT-FILE-ID)\n", t.StoredItemID)
+		fmt.Fprintf(cmd.ErrOrStderr(), "Next: qctl file send-issues-report %d   # email the broker the rows it can fix in %q (LOADED-FILE)\n",
+			t.StoredItemID, terminal.Sanitize(t.FileName))
 	}
 }
 

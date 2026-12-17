@@ -125,11 +125,11 @@ func TestEveryPageHasCommands(t *testing.T) {
 // were added. Add the resource to `want`; the count follows.
 func TestCatalogHasEveryExpectedResource(t *testing.T) {
 	want := []string{
-		"alert", "alias", "backup-settings", "change-proposal", "change-review-policy", "cli", "cloud-source", "comment-thread", "composite-dry-run-job", "composite-run-job", "context", "data",
+		"alert", "alias", "backup-settings", "business-unit", "change-proposal", "change-review-policy", "cli", "cloud-source", "comment-thread", "composite-dry-run-job", "composite-run-job", "context", "data",
 		"data-review", "data-review-group", "data-review-policy", "deliverable", "deliverable-revision", "deliverable-run", "deliverable-template", "destination", "dry-run-job", "duplicate-group", "email-sender", "error-incident",
 		"file", "history", "inbound-email", "ingestion-job", "latest-alert", "linked-table", "notification", "notification-preference", "org",
 		"pii-access-request", "pii-grant", "pii-reveal", "privilege-request", "profiling-job", "rule", "rule-merge", "rule-review", "rule-review-policy", "rule-revision",
-		"release", "rule-run", "rule-run-replay", "rule-suggestion", "rule-upgrade", "sender-note", "session", "slack-config", "soft-deleted-tables", "standard-field", "submission-status", "table", "table-config", "table-copy",
+		"release", "rule-run", "rule-run-replay", "rule-suggestion", "rule-upgrade", "sender-note", "session", "slack-config", "soft-deleted-tables", "sql-statement", "standard-field", "submission-status", "table", "table-config", "table-copy",
 		"queue-message", "table-kind", "table-member", "table-rule", "table-rule-template",
 		"table-schema", "table-series", "tables-overview",
 	}
@@ -826,6 +826,11 @@ func TestEveryResourceHasAGuideOrAReason(t *testing.T) {
 		// then-collect gc and a pin toggle, each self-contained. Building and
 		// selecting a release is switch-context's task, which the page points at.
 		"release": "local cache upkeep in self-contained commands; the page's examples carry the preview-then-collect order",
+		// One read, and no qctl command writes the log it reads.
+		"sql-statement": "one self-contained read with no qctl write behind it; no multi-command task",
+		// A listing and two writes, create and rename, each one self-contained
+		// command, plus the same two through a declarative apply.
+		"business-unit": "one listing plus self-contained create and rename writes, or one apply; no multi-command task",
 	}
 	built, err := catalog.Build(realRoot(t))
 	if err != nil {

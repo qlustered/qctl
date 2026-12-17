@@ -13,7 +13,7 @@ import (
 // dispatches through are the same variable, and --help prints the same keys.
 func TestKindsAnnotationMatchesDispatcher(t *testing.T) {
 	want := []string{
-		"BackupSettings", "ChangeReviewPolicy", "CloudSource", "DataReviewPolicy", "Deliverable", "Destination", "LinkedTable", "NotificationPreferences",
+		"BackupSettings", "BusinessUnit", "ChangeReviewPolicy", "CloudSource", "DataReviewPolicy", "Deliverable", "Destination", "LinkedTable", "NotificationPreferences",
 		"Rule", "RuleReviewPolicy", "StandardField", "Table", "TableKind", "TableRule", "TableRuleTemplate",
 		"TableSchema", "TableSeries",
 	}

@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/qlustered/qctl/internal/api"
@@ -76,6 +77,8 @@ var resolveRowFlags = map[string]string{
 	"ids":                 "--row-id",
 	"field_name_to_value": "--set",
 	"reason":              "--reason",
+	"columns":             "--drop-columns",
+	"future_files_policy": "--future-files-policy",
 }
 
 // FlagFor returns the flag of verb's --action path that supplies field for an
@@ -99,6 +102,10 @@ func flagPlaceholder(field, flag string) string {
 		return flag + " <column>=<value>"
 	case "reason":
 		return flag + ` "<text>"`
+	case "columns":
+		return flag + " <column>"
+	case "future_files_policy":
+		return flag + " <" + strings.Join(api.EnumValues[api.FutureFilesPolicy](), "|") + ">"
 	}
 	return flag + " <text>"
 }
@@ -111,7 +118,8 @@ func NeedsManifest(severity api.IssueSeverity, verb Verb, action string) bool {
 }
 
 // ManifestInputNames lists the inputs of action that make NeedsManifest true:
-// each required field no flag supplies, and each one-of group as "a|b".
+// each required field no flag supplies, and as "a|b" each one-of group none of
+// whose members a flag supplies.
 func ManifestInputNames(severity api.IssueSeverity, verb Verb, action string) []string {
 	fields := api.ActionFieldsFor(severity, action)
 	var names []string
@@ -121,19 +129,39 @@ func ManifestInputNames(severity api.IssueSeverity, verb Verb, action string) []
 		}
 	}
 	for _, group := range fields.OneOf {
-		names = append(names, strings.Join(group, "|"))
+		if GroupFlagField(severity, verb, group) == "" {
+			names = append(names, strings.Join(group, "|"))
+		}
 	}
 	return names
 }
 
+// GroupFlagField returns the first member of group a flag of verb's --action
+// path supplies for an issue of severity, and "" when no flag supplies one.
+func GroupFlagField(severity api.IssueSeverity, verb Verb, group []string) string {
+	for _, name := range group {
+		if FlagFor(severity, verb, name) != "" {
+			return name
+		}
+	}
+	return ""
+}
+
 // RequiredFlagArgs is the suffix a suggested `--action <action>` line of verb
-// needs for the required fields a flag supplies, each as ` <flag>
-// <placeholder>`, and "" when it needs none.
+// needs, each as ` <flag> <placeholder>`: one for each required field a flag
+// supplies, then one for each one-of group, naming its GroupFlagField. It is
+// "" when the line needs none.
 func RequiredFlagArgs(severity api.IssueSeverity, verb Verb, action string) string {
+	fields := api.ActionFieldsFor(severity, action)
 	var b strings.Builder
-	for _, name := range api.ActionFieldsFor(severity, action).Required {
+	for _, name := range fields.Required {
 		if flag := FlagFor(severity, verb, name); flag != "" {
 			b.WriteString(" " + flagPlaceholder(name, flag))
+		}
+	}
+	for _, group := range fields.OneOf {
+		if name := GroupFlagField(severity, verb, group); name != "" {
+			b.WriteString(" " + flagPlaceholder(name, FlagFor(severity, verb, name)))
 		}
 	}
 	return b.String()
@@ -218,7 +246,7 @@ func AcceptedPrefix(action string) string {
 // The offered list is ALL it checks: --action can name a parameterised
 // blocker action (map_value, define_datetime_format, ...), and qctl sends it
 // and lets the backend answer with its own 422. CheckFlagAction is the
-// stricter check the --action path runs on a warning.
+// stricter check the --action path runs after it.
 //
 // Every rejection is bad usage (exit 2).
 func ValidateAction(a *AlertFull, action string) error {
@@ -274,13 +302,13 @@ func findWarningDuplicateGroupCommand(a *AlertFull) string {
 }
 
 // CheckFlagAction checks spec, built from the flags of verb's --action path,
-// against a once ValidateAction has passed. A blocker passes unchecked. For a
-// warning it refuses, with exit 2, an action needing a field no flag of verb
-// supplies, naming the --dry-run generator, then applies
-// AlertResolutionSpec.ValidateFor.
+// against a once ValidateAction has passed. A blocker gets only
+// CheckDroppedColumns. For a warning it refuses, with exit 2, an action
+// needing a field no flag of verb supplies, naming the --dry-run generator,
+// then applies AlertResolutionSpec.ValidateFor.
 func CheckFlagAction(a *AlertFull, verb Verb, spec AlertResolutionSpec) error {
 	if !IsWarning(a) {
-		return nil
+		return CheckDroppedColumns(a, spec.Action, spec.Columns)
 	}
 	if NeedsManifest(a.Severity, verb, spec.Action) {
 		return qerrors.NewBadUsagef(
@@ -291,4 +319,41 @@ func CheckFlagAction(a *AlertFull, verb Verb, spec AlertResolutionSpec) error {
 			verb, a.ID, spec.Action, verb)
 	}
 	return spec.ValidateFor(a)
+}
+
+// CheckProposable refuses, with exit 2, a proposal of action on a when the
+// action catalog entry of its alert_resolve key is not proposable: the
+// blocker entry when the issue type offers action as a blocker, else the
+// warning one. It passes an action the catalog has no entry for.
+func CheckProposable(a *AlertFull, action string) error {
+	if a == nil || action == "" {
+		return nil
+	}
+	entry, ok := resolveKeyEntry(a.IssueType, action)
+	if !ok || entry.Proposable == "" || entry.Proposable == proposable {
+		return nil
+	}
+	msg := fmt.Sprintf("action %q on a %s alert cannot be proposed: the backend's action catalog marks it %s, "+
+		"so it is never stored as a change proposal", action, a.IssueType, entry.Proposable)
+	if entry.Proposable == "direct_only" {
+		msg += fmt.Sprintf(".\nRun it directly with: qctl alert resolve %d --action %s\n"+
+			"or, when the table's change review policy does not let your role resolve it, ask someone it does", a.ID, action)
+	}
+	return qerrors.NewBadUsage(msg)
+}
+
+// proposable is the ActionCatalogEntry.Proposable of an action a change
+// proposal can carry.
+const proposable = "proposable"
+
+// resolveKeyEntry is the catalog entry for resolving an issue of issueType
+// with action: the blocker one when issueType offers action as a blocker,
+// else the warning one.
+func resolveKeyEntry(issueType api.AlertType, action string) (api.ActionCatalogEntry, bool) {
+	for _, severity := range []api.IssueSeverity{api.IssueSeverityBlocker, api.IssueSeverityWarning} {
+		if slices.Contains(api.IssueTypeActionsFor(severity)[string(issueType)], action) {
+			return api.ActionCatalogFor(severity).Entry(string(issueType), action)
+		}
+	}
+	return api.ActionCatalogEntry{}, false
 }

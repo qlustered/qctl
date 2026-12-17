@@ -50,7 +50,16 @@ func applyTableSchema(cmd *cobra.Command, doc manifestDoc) (*applyResult, error)
 		return nil, err
 	}
 
+	deletions, notes, err := client.PlanSchemaColumnDeletions(ctx.Credential.AccessToken, datasetID, changes,
+		manifest.Spec.ColumnDeletions, doc.Source)
+	if err != nil {
+		return nil, err
+	}
+
 	out := humanOut(cmd)
+	for _, note := range notes {
+		fmt.Fprintln(out, note)
+	}
 	label := "table-schema/" + terminal.Sanitize(detail.DatasetName)
 	if len(overrides) == 0 {
 		fmt.Fprintf(out, "%s unchanged\n", label)
@@ -71,7 +80,7 @@ func applyTableSchema(cmd *cobra.Command, doc manifestDoc) (*applyResult, error)
 	}
 
 	resp, err := client.PatchSchemaOverrides(ctx.Credential.AccessToken, datasetID,
-		datasets.SchemaPatchBody(detail, overrides))
+		datasets.SchemaPatchBody(detail, overrides, deletions))
 	if err != nil {
 		return nil, explainSchemaPatchError(err, datasetID, detail.DatasetName)
 	}
@@ -296,10 +305,10 @@ func confirmSchemaOverrides(out, promptOut io.Writer, ctx *cmdutil.CommandContex
 // Unwrap chain intact so the exit code survives.
 //
 // ERR_MIGRATION_CONFLICT gets one block that holds for every situation the
-// route answers it for; ERR_FIELD_IN_USE_BY_COMPOSITE names the linked tables
-// its context lists; any other 409 gets the re-read. No block names an
-// --action or carries a blank line. Anything that is not a *datasets.APIError
-// is prefixed "schema update failed".
+// route answers it for; ERR_FIELD_IN_USE_BY_COMPOSITE gets fieldInUseGuidance;
+// KEY_COLUMN_NOT_DROPPABLE gets keyColumnGuidance; any other 409 gets the
+// re-read. No block names an --action or carries a blank line. Anything that
+// is not a *datasets.APIError is prefixed "schema update failed".
 func explainSchemaPatchError(err error, datasetID int, tableName string) error {
 	var apiErr *datasets.APIError
 	if !stderrors.As(err, &apiErr) {
@@ -324,7 +333,9 @@ func explainSchemaPatchError(err error, datasetID int, tableName string) error {
 				"  qctl get alerts --table-id %d\n"+
 				"  qctl describe table-schema %d", safeName, datasetID, datasetID, datasetID))
 	case apiErr.Code == "ERR_FIELD_IN_USE_BY_COMPOSITE":
-		return fmt.Errorf("%w\n\n%s", err, fieldInUseGuidance(apiErr.Context))
+		return fmt.Errorf("%w\n\n%s", err, fieldInUseGuidance(apiErr.Context, datasetID))
+	case apiErr.Code == "KEY_COLUMN_NOT_DROPPABLE":
+		return fmt.Errorf("%w\n\n%s", err, keyColumnGuidance)
 	case apiErr.StatusCode == 409:
 		return fmt.Errorf("%w\n\n%s", err,
 			fmt.Sprintf("Another write reached this table between qctl's read and its write.\n"+
@@ -335,6 +346,12 @@ func explainSchemaPatchError(err error, datasetID int, tableName string) error {
 	}
 }
 
+// keyColumnGuidance follows a KEY_COLUMN_NOT_DROPPABLE refusal.
+const keyColumnGuidance = "A key column cannot be deleted, and re-reading the schema will not change that.\n" +
+	"Keep the column: remove `is_deleted: true` from its spec.fields block and apply again.\n" +
+	"Key columns change only through spec.settings_model.key_columns of a `kind: Table` apply,\n" +
+	"which the backend refuses once a migration of the table is applied or confirmed."
+
 // compositeUsageLabels names each usage ERR_FIELD_IN_USE_BY_COMPOSITE's
 // context.dependents can list.
 var compositeUsageLabels = map[string]string{
@@ -344,47 +361,93 @@ var compositeUsageLabels = map[string]string{
 }
 
 // fieldInUseGuidance lists one line per entry of the refusal's
-// context.dependents and says how to clear them. An entry without a
-// downstream_dataset_id and downstream_dataset_name is skipped; a usage
+// context.dependents, under one header for this table's own linked-table
+// setup and one for linked tables built on it, and says how to clear them. An
+// entry is this table's own when its downstream_dataset_id is
+// context.dataset_id, or datasetID when the context has none. An entry without
+// a downstream_dataset_id and downstream_dataset_name is skipped; a usage
 // compositeUsageLabels does not name is printed as sent.
-func fieldInUseGuidance(errContext map[string]interface{}) string {
-	var b strings.Builder
-	b.WriteString("A linked table built on this table still reads the column, so nothing was written,\n" +
-		"and re-reading the schema will not change that.\n")
+func fieldInUseGuidance(errContext map[string]interface{}, datasetID int) string {
+	tableID := int64(datasetID)
+	if id, ok := errContext["dataset_id"].(int64); ok {
+		tableID = id
+	}
+	column := "The column"
+	if name, ok := errContext["field_name"].(string); ok && name != "" {
+		column = "Column " + terminal.Sanitize(name)
+	}
+	var own, readers []string
 	naturalKey := false
 	dependents, _ := errContext["dependents"].([]interface{})
 	for _, raw := range dependents {
 		dependent, _ := raw.(map[string]interface{})
-		id, idOK := dependent["downstream_dataset_id"].(int64)
-		name, nameOK := dependent["downstream_dataset_name"].(string)
-		if !idOK || !nameOK {
+		id, line, readsNaturalKey, ok := fieldInUseEntry(dependent)
+		if !ok {
 			continue
 		}
-		var usages []string
-		rawUsages, _ := dependent["usages"].([]interface{})
-		for _, rawUsage := range rawUsages {
-			usage, _ := rawUsage.(string)
-			naturalKey = naturalKey || usage == "natural_key"
-			if label, known := compositeUsageLabels[usage]; known {
-				usage = label
-			}
-			usages = append(usages, terminal.Sanitize(usage))
+		if id == tableID {
+			own = append(own, line)
+		} else {
+			readers = append(readers, line)
+			naturalKey = naturalKey || readsNaturalKey
 		}
-		fmt.Fprintf(&b, "  %s (table %d)", terminal.Sanitize(name), id)
-		if revision, ok := dependent["composite_spec_revision_id"].(string); ok {
-			fmt.Fprintf(&b, ", revision %s", terminal.Sanitize(revision))
-			if state, ok := dependent["revision_state"].(string); ok {
-				fmt.Fprintf(&b, " (%s)", terminal.Sanitize(state))
-			}
-		}
-		fmt.Fprintf(&b, ": %s\n", strings.Join(usages, ", "))
 	}
-	b.WriteString("Remove the column from each linked table's manifest and apply that with `qctl apply -f`,\n" +
-		"then re-apply this manifest once no enabled or in-review revision of a linked table,\n" +
-		"nor its newest draft, reads the column.")
+	var b strings.Builder
+	b.WriteString(column + " is still in use, so nothing was written, and re-reading the schema\n" +
+		"will not change that.\n")
+	if len(own) > 0 {
+		b.WriteString("This table's own linked-table setup writes it as an output column:\n")
+		b.WriteString(strings.Join(own, ""))
+	}
+	if len(readers) > 0 {
+		b.WriteString("Linked tables built on this table read it:\n")
+		b.WriteString(strings.Join(readers, ""))
+	}
+	switch {
+	case len(own) > 0 && len(readers) > 0:
+		b.WriteString("Remove the column from the output columns of this table's own LinkedTable manifest and\n" +
+			"from each linked table's manifest, and apply them with `qctl apply -f`,\n")
+	case len(own) > 0:
+		b.WriteString("Remove the column from the output columns of this table's own LinkedTable manifest and\n" +
+			"apply it with `qctl apply -f`,\n")
+	default:
+		b.WriteString("Remove the column from each linked table's manifest and apply that with `qctl apply -f`,\n")
+	}
+	b.WriteString("then re-apply this manifest once no enabled or in-review revision of a linked table,\n" +
+		"nor its newest draft, uses the column. The refusal names one column; another column this\n" +
+		"apply deletes may be refused the same way.")
 	if naturalKey {
 		b.WriteString("\nA natural key cannot be removed that way: `qctl apply` refuses to change a linked\n" +
 			"table's natural keys once the table exists.")
 	}
 	return b.String()
+}
+
+// fieldInUseEntry renders one context.dependents entry as a line, reporting
+// its downstream_dataset_id and whether a usage is natural_key. ok is false
+// when the entry lacks a downstream_dataset_id or downstream_dataset_name.
+func fieldInUseEntry(dependent map[string]interface{}) (id int64, line string, naturalKey, ok bool) {
+	id, idOK := dependent["downstream_dataset_id"].(int64)
+	name, nameOK := dependent["downstream_dataset_name"].(string)
+	if !idOK || !nameOK {
+		return 0, "", false, false
+	}
+	var usages []string
+	rawUsages, _ := dependent["usages"].([]interface{})
+	for _, rawUsage := range rawUsages {
+		usage, _ := rawUsage.(string)
+		naturalKey = naturalKey || usage == "natural_key"
+		if label, known := compositeUsageLabels[usage]; known {
+			usage = label
+		}
+		usages = append(usages, terminal.Sanitize(usage))
+	}
+	line = fmt.Sprintf("  %s (table %d)", terminal.Sanitize(name), id)
+	if revision, has := dependent["composite_spec_revision_id"].(string); has {
+		line += ", revision " + terminal.Sanitize(revision)
+		if state, has := dependent["revision_state"].(string); has {
+			line += " (" + terminal.Sanitize(state) + ")"
+		}
+	}
+	return id, line + ": " + strings.Join(usages, ", ") + "\n", naturalKey, true
 }

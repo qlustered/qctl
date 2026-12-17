@@ -95,6 +95,26 @@ const CodeNoTableMessage = "NO_TABLE_MESSAGE"
 //	route, so a terminal reads "Please resolve alert #N". Text could not carry
 //	N. Pinned by TestGetDataOnATableBlockedByAnAlertNamesTheAlert
 //	(internal/commands/get/data_test.go).
+//
+//	DELIVERABLE_TABLE_ACCESS_REQUIRED — atlas capi/capi/auth/permissions.py
+//	check_deliverable_tables_for_user. Its message is the table-access
+//	denial tableAccessNote already answers with a `qctl share table` grant.
+//
+//	KEY_COLUMN_NOT_DROPPABLE — atlas
+//	cettings/cettings/controllers/schema_format_override_processor.py
+//	refuse_key_column_delete and
+//	cettings/cettings/controllers/columns_no_longer_sent.py
+//	drop_columns_no_longer_sent. The message names the key columns; loc is
+//	the first of them, or `columns` from drop_columns_no_longer_sent.
+//
+//	HELD_FILE_LOADING — atlas cettings/cettings/controllers/held_file_controller.py,
+//	the veto refusal while the file loads; the message says to wait.
+//
+//	ERR_SQL_BUSY, ERR_SQL_SERIES_NOT_READY, ERR_SQL_STATEMENT — atlas
+//	capi/capi/controllers/analytics_sql_controller.py. The messages are
+//	sentences written for a person, or the database's own error text.
+//
+// The last four entries are pinned by TestDeliberatelyUnhintedCodesKeepTheServerDetail.
 var classifications = map[string]Classification{
 	// Raised when a non-admin user has no associated datasets at all. The
 	// message is a UI empty state — "Welcome!", body, and a CTA naming a
@@ -277,7 +297,27 @@ var classifications = map[string]Classification{
 	// dry_run_job_id}. Its suggestions name the frontend's Validate button
 	// and the HTTP route.
 	CodeRuleValidationRequired: {Hint: ruleValidationRequiredHint},
+
+	// atlas capi/capi/auth/permissions.py refuse_read_only_token_write: a 403
+	// with no context.
+	CodeTokenReadOnly: {Hint: staticHint(tokenReadOnlyHint)},
+
+	// atlas cettings/cettings/controllers/table_series_membership.py
+	// refuse_table_in_other_database_async: a 409 with no context whose
+	// message names the table and the series but neither database.
+	"SERIES_TABLE_IN_OTHER_DATABASE": {Hint: staticHint(seriesTableInOtherDatabaseHint)},
 }
+
+// CodeTokenReadOnly is the 403 refusing a request that could change something
+// when the bearer token's scope is read_only.
+const CodeTokenReadOnly = "AUTH_ERR_TOKEN_READ_ONLY"
+
+const tokenReadOnlyHint = "This login can only read. A change needs a full-access login: " +
+	"ask the user to run `qctl auth login` in their own terminal, then re-run this command."
+
+const seriesTableInOtherDatabaseHint = "A table joins a series only in the destination and database of its undeleted tables; " +
+	"their schemas may differ. `qctl get table <table> -o yaml` shows a table's spec.destination_id and spec.database_name: " +
+	"compare the table with an undeleted table `qctl get table-series <series>` lists."
 
 // CodeRuleValidationRequired is the 409 refusing to enable a table rule whose
 // validation evidence does not cover its current configuration.

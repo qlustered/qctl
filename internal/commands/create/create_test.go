@@ -33,7 +33,7 @@ var managedFixture = []string{
 
 func TestCreateLongRendering(t *testing.T) {
 	want := `Create a resource imperatively. Valid resource types: dry-run-job,
-composite-dry-run-job, deliverable-run
+composite-dry-run-job, deliverable-run, business-unit
 
 Most other resources are managed declaratively from a YAML manifest with
 'qctl apply', which reads the kind from the file:

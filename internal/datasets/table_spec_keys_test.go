@@ -23,12 +23,12 @@ var excludedDatasetWriteKeys = map[string]string{
 	"redirect_post_submit_to": "deliberate (qctl-r4h): not a dataset column at all -- CAPI stamps it onto the response, and a value sent back is setattr'd onto an ORM instance where no column persists it, so a spec key would accept a value and change nothing",
 }
 
-// patchOnlyDatasetWriteKeys are the two keys the update schema has and the
-// create schema does not. Both are the optimistic-concurrency pair apply fills
-// in from the read; neither is manifest content.
+// patchOnlyDatasetWriteKeys are the keys the update schema has and the create
+// schema does not, none of them manifest content.
 var patchOnlyDatasetWriteKeys = map[string]string{
-	"id":         "server-owned -- apply resolves the table and fills it in",
-	"version_id": "server-owned -- the optimistic-concurrency token, seeded from the read",
+	"id":               "server-owned -- apply resolves the table and fills it in",
+	"version_id":       "server-owned -- the optimistic-concurrency token, seeded from the read",
+	"column_deletions": "a decision for each column this request's settings_model.schema_overrides newly deletes, not table state; the read never returns it, and qctl never sends settings_model.schema_overrides on this route (settingsPatchFromExisting), so a Table apply decides nothing -- a TableSchema apply sends decisions on the migrations PATCH from spec.column_deletions",
 }
 
 // These spec keys are written by dedicated dataset PUTs after create or PATCH.

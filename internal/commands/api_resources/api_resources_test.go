@@ -42,7 +42,7 @@ func run(t *testing.T, args ...string) string {
 // kind, then create class, then read-only — alphabetical within each.
 var expectedOrder = []string{
 	// apply class (the page declares a manifest kind)
-	"backup-settings", "change-review-policy", "cloud-source", "data-review-policy", "deliverable", "destination", "linked-table",
+	"backup-settings", "business-unit", "change-review-policy", "cloud-source", "data-review-policy", "deliverable", "destination", "linked-table",
 	"notification-preference",
 	"rule", "rule-review-policy", "standard-field", "table", "table-kind", "table-rule", "table-rule-template", "table-schema", "table-series",
 	// create class
@@ -51,7 +51,7 @@ var expectedOrder = []string{
 	"alert", "alias", "change-proposal", "cli", "comment-thread", "composite-run-job", "context", "data",
 	"data-review", "data-review-group", "deliverable-revision", "deliverable-template", "duplicate-group", "email-sender", "error-incident", "file", "history", "inbound-email", "ingestion-job", "latest-alert", "notification", "org",
 	"pii-access-request", "pii-grant", "pii-reveal", "privilege-request", "profiling-job", "queue-message", "release", "rule-merge", "rule-review", "rule-revision", "rule-run", "rule-run-replay", "rule-suggestion",
-	"rule-upgrade", "sender-note", "session", "slack-config", "soft-deleted-tables", "submission-status", "table-config", "table-copy", "table-member", "tables-overview",
+	"rule-upgrade", "sender-note", "session", "slack-config", "soft-deleted-tables", "sql-statement", "submission-status", "table-config", "table-copy", "table-member", "tables-overview",
 }
 
 func TestTableOutputHeaderAndOrder(t *testing.T) {

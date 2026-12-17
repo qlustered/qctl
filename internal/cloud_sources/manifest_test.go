@@ -274,3 +274,62 @@ func TestStrictParseAcceptsSpecState(t *testing.T) {
 		})
 	}
 }
+
+// spec.business_unit is absent or a code; a blank one is a manifest error
+// naming the key.
+func TestCloudSourceManifestRefusesABlankBusinessUnit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		code *string
+		ok   bool
+	}{
+		{"absent", nil, true},
+		{"a code", cloudSourcePtr("MAR"), true},
+		{"empty", cloudSourcePtr(""), false},
+		{"spaces", cloudSourcePtr("  "), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validCloudSourceManifest(DataSourceTypeS3)
+			m.Spec.S3Bucket = cloudSourcePtr("raw-orders")
+			m.Spec.BusinessUnit = tc.code
+			errs := m.Validate()
+			if tc.ok != (len(errs) == 0) || !tc.ok && (len(errs) != 1 || errs[0].Field != "spec.business_unit") {
+				t.Fatalf("Validate() = %#v, want ok %t", errs, tc.ok)
+			}
+		})
+	}
+}
+
+// PrepareApply refuses a spec.business_unit the command layer did not
+// resolve to spec.business_unit_id, before any request.
+func TestApplyRefusesAnUnresolvedBusinessUnit(t *testing.T) {
+	c, mock, _ := httpServer(t, nil, http.StatusOK, `{"id":8,"name":"source"}`)
+	m := validCloudSourceManifest(DataSourceTypeS3)
+	m.Spec.S3Bucket = cloudSourcePtr("raw-orders")
+	m.Spec.BusinessUnit = cloudSourcePtr("MAR")
+	if _, err := c.PrepareApply("tok", &m); err == nil || !strings.Contains(err.Error(), "spec.business_unit was not resolved") {
+		t.Fatalf("PrepareApply error = %v, want the unresolved spec.business_unit refusal", err)
+	}
+	if sent := mock.Requests(); len(sent) != 0 {
+		t.Errorf("an unresolved spec.business_unit sent %v", sent)
+	}
+}
+
+// spec.business_unit is a manifest key that encodes to neither request:
+// createBody leaves it out.
+func TestBusinessUnitCodeIsNeverSent(t *testing.T) {
+	m := validCloudSourceManifest(DataSourceTypeS3)
+	m.Spec.S3Bucket = cloudSourcePtr("raw-orders")
+	m.Spec.BusinessUnit = cloudSourcePtr("MAR")
+	var spec CloudSourceSpec
+	if err := pkgmanifest.StrictUnmarshal([]byte("business_unit: MAR\n"), &spec); err != nil || spec.BusinessUnit == nil || *spec.BusinessUnit != "MAR" {
+		t.Fatalf("spec.business_unit does not parse: %v (%v)", err, spec.BusinessUnit)
+	}
+	body, err := createBody(&m)
+	if err != nil {
+		t.Fatalf("createBody: %v", err)
+	}
+	if strings.Contains(string(body), `"business_unit"`) {
+		t.Errorf("the create body carries the code: %s", body)
+	}
+}

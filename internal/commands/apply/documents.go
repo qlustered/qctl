@@ -18,7 +18,8 @@ type manifestDoc struct {
 	Data []byte
 	// Kind is the manifest kind verbatim; "" when the envelope did not parse.
 	Kind string
-	// Name is metadata.name, falling back to metadata.id, then metadata.slug.
+	// Name is metadata.name, falling back to metadata.id, metadata.slug, then
+	// metadata.code.
 	Name string
 	// Identity holds label keys recovered by a tolerant decode.
 	Identity docIdentity
@@ -81,7 +82,7 @@ func readManifestDocuments(filePath string) ([]manifestDoc, error) {
 			doc.Identity = identityOf(b)
 		} else {
 			doc.Kind = envelope.Kind
-			doc.Name = cmp.Or(envelope.Metadata.Name, envelope.Metadata.ID, envelope.Metadata.Slug)
+			doc.Name = envelope.Metadata.Ref()
 			if doc.Name == "" {
 				doc.Identity = identityOf(b)
 			}
@@ -95,7 +96,8 @@ func readManifestDocuments(filePath string) ([]manifestDoc, error) {
 type docIdentity struct {
 	// Kind is the manifest kind.
 	Kind string
-	// Name is metadata.name, falling back to metadata.id, then metadata.slug.
+	// Name is metadata.name, falling back to metadata.id, metadata.slug, then
+	// metadata.code.
 	Name string
 	// InstanceName is metadata.instance_name, falling back to
 	// spec.instance_name.
@@ -120,7 +122,7 @@ func identityOf(data []byte) docIdentity {
 	}
 	return docIdentity{
 		Kind:         scalarValue(&doc.Kind),
-		Name:         cmp.Or(scalarAt(&doc.Metadata, "name"), scalarAt(&doc.Metadata, "id"), scalarAt(&doc.Metadata, "slug")),
+		Name:         cmp.Or(scalarAt(&doc.Metadata, "name"), scalarAt(&doc.Metadata, "id"), scalarAt(&doc.Metadata, "slug"), scalarAt(&doc.Metadata, "code")),
 		InstanceName: cmp.Or(scalarAt(&doc.Metadata, "instance_name"), scalarAt(&doc.Spec, "instance_name")),
 		Rule:         cmp.Or(scalarAt(&doc.Spec, "rule"), scalarAt(&doc.Spec, "rule_revision_id")),
 		DatasetID:    scalarAt(&doc.Spec, "dataset_id"),

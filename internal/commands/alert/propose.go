@@ -26,15 +26,20 @@ manifest — and builds the same request body, which the proposal stores as its
 payload. Nothing on the alert changes, so there is no confirmation prompt and
 no --yes. For an action, qctl checks spec against the backend's published
 field contract and the alert's own action list before sending anything, as
-resolve does; --action also refuses an action that needs request fields.
-That includes ignore_rule_for_row and overwrite_rule_outputs on a warning:
-propose takes no --row-id, --set or --reason, so their fields go in a manifest.
+resolve does, and like resolve it refuses a column finding, on which the
+backend refuses every action; --action also refuses an action that needs
+request fields.
+That includes ignore_rule_for_row and overwrite_rule_outputs on a warning,
+and a blocker's delete_row: propose takes no --row-id, --set, --reason,
+--drop-columns or --future-files-policy, so their fields go in a manifest,
+which --dry-run writes.
 
   qctl alert propose 9 --action apply_migration
   qctl alert propose 9 --action trash_file --file-id 123 --comment "duplicate upload"
   qctl alert propose 9 --action overwrite_value --dry-run > fix.yaml
   $EDITOR fix.yaml
   qctl alert propose -f fix.yaml --also-alert 10
+  qctl alert propose 9 --action delete_row --dry-run > delete.yaml
 
 With --action trash_file, --file-id proposes discarding only that file of
 the alert. With -f, use spec.stored_item_id instead; --file-id cannot be
@@ -47,10 +52,13 @@ with -f), and qctl checks it against the table's key step the same way.
 
 The proposal is submitted for review unless you pass --draft. A submitted
 proposal holds the alert and every --also-alert issue, of either severity,
-except that an ignore_rule_for_row, overwrite_value or (on a warning)
-overwrite_rule_outputs payload naming ids holds only those rows of the alert:
-another proposal naming a held issue or row is refused with 409
-CHANGE_PROPOSAL_ACTIVE, and qctl names the holder. A file of several documents makes one proposal per document, so
+except that an ignore_rule_for_row, overwrite_value, delete_row or (on a
+warning) overwrite_rule_outputs payload naming ids holds only those rows of
+the alert: another proposal naming a held issue or row is refused with 409
+CHANGE_PROPOSAL_ACTIVE, and qctl names the holder. Approving a delete_row
+proposal also deletes every live quarantine row of the alert's cloud source
+with the same initial signature as a row it names, though it holds only the
+rows it names. A file of several documents makes one proposal per document, so
 --also-alert needs a file of one.
 
 --depends-on <proposal-id> makes approving it wait until that draft,

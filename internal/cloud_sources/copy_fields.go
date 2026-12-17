@@ -38,9 +38,27 @@ func ParseCopyFields(values []string) (map[string]json.RawMessage, error) {
 		if err != nil {
 			return nil, qerrors.Wrap(qerrors.ExitBadUsage, err, "invalid --set "+key)
 		}
+		if err := validateCopyField(key, member); err != nil {
+			return nil, err
+		}
 		fields[key] = member
 	}
 	return fields, nil
+}
+
+// validateCopyField refuses a header_cells member validateHeaderCells refuses.
+func validateCopyField(key string, member json.RawMessage) error {
+	if key != headerCellsKey {
+		return nil
+	}
+	var cells []HeaderCell
+	if err := json.Unmarshal(member, &cells); err != nil {
+		return qerrors.Wrap(qerrors.ExitBadUsage, err, "invalid --set "+key)
+	}
+	if errs := validateHeaderCells(key, cells); len(errs) > 0 {
+		return qerrors.NewBadUsagef("invalid --set %s: %s", key, errs[0].Error())
+	}
+	return nil
 }
 
 func validateCopyFieldKey(key string) error {

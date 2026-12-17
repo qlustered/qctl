@@ -296,6 +296,33 @@ func TestDeliverableRunReadinessErrorsKeepTheirExitCode(t *testing.T) {
 	}
 }
 
+// TestDeliverableRunReadinessTableAccessRefusalNamesTheTable: readiness needs
+// a grant on every table it reads (atlas capi/capi/views/deliverable_run_view.py
+// read_deliverable_run_readiness), and its 403 names the lowest table without
+// one; the error keeps that table, adds the grant and not the role note.
+func TestDeliverableRunReadinessTableAccessRefusalNamesTheTable(t *testing.T) {
+	newReadinessTestServer(t, http.StatusForbidden, `{"detail":{"msg":"User is not authorized to access table 42",`+
+		`"title":"Error","severity":"error","error_code":"DELIVERABLE_TABLE_ACCESS_REQUIRED","error_id":"req-1"}}`)
+	out, err := runRoot(t, "deliverable-run", "readiness", "41")
+	if code := qerrors.GetExitCode(err); code != qerrors.ExitUnauthorized {
+		t.Fatalf("exit = %d, want %d; %v", code, qerrors.ExitUnauthorized, err)
+	}
+	if out != "" {
+		t.Errorf("out = %q", out)
+	}
+	for _, want := range []string{
+		"User is not authorized to access table 42\n(Code: DELIVERABLE_TABLE_ACCESS_REQUIRED, ID: req-1)",
+		"qctl share table 42 --to <email from qctl auth me>",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error lacks %q:\n%v", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), "This operation needs") {
+		t.Errorf("error carries the role note:\n%v", err)
+	}
+}
+
 func TestBareDeliverableRunNeedsASubcommand(t *testing.T) {
 	for _, args := range [][]string{{"deliverable-run"}, {"deliverable-run", "bogus"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {

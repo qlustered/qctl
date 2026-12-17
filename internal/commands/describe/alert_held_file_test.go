@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/qlustered/qctl/internal/alerts"
 	"github.com/qlustered/qctl/internal/api"
 	"gopkg.in/yaml.v3"
 )
@@ -156,5 +158,133 @@ func TestDescribeAlertPrintsAHeldFilesRowDropShareAsSent(t *testing.T) {
 				t.Errorf("row_drop finding carries period_mismatch keys:\n%s", out)
 			}
 		})
+	}
+}
+
+// columns_no_longer_sent says what drop_columns_no_longer_sent recorded, so
+// describe shows it at every verbosity and in every format.
+func TestDescribeAlertShowsColumnsNoLongerSent(t *testing.T) {
+	rule := uuid.MustParse("11111111-2222-3333-4444-555555555555")
+	a := sampleAlertFull()
+	a.IssueType = api.AlertTypePreloadCheckHeld
+	a.Body = &api.AlertBodySchema{ColumnsNoLongerSent: &api.ColumnsNoLongerSentSchema{
+		Columns: []string{"fax", "pager"}, DisabledDatasetRuleIds: []uuid.UUID{rule},
+	}}
+	for _, args := range [][]string{
+		{"describe", "alert", "1"}, {"describe", "alert", "1", "-v"}, {"describe", "alert", "1", "-o", "json"},
+	} {
+		t.Run(strings.Join(args[3:], " "), func(t *testing.T) {
+			out := runDescribeAlert(t, a, args...)
+			var doc struct {
+				Spec struct {
+					Body struct {
+						ColumnsNoLongerSent struct {
+							Columns                []string `yaml:"columns"`
+							DisabledDatasetRuleIDs []string `yaml:"disabled_dataset_rule_ids"`
+						} `yaml:"columns_no_longer_sent"`
+					} `yaml:"body"`
+				} `yaml:"spec"`
+			}
+			if err := yaml.Unmarshal([]byte(out), &doc); err != nil {
+				t.Fatal(err)
+			}
+			got := doc.Spec.Body.ColumnsNoLongerSent
+			if strings.Join(got.Columns, ",") != "fax,pager" || len(got.DisabledDatasetRuleIDs) != 1 ||
+				got.DisabledDatasetRuleIDs[0] != rule.String() {
+				t.Errorf("spec.body.columns_no_longer_sent = %+v\n%s", got, out)
+			}
+		})
+	}
+
+	a.Body = &api.AlertBodySchema{ColumnsNoLongerSent: &api.ColumnsNoLongerSentSchema{
+		Columns: []string{"fax"}, DisabledDatasetRuleIds: []uuid.UUID{},
+	}}
+	if out := runDescribeAlert(t, a, "describe", "alert", "1"); !strings.Contains(out, "disabled_dataset_rule_ids: []\n") {
+		t.Errorf("no rule disabled must read as an empty list:\n%s", out)
+	}
+}
+
+// heldReplacementAlert is an open preload_check_held alert with findings of
+// the given reasons, linking the given files and offering actions.
+func heldReplacementAlert(reasons []api.PreloadCheckReason, files []int, actions []api.AlertAction) alerts.AlertFull {
+	a := sampleAlertFull()
+	a.IssueType = api.AlertTypePreloadCheckHeld
+	findings := make([]api.PreloadCheckFinding, 0, len(reasons))
+	for _, r := range reasons {
+		findings = append(findings, api.PreloadCheckFinding{Reason: r})
+	}
+	a.Body = &api.AlertBodySchema{Findings: &findings}
+	if files != nil {
+		links := make([]api.StoredItemToAlertSchema, 0, len(files))
+		for _, id := range files {
+			links = append(links, api.StoredItemToAlertSchema{StoredItemID: id})
+		}
+		a.StoredItemsToAlerts = &links
+	}
+	a.AlertActionsList = &actions
+	return a
+}
+
+// An open held replacement points NEXT ACTIONS at get file-changes for its one
+// linked file, with or without actions, in the table and YAML views.
+func TestDescribeAlertPointsAHeldReplacementAtFileChanges(t *testing.T) {
+	replaces := []api.PreloadCheckReason{api.RowDrop, api.ReplacesLoadedFile}
+	for name, tc := range map[string]struct {
+		files []int
+		want  string
+	}{
+		"one file":   {[]int{42}, "qctl get file-changes 42\n"},
+		"no link":    {nil, "qctl get file-changes <file-id>\n"},
+		"empty list": {[]int{}, "qctl get file-changes <file-id>\n"},
+		"two files":  {[]int{42, 43}, "qctl get file-changes <file-id>\n"},
+	} {
+		for branch, actions := range map[string][]api.AlertAction{
+			"with actions": {api.AlertActionReleaseHeldFile, api.AlertActionRejectHeldFile},
+			"no actions":   {},
+		} {
+			a := heldReplacementAlert(replaces, tc.files, actions)
+			t.Run(name+"/"+branch+"/table", func(t *testing.T) {
+				out := runDescribeAlert(t, a, "describe", "alert", "1", "-o", "table")
+				want := "on a keyed mirror table, preview the replacement's changes, by key: " + tc.want
+				if !strings.Contains(out, "\nNEXT ACTIONS\n") || !strings.Contains(out, want) {
+					t.Errorf("footer lacks %q:\n%s", want, out)
+				}
+			})
+			t.Run(name+"/"+branch+"/yaml", func(t *testing.T) {
+				out := runDescribeAlert(t, a, "describe", "alert", "1")
+				if want := "# on a keyed mirror table, preview the replacement's changes, by key: " + tc.want; !strings.Contains(out, want) {
+					t.Errorf("footer lacks %q:\n%s", want, out)
+				}
+			})
+		}
+	}
+}
+
+// Without a replaces_loaded_file finding, or once the alert is resolved, the
+// footer has no get file-changes line.
+func TestDescribeAlertOmitsFileChangesOffAnOpenHeldReplacement(t *testing.T) {
+	actions := []api.AlertAction{api.AlertActionReleaseHeldFile, api.AlertActionRejectHeldFile}
+	resolved := heldReplacementAlert([]api.PreloadCheckReason{api.ReplacesLoadedFile}, []int{42}, actions)
+	resolvedFlag := true
+	resolved.Resolved = &resolvedFlag
+	noBody := heldReplacementAlert(nil, []int{42}, actions)
+	noBody.Body = nil
+	otherType := heldReplacementAlert([]api.PreloadCheckReason{api.ReplacesLoadedFile}, []int{42}, actions)
+	otherType.IssueType = api.AlertTypeInboundEmailHeld
+	for name, a := range map[string]alerts.AlertFull{
+		"other finding":    heldReplacementAlert([]api.PreloadCheckReason{api.RowDrop}, []int{42}, actions),
+		"no findings":      heldReplacementAlert(nil, []int{42}, actions),
+		"no body":          noBody,
+		"resolved":         resolved,
+		"other alert type": otherType,
+	} {
+		for _, format := range []string{"yaml", "table"} {
+			t.Run(name+"/"+format, func(t *testing.T) {
+				out := runDescribeAlert(t, a, "describe", "alert", "1", "-o", format)
+				if strings.Contains(out, "file-changes") {
+					t.Errorf("output points at get file-changes:\n%s", out)
+				}
+			})
+		}
 	}
 }

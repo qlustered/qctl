@@ -37,9 +37,9 @@ confirmation (--yes skips the prompt; without a terminal --yes is required)
 and sends the version and impact digest it read, so the server refuses the
 approval with 409 (exit 2, nothing run) when the proposal or its impact moved
 since, when it no longer applies as submitted, or when the resolution would
-be refused. A proposal with a destructive action (delete_*, discard_*, the
-file-ignore actions) also needs the context named with --context on a
-protected context, as 'qctl alert resolve' does for that action.
+be refused. A proposal whose action makes 'qctl alert resolve' name a
+protected context with --context (delete_row, veto_held_file_release and the
+other actions 'qctl explain alert' lists) needs it named here too.
 
 Outcomes:
   executed           the resolution ran; exit 0

@@ -65,18 +65,21 @@ func IsDestructive(cmd *cobra.Command) bool {
 	return false
 }
 
-// fileTrashActions trash a file, which deletes its loaded rows.
-var fileTrashActions = map[string]bool{
+// destructiveActions are the destructive actions without a delete_ or
+// discard_ prefix.
+var destructiveActions = map[string]bool{
 	"trash_alert_associated_files": true,
 	"trash_file":                   true,
 	"reject_held_file":             true,
 	"reject_held_email_file":       true,
+	"veto_held_file_release":       true,
+	"drop_columns_no_longer_sent":  true,
 }
 
 // IsDestructiveAction reports whether an alert or warning action removes
-// something: a delete_* or discard_* action, or one in fileTrashActions.
+// something: a delete_* or discard_* action, or one in destructiveActions.
 func IsDestructiveAction(action string) bool {
-	return strings.HasPrefix(action, "delete_") || strings.HasPrefix(action, "discard_") || fileTrashActions[action]
+	return strings.HasPrefix(action, "delete_") || strings.HasPrefix(action, "discard_") || destructiveActions[action]
 }
 
 // GuardProtectedContext applies RequireNamedContext to a destructive command.

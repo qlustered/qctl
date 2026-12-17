@@ -284,6 +284,7 @@ var declaredOutputFormats = map[string]string{
 	"qctl describe privilege-request":     "table,json,yaml",
 	"qctl describe queue-message":         "table,json,yaml",
 	"qctl describe row":                   "table,json,yaml",
+	"qctl describe deleted-column":        "table,json,yaml", // text view or the raw record
 	"qctl describe rule-merge":            "table,json,yaml",
 	"qctl describe rule":                  "table,json,yaml",
 	"qctl describe rule-review":           "table,json,yaml",
@@ -310,10 +311,15 @@ var declaredOutputFormats = map[string]string{
 	"qctl get deleted-rows":                      "table,json,yaml",
 	"qctl get corrected-lines":                   "table,json,yaml",
 	"qctl get dropped-lines":                     "table,json,yaml",
+	"qctl get dropped-columns":                   "table,json,yaml", // a file's columns, no id of their own
+	"qctl get file-changes":                      "table,json,yaml", // a text report, no name to print
+	"qctl get ignore-entries":                    "table,json,yaml", // list entries, no id of their own
+	"qctl get deleted-columns":                   "table,json,yaml", // raw records, no name view
 	"qctl get skipped-total-lines":               "table,json,yaml",
 	"qctl get rule-review-policy":                "table,json,yaml",
 	"qctl get change-review-policy":              "table,json,yaml", // manifest or rows; no name view, as for the other policies
 	"qctl get rule":                              "table,json,yaml,code,name",
+	"qctl get sql-statements":                    "table,wide,json,yaml", // -o wide adds columns; log entries have no command taking a name
 	"qctl get table-config":                      "table,json,yaml",
 	"qctl get table-kind":                        "table,json,yaml",
 	"qctl inspect composite-dry-run-job":         "json,yaml",
@@ -349,6 +355,7 @@ var declaredOutputFormats = map[string]string{
 	"qctl review request":        "table,json,yaml,name",
 	"qctl suggestion accept":     "table,json,yaml",
 	"qctl suggestion edit":       "table,json,yaml,name",
+	"qctl deleted-column edit":   "table,json,yaml", // the edit as text, or the raw record
 	// An audit entry has no name, email or id field, so -o name printed nothing.
 	"qctl review audit": "table,json,yaml",
 	// All four, declared so every leaf of these groups names its set.
@@ -491,6 +498,9 @@ var declaredOutputFormats = map[string]string{
 	// (qctl-3z8v.9.16). create dry-run-job's default with no -o is JSON.
 	"qctl delete deliverable":     "table,json,yaml,name",
 	"qctl create deliverable-run": "table,json,yaml,name",
+	// The created or renamed unit as a BusinessUnit manifest, or business-unit/<id>.
+	"qctl create business-unit": "table,json,yaml,name",
+	"qctl business-unit rename": "table,json,yaml,name",
 	// The render request's answer, or deliverable-run/<id>; a wait's outcome goes to stderr under them.
 	"qctl deliverable-run render": "table,json,yaml,name",
 	// Waive prints the created record or its numeric id; unwaive's 204 has only a text acknowledgement.
@@ -699,7 +709,7 @@ func requireDeclaredFormats(t *testing.T, want int, groups []string) {
 // A typo in a declaration is invisible at runtime -- it just makes a valid
 // value un-passable. Every declared value must be one a renderer implements.
 func TestDeclaredOutputFormatsAreRenderable(t *testing.T) {
-	renderable := map[string]bool{"table": true, "json": true, "yaml": true, "name": true, "code": true}
+	renderable := map[string]bool{"table": true, "json": true, "yaml": true, "name": true, "code": true, "wide": true}
 	for _, n := range catalog.Walk(GetRootCmd()) {
 		for _, f := range cmdutil.SupportedOutputFormats(n.Cmd) {
 			if !renderable[f] {

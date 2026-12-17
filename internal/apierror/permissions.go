@@ -14,9 +14,21 @@ import (
 // role_permissions).
 var withholdable = map[string]bool{"dataset:data:write": true, "source:data:write": true}
 
-// WithPermissionNote appends the operation's required permission and granting roles to a 403 error.
+// notRoleRefusals are the 403 codes refusing something other than the
+// caller's role: the token's scope, or a grant on a table.
+var notRoleRefusals = map[string]bool{
+	CodeTokenReadOnly:                  true,
+	CodeDeliverableTableAccessRequired: true,
+}
+
+// CodeDeliverableTableAccessRequired is the 403 refusing a deliverable request
+// that names or reads a table on which the caller holds no grant.
+const CodeDeliverableTableAccessRequired = "DELIVERABLE_TABLE_ACCESS_REQUIRED"
+
+// WithPermissionNote appends the operation's required permission and granting
+// roles to a 403 error, unless err carries a code in notRoleRefusals.
 func WithPermissionNote(err error, statusCode int, operationID string) error {
-	if err == nil || statusCode != http.StatusForbidden {
+	if err == nil || statusCode != http.StatusForbidden || notRoleRefusals[ErrorCodeOf(err)] {
 		return err
 	}
 	permission := api.OperationPermissions[operationID]

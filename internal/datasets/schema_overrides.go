@@ -24,12 +24,15 @@ type SchemaPropChange struct {
 // SchemaFieldChange is one field's transition. Cleared marks `field: null` —
 // reset to the inferred definition — which has no per-property diff. Added
 // marks a column the schema does not have yet, whose Props are the properties
-// the block states rather than transitions away from a live value.
+// the block states rather than transitions away from a live value. Deletion is
+// the decision sent for a column the change deletes, set by
+// PlanColumnDeletions.
 type SchemaFieldChange struct {
-	Field   string
-	Cleared bool
-	Added   bool
-	Props   []SchemaPropChange
+	Field    string
+	Cleared  bool
+	Added    bool
+	Props    []SchemaPropChange
+	Deletion *api.ColumnDeletionDecision
 }
 
 // BuildSchemaOverrides translates a TableSchema manifest against the live
@@ -531,8 +534,9 @@ func formatIntPtr(n *int) string {
 	return strconv.Itoa(*n)
 }
 
-// SchemaPatchBody assembles the PATCH body from the override set and the live
-// version tokens.
+// SchemaPatchBody assembles the PATCH body from the override set, the live
+// version tokens and the deletion decisions PlanColumnDeletions chose.
+// column_deletions is sent only when deletions is not empty.
 //
 // settings_version_id is ALWAYS sent, and that is now an opt-in rather than a
 // requirement. patch_migration compares the token only when one is sent (atlas
@@ -561,13 +565,17 @@ func formatIntPtr(n *int) string {
 // non-pointer, so the `null` reset — which the route now documents rather than
 // merely tolerating — cannot be expressed through it at all. client.gen.go is
 // not touched.
-func SchemaPatchBody(detail *TableSchemaDetail, overrides map[string]any) map[string]any {
+func SchemaPatchBody(detail *TableSchemaDetail, overrides map[string]any,
+	deletions map[string]api.ColumnDeletionDecision) map[string]any {
 	body := map[string]any{
 		"settings_version_id": detail.SettingsModelVersionID,
 		"schema_overrides":    overrides,
 	}
 	if detail.MigrationState != api.CurrentOnly {
 		body["draft_version_id"] = detail.MigrationModelVersionID
+	}
+	if len(deletions) > 0 {
+		body["column_deletions"] = deletions
 	}
 	return body
 }
@@ -597,6 +605,10 @@ func FormatSchemaFieldChanges(changes []SchemaFieldChange, indent string) string
 		fmt.Fprintf(&b, "%s%s:\n", indent, c.Field)
 		for _, p := range c.Props {
 			fmt.Fprintf(&b, "%s  %s: %s → %s\n", indent, p.Property, p.Old, p.New)
+		}
+		if c.Deletion != nil {
+			fmt.Fprintf(&b, "%s  deletion reason: %s\n", indent, strconv.Quote(c.Deletion.Reason))
+			fmt.Fprintf(&b, "%s  future_files_policy: %s\n", indent, futureFilesPolicyText(c.Deletion.FutureFilesPolicy))
 		}
 	}
 	// Both callers print this straight to a terminal, and the column names are
@@ -755,18 +767,35 @@ func FormatProducedColumnWarning(edits []ProducedColumnEdit, ruleNames map[strin
 	}
 	var b strings.Builder
 	b.WriteString("Warning: this edit changes column(s) a rule produces, and the schema route does not check that:\n")
+	retyped, deleted := false, false
 	for _, e := range edits {
+		for _, p := range e.Props {
+			if p == "is_deleted" { //nolint:goconst // Property names are wire schema keys.
+				deleted = true
+			} else {
+				retyped = true
+			}
+		}
 		rule := e.RuleID
 		if name := ruleNames[e.RuleID]; name != "" {
 			rule = name + " (" + e.RuleID + ")"
 		}
 		fmt.Fprintf(&b, "  %s (%s): produced by rule %s\n", e.Field, strings.Join(e.Props, ", "), rule)
 	}
-	b.WriteString("  A produced column left deleted, or retyped to a type the rule's declaration does not\n")
-	b.WriteString("  accept, fails the rule's enable check with a 409: enabling the rule is refused, applying\n")
-	b.WriteString("  this migration moves a pending_validation rule to validation_failed, and an enabled rule\n")
-	b.WriteString("  has changes to its produced fields or column mapping refused.\n")
-	b.WriteString("  The check does not read args, so a resize passes it.\n")
+	if retyped {
+		b.WriteString("  A produced column retyped to a type the rule's declaration does not accept fails the\n")
+		b.WriteString("  rule's enable check with a 409: enabling the rule is refused, applying this migration\n")
+		b.WriteString("  moves a pending_validation rule to validation_failed, and an enabled rule has changes\n")
+		b.WriteString("  to its produced fields or column mapping refused.\n")
+		b.WriteString("  The check does not read args, so a resize passes it.\n")
+	}
+	if deleted {
+		b.WriteString("  When the migration applies, a deleted column takes its enabled producing rule out of\n")
+		b.WriteString("  service: a builtin rule is retired (deleted), unless the column fills only an optional\n")
+		b.WriteString("  slot of a CAF rule, which is unbound instead; any other rule is disabled with its\n")
+		b.WriteString("  configuration kept, and enabling it is refused (409) while the column stays deleted.\n")
+		b.WriteString("  A pending_validation producing rule moves to validation_failed.\n")
+	}
 	fmt.Fprintf(&b, "  `qctl describe table-rule <rule-id> --table-id %d` shows what a rule declares.\n\n", datasetID)
 	// Column and rule names are the server's, printed straight to a terminal.
 	return terminal.Sanitize(b.String())
@@ -782,14 +811,16 @@ func setsDeleted(p SchemaPropChange) bool {
 func DeletedColumns(changes []SchemaFieldChange) []string {
 	var deleted []string
 	for _, c := range changes {
-		for _, p := range c.Props {
-			if setsDeleted(p) {
-				deleted = append(deleted, c.Field)
-				break
-			}
+		if c.setsDeleted() {
+			deleted = append(deleted, c.Field)
 		}
 	}
 	return deleted
+}
+
+// setsDeleted reports whether c sets is_deleted to true.
+func (c SchemaFieldChange) setsDeleted() bool {
+	return slices.ContainsFunc(c.Props, setsDeleted)
 }
 
 // DraftDeletedColumns names columns marked deleted or omitted from the draft.
@@ -855,15 +886,15 @@ func FormatRowFilterColumnWarning(rules []FilterColumnRule, datasetID int) strin
 		return ""
 	}
 	const (
-		builtinFate = "    The stale-column retirement pass retires (deletes) this enabled builtin rule.\n" +
+		builtinFate = "    Applying the migration retires (deletes) this enabled builtin rule.\n" +
 			"    No patch restores a deleted rule (409).\n"
-		customFate = "    The stale-column retirement pass leaves custom rules alone. If this rule stays enabled\n" +
-			"    with this filter, every row it meets gets a validation_problem blocker.\n"
-		unknownFate = "    Whether the rule is builtin could not be read. The stale-column retirement pass deletes\n" +
-			"    enabled builtin rules; no patch restores a deleted rule (409). It leaves custom rules\n" +
-			"    alone; if this rule stays enabled with this filter, every row it meets gets a\n" +
-			"    validation_problem blocker.\n"
-		notEnabledFate = "    The rule is not enabled, so the stale-column retirement pass leaves it alone.\n" +
+		customFate = "    Applying the migration disables this custom rule and reprocesses the rows it\n" +
+			"    quarantined; its filter and mapping are kept. Enabling it is refused (422) until its\n" +
+			"    filter no longer reads a deleted column.\n"
+		unknownFate = "    Whether the rule is builtin could not be read. Applying the migration retires (deletes)\n" +
+			"    an enabled builtin rule, and no patch restores it (409); it disables any other enabled\n" +
+			"    rule, keeping its filter and mapping.\n"
+		notEnabledFate = "    The rule is not enabled, so the migration leaves it alone.\n" +
 			"    After the migration, an enable that leaves row_filter out is refused (422); fix or\n" +
 			"    clear the filter first.\n"
 	)
@@ -888,9 +919,10 @@ func FormatRowFilterColumnWarning(rules []FilterColumnRule, datasetID int) strin
 		fmt.Fprintf(&b, "  %s: %s%s rule; its row filter reads %s\n", rule, r.State, kind, strings.Join(r.Columns, ", "))
 		b.WriteString(fate)
 	}
-	b.WriteString("  This preview reads live rules. Staged suggestions may change their filters or states;\n" +
-		"  produced-field activation moves a pending_validation rule whose filter reads a deleted\n" +
-		"  column to validation_failed instead of enabling it.\n")
+	b.WriteString("  This happens when the migration applies (after its review, if one opens), not when\n" +
+		"  this command returns. This preview reads live rules. Staged suggestions may change\n" +
+		"  their filters or states; produced-field activation moves a pending_validation rule\n" +
+		"  whose filter reads a deleted column to validation_failed instead of enabling it.\n")
 	fmt.Fprintf(&b, "  `qctl describe table-rule <rule-id> --table-id %d` shows a rule's row filter.\n\n", datasetID)
 	// Column and rule names are the server's, printed straight to a terminal.
 	return terminal.Sanitize(b.String())

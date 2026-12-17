@@ -73,6 +73,10 @@ func standardFieldStillReferenced(slug string, err *concepts.APIError) error {
 		}
 		return "unknown"
 	}
-	return qerrors.NewBadUsagef("standard field %q is still referenced:\n  table kinds: %s (unlink it with `apply -f` using kind: TableKind)\n  table columns: %s (remove visible columns from spec.column_standard_fields in their kind: Table manifests and apply them; dropped columns on active or disabled tables still count)\n  rule revisions: %s (revisions that have run usually cannot be cleared)",
-		slug, count("problem_domains"), count("dataset_columns"), count("rule_revisions"))
+	const builtinReport = "written only by the server's built-in table kind seed, which uses this field because the seed defines a standard field with the same slug; no qctl command clears them"
+	return qerrors.NewBadUsagef("standard field %q is still referenced:\n  table kinds: %s (unlink it with `apply -f` using kind: TableKind)\n  report measures: %s (%s)\n  report grouping dimensions: %s (%s)\n  table columns: %s (remove visible columns from spec.column_standard_fields in their kind: Table manifests and apply them; dropped columns on active or disabled tables still count)\n  rule revisions: %s (revisions that have run usually cannot be cleared)",
+		slug, count("problem_domains"),
+		count("problem_domain_measures"), builtinReport,
+		count("problem_domain_dimensions"), builtinReport,
+		count("dataset_columns"), count("rule_revisions"))
 }

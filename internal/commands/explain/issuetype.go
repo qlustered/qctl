@@ -19,6 +19,8 @@ type fieldDecoration struct {
 	// actions and warningActions map an action to its blocker and its
 	// warning catalog entry, printed as an ACTIONS section.
 	actions, warningActions map[string]api.ActionCatalogEntry
+	// columnFindings marks each value alerts.IsColumnFinding reports.
+	columnFindings bool
 }
 
 // severitySide is one severity's half of the issue_type decoration.
@@ -49,14 +51,19 @@ func (s severitySide) has(v string) bool {
 
 // decorationFor returns the decoration for field of resource: alert's
 // issue_type gets each value's actions, business label and fix owner per
-// severity, and alert_actions_list gets both severities' action catalogs.
+// severity, or its column finding mark, and alert_actions_list gets both
+// severities' action catalogs.
 func decorationFor(resource, field string) fieldDecoration {
 	if resource != "alert" {
 		return fieldDecoration{}
 	}
 	switch field {
 	case "issue_type":
-		return fieldDecoration{blocker: sideFor(api.IssueSeverityBlocker), warning: sideFor(api.IssueSeverityWarning)}
+		return fieldDecoration{
+			blocker:        sideFor(api.IssueSeverityBlocker),
+			warning:        sideFor(api.IssueSeverityWarning),
+			columnFindings: true,
+		}
 	case "alert_actions_list":
 		return fieldDecoration{
 			actions:        api.ActionCatalogFor(api.IssueSeverityBlocker).Actions,
@@ -69,8 +76,13 @@ func decorationFor(resource, field string) fieldDecoration {
 // printAllowedValue prints one ALLOWED VALUES line for v, then its business
 // label and fix owner when d has them. A value with a warning side prints
 // each side that exists on a line of its own, named by its severity, with
-// "(no actions)" for a side that offers none.
+// "(no actions)" for a side that offers none. When d marks column findings,
+// a column finding prints one line saying so.
 func (d fieldDecoration) printAllowedValue(w io.Writer, prefix, v string) {
+	if d.columnFindings && alerts.IsColumnFinding(api.AlertType(v)) {
+		fmt.Fprintf(w, "%s  - %s (column finding: get alerts never lists it, and the backend refuses every action on it)\n", prefix, v)
+		return
+	}
 	if !d.warning.has(v) {
 		printValueActions(w, prefix+"  - "+v, d.blocker.valueActions[v])
 		printIssueTypeLabel(w, prefix+"      ", d.blocker.issueTypes[v])

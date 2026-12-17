@@ -2,12 +2,14 @@ package dataset_rules //nolint:revive // Public package name matches the establi
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/qlustered/qctl/internal/api"
 	qerrors "github.com/qlustered/qctl/internal/errors"
+	"github.com/qlustered/qctl/internal/row_filters"
 	"github.com/qlustered/qctl/internal/rule_versions"
 	"github.com/qlustered/qctl/internal/testutil"
 )
@@ -412,18 +414,27 @@ func TestNeedsRuleRevision(t *testing.T) {
 		{"a rename", func(m *TableRuleApplyManifest) { n := "x"; m.Spec.InstanceName = &n }, false},
 		{"params", func(m *TableRuleApplyManifest) { m.Spec.Params = &params }, true},
 		{"produced fields", func(m *TableRuleApplyManifest) { m.Spec.ProducedFields = &declared }, true},
-		// The clear names no rule output field, so there is nothing for a
-		// revision to answer about it.
-		{"the produced-field clear", func(m *TableRuleApplyManifest) { m.Spec.ProducedFields = &empty }, false},
+		// A clear of a rule that declares nothing restates it.
+		{"the produced-field clear of nothing", func(m *TableRuleApplyManifest) { m.Spec.ProducedFields = &empty }, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			m := &TableRuleApplyManifest{}
 			tc.set(m)
-			if got := NeedsRuleRevision(m); got != tc.want {
+			if got := NeedsRuleRevision(m, liveDetail()); got != tc.want {
 				t.Errorf("NeedsRuleRevision = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// A clear of a rule that declares something drops its outputs, and what that
+// does to the rule depends on the revision.
+func TestNeedsRuleRevision_ClearOfLiveDeclarations(t *testing.T) {
+	m := patchManifest(&[]ProducedFieldEntry{})
+	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
+	if !NeedsRuleRevision(m, live) {
+		t.Error("NeedsRuleRevision = false, want true for a clear of a live declaration")
 	}
 }
 
@@ -537,14 +548,71 @@ func patchManifest(entries *[]ProducedFieldEntry) *TableRuleApplyManifest {
 	return m
 }
 
+// enabledSplitRule is an enabled rule of enrichingRevision that produces
+// first_name and last_name, with the bindings the server adds for them.
+func enabledSplitRule() *DatasetRuleDetail {
+	live := liveDetail(
+		liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}),
+		liveField("last_name", "customer_last", map[string]interface{}{"type": "String"}),
+	)
+	live.State = api.DatasetRuleStateEnabled
+	live.DatasetID = 1
+	live.ColumnMappingDict = map[string]string{"full_name": "name", "first_name": "customer_first", "last_name": "customer_last"}
+	return live
+}
+
+// keepFirstName declares first_name as enabledSplitRule does, dropping last_name.
+func keepFirstName() *[]ProducedFieldEntry {
+	return &[]ProducedFieldEntry{
+		{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "String"}},
+	}
+}
+
+// reconcile runs ReconcileProducedFieldsWithLive against an applied schema
+// holding every column live declares, none deleted, and fails the test on an
+// error.
+func reconcile(t *testing.T, m *TableRuleApplyManifest, live *DatasetRuleDetail, rev *rule_versions.RuleRevisionFull) *ProducedFieldEffects {
+	t.Helper()
+	applied := AppliedColumns{}
+	for _, entry := range ProducedFieldsFromResponse(live.ProducedFields) {
+		applied[entry.DatasetFieldName] = false
+	}
+	return reconcileWith(t, m, live, rev, applied)
+}
+
+// reconcileWith runs ReconcileProducedFieldsWithLive against applied and
+// fails the test on an error.
+func reconcileWith(t *testing.T, m *TableRuleApplyManifest, live *DatasetRuleDetail, rev *rule_versions.RuleRevisionFull, applied AppliedColumns) *ProducedFieldEffects {
+	t.Helper()
+	effects, err := ReconcileProducedFieldsWithLive(m, live, rev, func() (AppliedColumns, error) { return applied, nil }, "f.yaml")
+	if err != nil {
+		t.Fatalf("ReconcileProducedFieldsWithLive: %v", err)
+	}
+	return effects
+}
+
+// assertSent fails unless the manifest still carries want as its
+// spec.produced_fields, which is what BuildPatchMap sends.
+func assertSent(t *testing.T, m *TableRuleApplyManifest, want []ProducedFieldEntry) {
+	t.Helper()
+	if m.Spec.ProducedFields == nil {
+		t.Fatal("spec.produced_fields was dropped, want it sent")
+	}
+	got, _ := json.Marshal(*m.Spec.ProducedFields)
+	wantJSON, _ := json.Marshal(want)
+	if string(got) != string(wantJSON) {
+		t.Errorf("spec.produced_fields = %s, want %s", got, wantJSON)
+	}
+}
+
 // A manifest that says nothing about produced fields is not an instruction
 // about them, so the reconcile leaves the absent key absent.
 func TestReconcileProducedFields_AbsentIsLeftAlone(t *testing.T) {
 	m := patchManifest(nil)
 	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
 
-	if err := ReconcileProducedFieldsWithLive(m, live, "f.yaml"); err != nil {
-		t.Fatalf("an absent key must reconcile to nothing, got: %v", err)
+	if effects := reconcile(t, m, live, nil); effects != nil {
+		t.Errorf("effects = %+v, want nil", effects)
 	}
 	if m.Spec.ProducedFields != nil {
 		t.Errorf("spec.produced_fields = %+v, want it left absent", *m.Spec.ProducedFields)
@@ -561,8 +629,8 @@ func TestReconcileProducedFields_ExactRestatementIsDropped(t *testing.T) {
 	})
 	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
 
-	if err := ReconcileProducedFieldsWithLive(m, live, "f.yaml"); err != nil {
-		t.Fatalf("restating the live declarations must be accepted, got: %v", err)
+	if effects := reconcile(t, m, live, nil); effects != nil {
+		t.Errorf("effects = %+v, want nil", effects)
 	}
 	if m.Spec.ProducedFields != nil {
 		t.Errorf("spec.produced_fields = %+v, want the key dropped from the body", *m.Spec.ProducedFields)
@@ -571,8 +639,8 @@ func TestReconcileProducedFields_ExactRestatementIsDropped(t *testing.T) {
 
 // The server stamps a generated_by block into field_schema that no manifest
 // carries, so comparing the raw schemas would read every round-trip as a
-// retype and refuse it. Round-tripping through `get -o yaml` is the documented
-// way to edit a rule, so this is the common case rather than a corner.
+// retype. Round-tripping through `get -o yaml` is the documented way to edit a
+// rule, so this is the common case rather than a corner.
 func TestReconcileProducedFields_ServerStampedGeneratedByIsNotARetype(t *testing.T) {
 	m := patchManifest(&[]ProducedFieldEntry{
 		{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "String"}},
@@ -582,16 +650,16 @@ func TestReconcileProducedFields_ServerStampedGeneratedByIsNotARetype(t *testing
 		"generated_by": map[string]interface{}{"rule_field_name": "first_name"},
 	}))
 
-	if err := ReconcileProducedFieldsWithLive(m, live, "f.yaml"); err != nil {
-		t.Fatalf("a server-stamped generated_by must not read as a retype, got: %v", err)
+	if effects := reconcile(t, m, live, nil); effects != nil {
+		t.Errorf("effects = %+v, want nil: only generated_by differs", effects)
 	}
 	if m.Spec.ProducedFields != nil {
 		t.Errorf("spec.produced_fields = %+v, want the key dropped: only generated_by differs", *m.Spec.ProducedFields)
 	}
 }
 
-// Declaring a column the rule does not write yet is the one change the backend
-// can land, so it is sent exactly as written.
+// Declaring a column the rule does not write yet is sent exactly as written,
+// and touches no live declaration.
 func TestReconcileProducedFields_AddIsSentUnchanged(t *testing.T) {
 	declared := []ProducedFieldEntry{
 		{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "String"}},
@@ -600,90 +668,171 @@ func TestReconcileProducedFields_AddIsSentUnchanged(t *testing.T) {
 	m := patchManifest(&declared)
 	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
 
-	if err := ReconcileProducedFieldsWithLive(m, live, "f.yaml"); err != nil {
-		t.Fatalf("adding an output field must be accepted, got: %v", err)
+	if effects := reconcile(t, m, live, enrichingRevision()); effects != nil {
+		t.Errorf("effects = %+v, want nil for a pure add", effects)
 	}
-	if m.Spec.ProducedFields == nil || len(*m.Spec.ProducedFields) != 2 {
-		t.Errorf("spec.produced_fields = %v, want both entries sent unchanged", m.Spec.ProducedFields)
-	}
+	assertSent(t, m, declared)
 }
 
-// Pointing an output field at a column the table does not have is an add by
-// another name: the migration carries the new column, and that promotion arm
-// tolerates the old one being dropped along with it.
-func TestReconcileProducedFields_RenameOntoAnotherColumnIsSent(t *testing.T) {
+// Pointing an output field at another column soft-deletes the column it wrote,
+// and leaves the field declared, so the rule binds the new column and keeps
+// running.
+func TestReconcileProducedFields_RenameOntoAnotherColumnSoftDeletesTheOldOne(t *testing.T) {
 	declared := []ProducedFieldEntry{
 		{RuleFieldName: "first_name", DatasetFieldName: "given_name", FieldSchema: map[string]interface{}{"type": "String"}},
 	}
 	m := patchManifest(&declared)
 	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
+	live.ColumnMappingDict = map[string]string{"first_name": "customer_first"}
 
-	if err := ReconcileProducedFieldsWithLive(m, live, "f.yaml"); err != nil {
-		t.Fatalf("renaming an output field onto another column must be accepted, got: %v", err)
+	effects := reconcile(t, m, live, enrichingRevision())
+	assertSent(t, m, declared)
+	if effects == nil || !slices.Equal(effects.SoftDeleted, []string{"customer_first"}) {
+		t.Fatalf("effects = %+v, want customer_first soft-deleted", effects)
 	}
-	if m.Spec.ProducedFields == nil || (*m.Spec.ProducedFields)[0].DatasetFieldName != "given_name" {
-		t.Errorf("spec.produced_fields = %v, want the rename sent unchanged", m.Spec.ProducedFields)
+	if len(effects.Disabling)+len(effects.Refusing) != 0 {
+		t.Errorf("effects = %+v, want no rule consequence: first_name is still declared", effects)
 	}
 }
 
-// Dropping one of two declarations adds no column, so the candidate is
-// promoted through the arm that refuses a drop -- accepted at 202, passing its
-// dry run, then stranded pending forever. Refused here instead.
-func TestReconcileProducedFields_DropIsRefused(t *testing.T) {
-	declared := []ProducedFieldEntry{
-		{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "String"}},
-	}
-	m := patchManifest(&declared)
-	live := liveDetail(
-		liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}),
-		liveField("last_name", "customer_last", map[string]interface{}{"type": "String"}),
-	)
+// Dropping an enrichment output the revision neither reads nor corrects is
+// sent; the candidate's mapping keeps binding it to its column, so the
+// promotion leaves the rule disabled.
+func TestReconcileProducedFields_DropOfAnEnrichmentOutputDisablesTheRule(t *testing.T) {
+	m := patchManifest(keepFirstName())
 
-	err := ReconcileProducedFieldsWithLive(m, live, "f.yaml")
-	assertBadUsage(t, err, "drops last_name")
+	effects := reconcile(t, m, enabledSplitRule(), enrichingRevision())
+	assertSent(t, m, *keepFirstName())
+	if effects == nil {
+		t.Fatal("effects = nil, want the drop described")
+	}
+	if !slices.Equal(effects.SoftDeleted, []string{"customer_last"}) {
+		t.Errorf("SoftDeleted = %v, want [customer_last]", effects.SoftDeleted)
+	}
+	if !slices.Equal(effects.Disabling, []string{"last_name"}) || len(effects.Refusing) != 0 {
+		t.Errorf("Disabling = %v, Refusing = %v, want last_name disabling only", effects.Disabling, effects.Refusing)
+	}
+	if effects.Paused || !effects.LiveReadsHidden || effects.DatasetID != 1 {
+		t.Errorf("effects = %+v, want an enabled rule of table 1 whose live mapping reads the hidden column", effects)
+	}
 }
 
 // `produced_fields: []` against a rule that declares something is the same
-// drop, written the shortest way. It is the spelling the branch first shipped
-// as a supported clear, so it is pinned separately from the partial drop.
-func TestReconcileProducedFields_ClearOfALiveDeclarationIsRefused(t *testing.T) {
+// drop, written the shortest way.
+func TestReconcileProducedFields_ClearOfALiveDeclarationIsSent(t *testing.T) {
 	m := patchManifest(&[]ProducedFieldEntry{})
-	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
 
-	err := ReconcileProducedFieldsWithLive(m, live, "f.yaml")
-	assertBadUsage(t, err, "drops first_name")
+	effects := reconcile(t, m, enabledSplitRule(), enrichingRevision())
+	assertSent(t, m, []ProducedFieldEntry{})
+	if effects == nil || !slices.Equal(effects.SoftDeleted, []string{"customer_first", "customer_last"}) {
+		t.Fatalf("effects = %+v, want both columns soft-deleted", effects)
+	}
+	if !slices.Equal(effects.Disabling, []string{"first_name", "last_name"}) {
+		t.Errorf("Disabling = %v, want [first_name last_name]", effects.Disabling)
+	}
+}
+
+// A dropped output the revision corrects -- and so reads -- is still bound to
+// the soft-deleted column, which refuses the promotion.
+func TestReconcileProducedFields_DropOfACorrectedOutputRefusesThePromotion(t *testing.T) {
+	m := patchManifest(&[]ProducedFieldEntry{})
+	live := liveDetail(liveField("full_name_fixed", "name_fixed", map[string]interface{}{"type": "String"}))
+	live.State = api.DatasetRuleStateEnabled
+	live.ColumnMappingDict = map[string]string{"full_name": "name", "full_name_fixed": "name_fixed"}
+
+	effects := reconcile(t, m, live, enrichingRevision())
+	if effects == nil || !slices.Equal(effects.Refusing, []string{"full_name_fixed"}) || len(effects.Disabling) != 0 {
+		t.Errorf("effects = %+v, want full_name_fixed refusing", effects)
+	}
+}
+
+// An enrichment output the revision also validates is read, so dropping it
+// refuses the promotion rather than disabling the rule.
+func TestReconcileProducedFields_DropOfAValidatedEnrichmentOutputRefusesThePromotion(t *testing.T) {
+	rev := enrichingRevision()
+	rev.ValidatesColumns = []string{"last_name"}
+	m := patchManifest(keepFirstName())
+
+	effects := reconcile(t, m, enabledSplitRule(), rev)
+	if effects == nil || !slices.Equal(effects.Refusing, []string{"last_name"}) || len(effects.Disabling) != 0 {
+		t.Errorf("effects = %+v, want last_name refusing", effects)
+	}
+}
+
+// A manifest whose column_mapping binds the dropped output to another column
+// leaves the soft-deleted column unbound, so the rule has no consequence.
+func TestReconcileProducedFields_DropRemappedElsewhereHasNoRuleConsequence(t *testing.T) {
+	m := patchManifest(keepFirstName())
+	m.Spec.ColumnMapping = map[string]string{"full_name": "name", "first_name": "customer_first", "last_name": "surname"}
+
+	effects := reconcile(t, m, enabledSplitRule(), enrichingRevision())
+	if effects == nil || !slices.Equal(effects.SoftDeleted, []string{"customer_last"}) {
+		t.Fatalf("effects = %+v, want customer_last soft-deleted", effects)
+	}
+	if len(effects.Disabling)+len(effects.Refusing) != 0 {
+		t.Errorf("effects = %+v, want no rule consequence", effects)
+	}
+}
+
+// A rebind target that no longer names the dropped output loses its binding,
+// so the rule has no consequence either.
+func TestReconcileProducedFields_DropTheGoverningRevisionDoesNotNameHasNoRuleConsequence(t *testing.T) {
+	rev := enrichingRevision()
+	rev.EnrichesColumns = []string{"first_name"}
+	m := patchManifest(keepFirstName())
+
+	effects := reconcile(t, m, enabledSplitRule(), rev)
+	if effects == nil || len(effects.Disabling)+len(effects.Refusing) != 0 {
+		t.Errorf("effects = %+v, want customer_last soft-deleted with no rule consequence", effects)
+	}
+}
+
+// A drop judged without the revision it needs is a programming error, not a
+// verdict on the manifest.
+func TestReconcileProducedFields_DropWithoutARevisionIsAnInternalError(t *testing.T) {
+	applied := func() (AppliedColumns, error) { return AppliedColumns{"customer_last": false}, nil }
+	_, err := ReconcileProducedFieldsWithLive(patchManifest(keepFirstName()), enabledSplitRule(), nil, applied, "f.yaml")
+	if err == nil {
+		t.Fatal("expected an internal error")
+	}
+	if got := qerrors.GetExitCode(err); got == qerrors.ExitBadUsage {
+		t.Errorf("exit code = %d, want anything but bad usage", got)
+	}
 }
 
 // `produced_fields: []` against a rule that declares nothing changes nothing,
-// so it is dropped rather than refused: there is no drop to refuse.
+// so it is dropped.
 func TestReconcileProducedFields_ClearOfNothingIsDropped(t *testing.T) {
 	m := patchManifest(&[]ProducedFieldEntry{})
 
-	if err := ReconcileProducedFieldsWithLive(m, liveDetail(), "f.yaml"); err != nil {
-		t.Fatalf("clearing what was never declared must be accepted, got: %v", err)
+	if effects := reconcile(t, m, liveDetail(), nil); effects != nil {
+		t.Errorf("effects = %+v, want nil", effects)
 	}
 	if m.Spec.ProducedFields != nil {
 		t.Errorf("spec.produced_fields = %+v, want the key dropped from the body", *m.Spec.ProducedFields)
 	}
 }
 
-// Retyping a column the rule already writes names no new column either, so it
-// dies at promotion the same way a drop does -- pinned backend-side by
-// TestAReDeclaredProducedFieldIsNotPromoted.
-func TestReconcileProducedFields_RetypeIsRefused(t *testing.T) {
+// Retyping a column the rule already writes is sent and hides nothing.
+func TestReconcileProducedFields_RetypeIsSent(t *testing.T) {
 	declared := []ProducedFieldEntry{
 		{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "Integer"}},
+		{RuleFieldName: "last_name", DatasetFieldName: "customer_last", FieldSchema: map[string]interface{}{"type": "String"}},
 	}
 	m := patchManifest(&declared)
-	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
 
-	err := ReconcileProducedFieldsWithLive(m, live, "f.yaml")
-	assertBadUsage(t, err, "redeclares first_name")
+	effects := reconcile(t, m, enabledSplitRule(), enrichingRevision())
+	assertSent(t, m, declared)
+	if effects == nil || !slices.Equal(effects.Retyped, []string{"customer_first"}) {
+		t.Fatalf("effects = %+v, want customer_first retyped", effects)
+	}
+	if len(effects.SoftDeleted)+len(effects.Disabling)+len(effects.Refusing) != 0 {
+		t.Errorf("effects = %+v, want a retype to hide nothing", effects)
+	}
 }
 
-// A paused rule cannot open a revalidation candidate, so Atlas replaces its
-// declarations directly and never reaches the promotion gate that strands
-// these three shapes for every promotable state.
+// A paused rule's patch takes the direct path, so a drop, a clear and a retype
+// are all sent, with the columns they touch and no candidate consequence.
 func TestReconcileProducedFields_PausedRuleSendsReplacementUnchanged(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -723,28 +872,21 @@ func TestReconcileProducedFields_PausedRuleSendsReplacementUnchanged(t *testing.
 			m := patchManifest(&tc.declared)
 			live := liveDetail(tc.live...)
 			live.State = api.DatasetRuleStateDisabled
-			want, err := json.Marshal(m.Spec.ProducedFields)
-			if err != nil {
-				t.Fatalf("marshal input: %v", err)
-			}
+			live.ColumnMappingDict = map[string]string{"first_name": "customer_first", "last_name": "customer_last"}
 
-			if err := ReconcileProducedFieldsWithLive(m, live, "f.yaml"); err != nil {
-				t.Fatalf("paused-rule replacement must be accepted, got: %v", err)
+			effects := reconcile(t, m, live, enrichingRevision())
+			assertSent(t, m, tc.declared)
+			if effects == nil || !effects.Paused {
+				t.Fatalf("effects = %+v, want a paused rule's effects", effects)
 			}
-			got, err := json.Marshal(m.Spec.ProducedFields)
-			if err != nil {
-				t.Fatalf("marshal output: %v", err)
-			}
-			if string(got) != string(want) {
-				t.Errorf("spec.produced_fields = %s, want it sent unchanged as %s", got, want)
+			if len(effects.Disabling)+len(effects.Refusing) != 0 {
+				t.Errorf("effects = %+v, want no candidate consequence on the direct path", effects)
 			}
 		})
 	}
 }
 
-// A retype riding along with an add is sent: the add is what stages the
-// migration, and promoting a migration is the arm that tolerates the rest.
-// Refusing the whole request here would block the only path that works.
+// A retype riding along with an add is sent and reported.
 func TestReconcileProducedFields_RetypeRidingWithAnAddIsSent(t *testing.T) {
 	declared := []ProducedFieldEntry{
 		{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "Integer"}},
@@ -753,27 +895,203 @@ func TestReconcileProducedFields_RetypeRidingWithAnAddIsSent(t *testing.T) {
 	m := patchManifest(&declared)
 	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
 
-	if err := ReconcileProducedFieldsWithLive(m, live, "f.yaml"); err != nil {
-		t.Fatalf("a retype that rides with an add must be sent, got: %v", err)
-	}
-	if m.Spec.ProducedFields == nil || len(*m.Spec.ProducedFields) != 2 {
-		t.Errorf("spec.produced_fields = %v, want both entries sent unchanged", m.Spec.ProducedFields)
+	effects := reconcile(t, m, live, enrichingRevision())
+	assertSent(t, m, declared)
+	if effects == nil || !slices.Equal(effects.Retyped, []string{"customer_first"}) {
+		t.Errorf("effects = %+v, want customer_first retyped", effects)
 	}
 }
 
-// A drop and a retype in one manifest are reported together, so the caller
-// fixes the manifest once rather than one field per run.
+// A drop and a retype in one manifest are reported together.
 func TestReconcileProducedFields_DropAndRetypeAreReportedTogether(t *testing.T) {
 	declared := []ProducedFieldEntry{
 		{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "Integer"}},
 	}
 	m := patchManifest(&declared)
-	live := liveDetail(
-		liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}),
-		liveField("last_name", "customer_last", map[string]interface{}{"type": "String"}),
-	)
 
-	err := ReconcileProducedFieldsWithLive(m, live, "f.yaml")
-	assertBadUsage(t, err, "drops last_name")
-	assertBadUsage(t, err, "redeclares first_name")
+	effects := reconcile(t, m, enabledSplitRule(), enrichingRevision())
+	assertSent(t, m, declared)
+	if effects == nil || !slices.Equal(effects.SoftDeleted, []string{"customer_last"}) || !slices.Equal(effects.Retyped, []string{"customer_first"}) {
+		t.Errorf("effects = %+v, want customer_last soft-deleted and customer_first retyped", effects)
+	}
+}
+
+// A column the rule declares that the applied schema lacks still sits only
+// in the draft migration: the drop removes it from there, hides nothing, and
+// so has no rule consequence.
+func TestReconcileProducedFields_DropOfADraftOnlyColumnIsRemovedFromTheDraft(t *testing.T) {
+	live := enabledSplitRule()
+	live.State = api.DatasetRuleStatePendingValidation
+	m := patchManifest(&[]ProducedFieldEntry{})
+
+	effects := reconcileWith(t, m, live, enrichingRevision(), AppliedColumns{"customer_first": false})
+	if effects == nil || !slices.Equal(effects.SoftDeleted, []string{"customer_first"}) || !slices.Equal(effects.Removed, []string{"customer_last"}) {
+		t.Fatalf("effects = %+v, want customer_first soft-deleted and customer_last removed", effects)
+	}
+	if !slices.Equal(effects.Disabling, []string{"first_name"}) || len(effects.Refusing) != 0 {
+		t.Errorf("Disabling = %v, Refusing = %v, want only first_name, whose column is applied", effects.Disabling, effects.Refusing)
+	}
+}
+
+// A drop of nothing but draft-only columns needs no revision: nothing is hidden.
+func TestReconcileProducedFields_DraftOnlyDropNeedsNoRevision(t *testing.T) {
+	m := patchManifest(&[]ProducedFieldEntry{})
+
+	effects := reconcileWith(t, m, enabledSplitRule(), nil, AppliedColumns{})
+	if effects == nil || len(effects.SoftDeleted) != 0 || !slices.Equal(effects.Removed, []string{"customer_first", "customer_last"}) {
+		t.Errorf("effects = %+v, want both columns removed from the draft", effects)
+	}
+}
+
+// Dropping one output field while another takes over its column with a new
+// schema retypes that column, as atlas's draft merge stamps the new schema
+// over it.
+func TestReconcileProducedFields_ColumnTakenOverWithAnotherSchemaIsRetyped(t *testing.T) {
+	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "Integer"}))
+	live.State = api.DatasetRuleStateEnabled
+	declared := []ProducedFieldEntry{
+		{RuleFieldName: "last_name", DatasetFieldName: "customer_first", FieldSchema: map[string]interface{}{"type": "String"}},
+	}
+	m := patchManifest(&declared)
+
+	effects := reconcile(t, m, live, enrichingRevision())
+	if effects == nil || !slices.Equal(effects.Retyped, []string{"customer_first"}) || len(effects.SoftDeleted)+len(effects.Removed) != 0 {
+		t.Errorf("effects = %+v, want customer_first retyped and nothing soft-deleted", effects)
+	}
+}
+
+// Another field the candidate binds to the soft-deleted column refuses the
+// promotion, alongside the dropped output's own exemption.
+func TestReconcileProducedFields_AnotherBindingOfTheSoftDeletedColumnRefusesThePromotion(t *testing.T) {
+	live := enabledSplitRule()
+	live.ColumnMappingDict["full_name"] = "customer_last"
+	m := patchManifest(keepFirstName())
+
+	effects := reconcile(t, m, live, enrichingRevision())
+	if effects == nil || !slices.Equal(effects.Refusing, []string{"full_name"}) || !slices.Equal(effects.Disabling, []string{"last_name"}) {
+		t.Errorf("effects = %+v, want full_name refusing beside last_name disabling", effects)
+	}
+}
+
+// A row filter reading the soft-deleted column refuses the promotion: the
+// manifest's when it sends one, else the live rule's.
+func TestReconcileProducedFields_ARowFilterReadingTheSoftDeletedColumnRefusesThePromotion(t *testing.T) {
+	readsLast := &row_filters.Filter{Conditions: []row_filters.Condition{{ColumnName: "customer_last", Operator: "is_not_empty"}}}
+
+	m := patchManifest(keepFirstName())
+	m.Spec.RowFilter = readsLast
+	if effects := reconcile(t, m, enabledSplitRule(), enrichingRevision()); effects == nil || !effects.RowFilterRefusing {
+		t.Errorf("manifest filter: effects = %+v, want the row filter refusing", effects)
+	}
+
+	live := enabledSplitRule()
+	live.RowFilter = &api.RowFilter{Conditions: &[]api.RowFilterCondition{{ColumnName: "customer_last", Operator: "is_not_empty"}}}
+	m = patchManifest(keepFirstName())
+	if effects := reconcile(t, m, live, enrichingRevision()); effects == nil || !effects.RowFilterRefusing {
+		t.Errorf("live filter: effects = %+v, want the row filter refusing", effects)
+	}
+
+	m = patchManifest(keepFirstName())
+	m.RowFilterSet = true
+	if effects := reconcile(t, m, live, enrichingRevision()); effects == nil || effects.RowFilterRefusing {
+		t.Errorf("removed filter: effects = %+v, want no row filter refusal", effects)
+	}
+}
+
+// A refused promotion disables only an enabled rule; one in error keeps its state.
+func TestReconcileProducedFields_ARefusedErroredRuleIsNotDisabled(t *testing.T) {
+	live := liveDetail(liveField("full_name_fixed", "name_fixed", map[string]interface{}{"type": "String"}))
+	live.State = api.DatasetRuleStateError
+	live.ColumnMappingDict = map[string]string{"full_name": "name", "full_name_fixed": "name_fixed"}
+	m := patchManifest(&[]ProducedFieldEntry{})
+
+	effects := reconcile(t, m, live, enrichingRevision())
+	if effects == nil || !slices.Equal(effects.Refusing, []string{"full_name_fixed"}) || effects.LiveReadsHidden {
+		t.Fatalf("effects = %+v, want full_name_fixed refusing without a live disable", effects)
+	}
+	if got := FormatProducedFieldEffects(effects); strings.Contains(got, "disabled for reading a hidden column") {
+		t.Errorf("an errored rule is not disabled by the migrator:\n%s", got)
+	}
+}
+
+// A paused rule's clear reads no revision, so none is fetched for it.
+func TestNeedsRuleRevision_PausedClearFetchesNone(t *testing.T) {
+	live := liveDetail(liveField("first_name", "customer_first", map[string]interface{}{"type": "String"}))
+	live.State = api.DatasetRuleStateDisabled
+	if NeedsRuleRevision(patchManifest(&[]ProducedFieldEntry{}), live) {
+		t.Error("NeedsRuleRevision = true, want false for a paused rule's clear")
+	}
+}
+
+func TestFormatProducedFieldEffects(t *testing.T) {
+	if got := FormatProducedFieldEffects(nil); got != "" {
+		t.Errorf("nil effects = %q, want empty", got)
+	}
+	base := ProducedFieldEffects{DatasetID: 7, SoftDeleted: []string{"customer_last"}}
+	cases := []struct {
+		name    string
+		mutate  func(e *ProducedFieldEffects)
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "disabling",
+			mutate:  func(e *ProducedFieldEffects) { e.Disabling = []string{"last_name"} },
+			want:    []string{"soft-deleted : customer_last", "rule         : disabled", "other rules  : every enabled rule", "once the candidate's validation passes", "--table-id 7 --issue-type needs_review_migration"},
+			notWant: []string{"promotion refused", "stays paused"},
+		},
+		{
+			name: "refusing an enabled rule",
+			mutate: func(e *ProducedFieldEffects) {
+				e.Refusing, e.RowFilterRefusing, e.LiveReadsHidden = []string{"last_name"}, true, true
+			},
+			want:    []string{"still binds last_name to a soft-deleted column and keeps a row filter that reads one", "candidate is marked failed", "the rule is disabled for reading a hidden column"},
+			notWant: []string{"stays paused"},
+		},
+		{
+			name:    "refusing a rule that is not enabled",
+			mutate:  func(e *ProducedFieldEffects) { e.Refusing = []string{"last_name"} },
+			want:    []string{"promotion refused"},
+			notWant: []string{"disabled for reading a hidden column"},
+		},
+		{
+			name:    "paused",
+			mutate:  func(e *ProducedFieldEffects) { e.Paused = true },
+			want:    []string{"stays paused", "next         : apply the table's draft migration"},
+			notWant: []string{"candidate", "promotion"},
+		},
+		{
+			name: "paused, draft-only",
+			mutate: func(e *ProducedFieldEffects) {
+				e.Paused, e.SoftDeleted, e.Removed = true, nil, []string{"customer_last"}
+			},
+			want:    []string{"removed      : customer_last from the table's draft migration"},
+			notWant: []string{"soft-deleted", "other rules", "next"},
+		},
+		{
+			name: "retype only",
+			mutate: func(e *ProducedFieldEffects) {
+				e.SoftDeleted, e.Retyped = nil, []string{"customer_first"}
+			},
+			want:    []string{"retyped      : customer_first"},
+			notWant: []string{"soft-deleted", "rule  ", "other rules"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := base
+			tc.mutate(&e)
+			got := FormatProducedFieldEffects(&e)
+			for _, w := range tc.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("missing %q in\n%s", w, got)
+				}
+			}
+			for _, w := range tc.notWant {
+				if strings.Contains(got, w) {
+					t.Errorf("unexpected %q in\n%s", w, got)
+				}
+			}
+		})
+	}
 }

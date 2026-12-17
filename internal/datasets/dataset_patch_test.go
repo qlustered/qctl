@@ -14,7 +14,7 @@ import (
 // TestPatchBaseCarriesEveryField is the tripwire behind patchRequestFromExisting's
 // JSON round trip, and the outer half of what TestSettingsPatchBaseCarriesEveryField
 // does for the nested settings block. Every key the read returns must reach the
-// patch: 20 of the patch schema's 24 keys carry no omitempty, so a key left
+// patch: most of the patch schema's keys carry no omitempty, so a key left
 // behind is serialised as null and the backend applies every key the raw body
 // carries. It fills api.DataSetSchemaFull exhaustively by reflection rather than
 // by name, so a column a later spec adds is covered the day it appears.
@@ -31,8 +31,9 @@ func TestPatchBaseCarriesEveryField(t *testing.T) {
 	}
 
 	// settings_model is dropped on purpose; TestPatchOmitsSettingsModelWhenTheManifestHasNone
-	// owns that. Every other field must have survived.
-	dropped := map[string]bool{"SettingsModel": true}
+	// owns that. column_deletions is not on the read: it decides the columns this
+	// request's schema_overrides newly deletes. Every other field must have survived.
+	dropped := map[string]bool{"SettingsModel": true, "ColumnDeletions": true}
 
 	v := reflect.ValueOf(base)
 	for i := 0; i < v.NumField(); i++ {

@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/qlustered/qctl/internal/business_units"
 	"github.com/qlustered/qctl/internal/catalog"
 	"github.com/qlustered/qctl/internal/cloud_sources"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/datasets"
 	qerrors "github.com/qlustered/qctl/internal/errors"
+	"github.com/qlustered/qctl/internal/terminal"
 	"github.com/spf13/cobra"
 )
 
@@ -27,6 +29,10 @@ settings model and applied delta cursor. A '-' cursor has not been applied.
 A portal (qluster_ui) source in a table series also shows its email intake:
 on or off, its address, and whether each loaded file's issues report is sent
 automatically.
+
+A source in a business unit shows the unit as CODE (NAME), read from the
+organization's business units. If that read fails, the summary shows the
+unit's id and a warning goes to stderr.
 
 For a source outside a table series, one additional request counts placeholder
 rows and provides validation and hold breakdowns when the quarantined row count
@@ -75,6 +81,9 @@ Examples:
 			if err != nil {
 				return err
 			}
+			if unit := summary.BusinessUnit; unit != nil {
+				nameBusinessUnit(cmd, ctx, unit)
+			}
 			if summary.TableSeriesID == nil {
 				dsClient := datasets.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
 				counts, err := dsClient.GetQuarantineCountByStatus(ctx.Credential.AccessToken, summary.TableID,
@@ -108,4 +117,18 @@ Examples:
 	}
 
 	return cmd
+}
+
+// nameBusinessUnit sets unit's code and name from the organization's business
+// units. A failed read warns on stderr and leaves them empty.
+func nameBusinessUnit(cmd *cobra.Command, ctx *cmdutil.CommandContext, unit *cloud_sources.BusinessUnit) {
+	units := business_units.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
+	found, err := units.ByID(ctx.Credential.AccessToken, unit.ID)
+	if err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: business unit code and name unavailable: %s\n", terminal.Sanitize(err.Error()))
+		return
+	}
+	if found != nil {
+		unit.Code, unit.Name = found.Code, found.Name
+	}
 }

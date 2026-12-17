@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qlustered/qctl/internal/alerts"
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/config"
@@ -264,5 +265,32 @@ func TestSetAlertTypeYAMLUsesTheWireKeys(t *testing.T) {
 		if !strings.Contains(out, key) {
 			t.Errorf("-o yaml stdout lacks %q:\n%s", key, out)
 		}
+	}
+}
+
+// A column finding's entry is accepted and never posts, so completion offers
+// none, while every other AlertType member is still offered.
+func TestCompleteAlertTypeLeavesOutTheColumnFindings(t *testing.T) {
+	all, directive := completeAlertType(nil, nil, "")
+	if directive != cobra.ShellCompDirectiveNoFileComp {
+		t.Errorf("directive = %v, want NoFileComp", directive)
+	}
+	completed := make(map[string]bool, len(all))
+	for _, name := range all {
+		completed[name] = true
+	}
+	findings := 0
+	for _, name := range api.EnumValues[api.AlertType]() {
+		switch finding := alerts.IsColumnFinding(api.AlertType(name)); {
+		case finding && completed[name]:
+			t.Errorf("completion offers the column finding %s, whose entry never posts", name)
+		case finding:
+			findings++
+		case !completed[name]:
+			t.Errorf("completion dropped %s, which is not a column finding", name)
+		}
+	}
+	if findings == 0 || completed[string(api.AlertTypeSeriesTotalsDiffer)] {
+		t.Errorf("want series_totals_differ among %d column findings and not completed", findings)
 	}
 }

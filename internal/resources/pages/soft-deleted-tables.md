@@ -36,7 +36,7 @@ signature: f85b828
 - Only the ops role can read the report: any other role gets 404, not 403, so qctl exits 3 and names the ops gate. The report is platform-wide, listing every organization's soft-deleted tables whichever organization the context points at. [backend]
 - Without `--min-age-days` the server uses its `SOFT_DELETED_TABLES_REPORT_MIN_AGE_DAYS` setting (30 unless the deployment overrides it). A table is listed when its state is deleted and it was deleted on or before `deleted_before`, which is the request time minus that many days. [backend]
 - Tables are grouped by organization, destination and database name, groups sorted by organization name, destination name and database name, tables oldest deletion first. Tables with no organization group under `No organization`. [backend]
-- A table's size sums whichever of its destination tables (data, raw keys, snapshots, bad records, rule verdicts, linked-table bookkeeping) still exist, so `0 bytes` means none exist, not that the size is unknown. When a destination cannot be read, its group's `size_bytes` and every table's are null and `size_error` names the error type; the report's `size_bytes` excludes such groups. [backend]
+- A table's size sums whichever of its destination tables (data, raw keys, snapshots, bad records, rule verdicts, totals and finding values, linked-table bookkeeping) still exist, so `0 bytes` means none exist, not that the size is unknown. When a destination cannot be read, its group's `size_bytes` and every table's are null and `size_error` names the error type; the report's `size_bytes` excludes such groups. [backend]
 
 ## SEE ALSO
 

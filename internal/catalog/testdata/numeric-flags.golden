@@ -21,6 +21,8 @@ qctl get alerts --limit
 qctl get alerts --page
 qctl get backup-settings --limit
 qctl get backup-settings --page
+qctl get business-units --limit
+qctl get business-units --page
 qctl get change-proposals --limit
 qctl get change-proposals --page
 qctl get cloud-sources --chunk-size
@@ -49,6 +51,8 @@ qctl get deliverables --limit
 qctl get deliverables --page
 qctl get destinations --limit
 qctl get destinations --page
+qctl get dropped-columns --limit
+qctl get dropped-columns --page
 qctl get dropped-lines --limit
 qctl get dropped-lines --page
 qctl get dry-run-job --timeout
@@ -102,6 +106,7 @@ qctl get rules --limit
 qctl get rules --page
 qctl get skipped-total-lines --limit
 qctl get skipped-total-lines --page
+qctl get sql-statements --limit
 qctl get standard-fields --limit
 qctl get standard-fields --page
 qctl get table --timeout

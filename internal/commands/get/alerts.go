@@ -585,13 +585,9 @@ func proposalCell(row reflect.Value, index int, rowHolders []int) string {
 	return strings.Join(cells, ", ")
 }
 
-// completeAlertIssueType completes --issue-type from api.IssueTypeAlertActions,
-// the union of both severities, whose keys are one per AlertType member —
-// including the types that offer no actions at all. It is the only issue-type
-// list in the tree that regenerates with the spec, which is the whole reason
-// the flag needs no local validator (D1): completion supplies the names, the
-// server supplies the verdict.
-// TestIssueTypeKeysCoverEveryAlertType pins that key set to the enum.
+// completeAlertIssueType completes --issue-type from the keys of
+// api.IssueTypeAlertActions: every AlertType member, the actionless ones
+// included, except the column findings.
 func completeAlertIssueType(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	out := make([]string, 0, len(api.IssueTypeAlertActions))
 	for name := range api.IssueTypeAlertActions {

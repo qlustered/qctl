@@ -53,6 +53,7 @@ rejected with exit 2 except on table-series, which can print its bare reference.
 	cmd.AddCommand(NewRuleCommand())
 	cmd.AddCommand(NewRuleReviewCommand())
 	cmd.AddCommand(NewRowCommand())
+	cmd.AddCommand(NewDeletedColumnCommand())
 	cmd.AddCommand(NewRuleSuggestionCommand())
 	cmd.AddCommand(NewRuleRunCommand())
 	cmd.AddCommand(NewRuleRunReplayCommand())

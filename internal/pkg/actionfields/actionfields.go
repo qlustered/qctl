@@ -1,11 +1,11 @@
 // Package actionfields validates the request fields a manifest supplies for one
 // alert resolve action against the backend's published contract.
 //
-// The contract is the one api.ActionFieldsFor returns for the issue's
-// severity: api.AlertActionFields for a blocker and api.WarningActionFields
-// for a warning, generated from AlertResolveSchema's x-alert-action-fields and
-// x-warning-action-fields extensions. Nothing here is written down per action:
-// a regenerated spec changes what qctl accepts with no code change.
+// Validate checks the contract its caller passes. api.ActionFieldsFor returns
+// the contract for an issue's severity: api.AlertActionFields for a blocker
+// and api.WarningActionFields for a warning, generated from
+// AlertResolveSchema's x-alert-action-fields and x-warning-action-fields
+// extensions, with api.ColumnMapFields applied.
 package actionfields
 
 import (

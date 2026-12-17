@@ -67,8 +67,11 @@ func FormatMappedColumnWarning(rules []MappedColumnRule, datasetID int) string {
 		fmt.Fprintf(&b, "  %s: %s%s rule; maps %s\n", name, r.State, kind, strings.Join(r.Columns, ", "))
 		b.WriteString(mappedColumnFate(r))
 	}
-	b.WriteString("  These outcomes describe the stale-column retirement pass. Later staged changes or\n" +
-		"  produced-field activation may change the rule's final state.\n")
+	b.WriteString("  This happens when the migration applies (after its review, if one opens), not when\n" +
+		"  this command returns. A staged change that would leave a rule enabled and mapping a\n" +
+		"  deleted column is not applied; one that rebinds the rule can keep it enabled.\n" +
+		"  Produced-field activation moves a pending_validation rule that produces fields and\n" +
+		"  maps a deleted column to validation_failed instead of enabling it.\n")
 	fmt.Fprintf(&b, "  `qctl describe table-rule <rule-id> --table-id %d` shows a rule's column mapping.\n\n", datasetID)
 	return terminal.Sanitize(b.String())
 }
@@ -77,14 +80,15 @@ func mappedColumnFate(r MappedColumnRule) string {
 	const retired = "    Applying this migration retires (deletes) the rule. No patch restores a deleted rule (409).\n"
 	switch {
 	case r.State != api.DatasetRuleStateEnabled:
-		return "    The rule is not enabled, so this migration does not retire it or unbind its mappings.\n"
+		return "    The rule is not enabled, so the migration does not retire, unbind or disable it.\n"
 	case r.Detail == nil:
 		return "    The rule detail could not be read. An enabled builtin rule is retired (deleted),\n" +
 			"    except that optional CAF mappings are unbound if no required mapping or row filter\n" +
 			"    reads a stale column. No patch restores a deleted rule (409).\n" +
-			"    A custom rule keeps its state and column mapping.\n"
+			"    Any other enabled rule is disabled, keeping its column mapping.\n"
 	case !r.Detail.IsBuiltin:
-		return "    This custom rule keeps its state and column mapping; its runtime behavior depends on its code.\n"
+		return "    Applying the migration disables this custom rule; its column mapping is kept. Enabling\n" +
+			"    it is refused (409) until it maps no deleted column or the column is restored.\n"
 	case r.FilterReadsDeleted:
 		return "    Its row filter also reads a deleted column, so optional CAF mappings cannot preserve it.\n" + retired
 	case !r.Detail.IsCaf:

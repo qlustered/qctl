@@ -11,6 +11,7 @@ import (
 	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
 	"github.com/qlustered/qctl/internal/pkg/piimask"
 	"github.com/qlustered/qctl/internal/row_filters"
+	"github.com/qlustered/qctl/internal/rule_versions"
 	"github.com/qlustered/qctl/internal/terminal"
 )
 
@@ -60,12 +61,10 @@ func BuildPatchMap(m *TableRuleApplyManifest) map[string]interface{} {
 	// pointer is what tells those apart and the dereference is what keeps the
 	// `[]`, so this function encodes the manifest faithfully either way.
 	//
-	// It does not follow that `produced_fields: []` reaches the wire.
-	// ReconcileProducedFieldsWithLive runs between this map and the request,
-	// and refuses a manifest that drops a live declaration -- the backend
-	// accepts such a patch and then cannot promote it. What is left for the
-	// empty list is the manifest-sets-nothing check, which calls this before
-	// the reconcile and has to see the key as set.
+	// ReconcileProducedFieldsWithLive runs between this map and the request
+	// and removes a value that restates the live declarations, `[]` on a rule
+	// that declares nothing included. The manifest-sets-nothing check calls
+	// this before the reconcile and has to see the key as set.
 	if m.Spec.ProducedFields != nil {
 		entries := *m.Spec.ProducedFields
 		if entries == nil {
@@ -190,9 +189,11 @@ func refuseSystemSetState(manifest *TableRuleApplyManifest, source string) error
 }
 
 // ReconcilePatchWithLive drops spec.instance_name when it equals the live
-// rule's name and runs ReconcileProducedFieldsWithLive. It returns the names
-// of the fields it dropped as restatements of the live rule.
-func ReconcilePatchWithLive(manifest *TableRuleApplyManifest, detail *DatasetRuleDetail, source string) ([]string, error) {
+// rule's name and runs ReconcileProducedFieldsWithLive with rev and applied.
+// It returns the names of the fields it dropped as restatements of the live
+// rule, and the produced-field effects ReconcileProducedFieldsWithLive
+// returns.
+func ReconcilePatchWithLive(manifest *TableRuleApplyManifest, detail *DatasetRuleDetail, rev *rule_versions.RuleRevisionFull, applied func() (AppliedColumns, error), source string) ([]string, *ProducedFieldEffects, error) {
 	var restated []string
 	if manifest.Spec.InstanceName != nil && *manifest.Spec.InstanceName == detail.InstanceName {
 		// Not sent, because atlas does not read a restated name as a no-op.
@@ -205,13 +206,14 @@ func ReconcilePatchWithLive(manifest *TableRuleApplyManifest, detail *DatasetRul
 		restated = append(restated, "spec."+patchKeyInstanceName)
 	}
 	declared := manifest.Spec.ProducedFields != nil
-	if err := ReconcileProducedFieldsWithLive(manifest, detail, source); err != nil {
-		return nil, err
+	effects, err := ReconcileProducedFieldsWithLive(manifest, detail, rev, applied, source)
+	if err != nil {
+		return nil, nil, err
 	}
 	if declared && manifest.Spec.ProducedFields == nil {
 		restated = append(restated, "spec."+patchKeyProducedFields)
 	}
-	return restated, nil
+	return restated, effects, nil
 }
 
 // NoPatchableFieldsError is the bad-usage error (exit 2) for a patch manifest

@@ -28,7 +28,7 @@ func TestApplyTableSchema_MappedColumnWarning(t *testing.T) {
 		wantRevisions  int
 	}{
 		{"builtin", true, false, map[string]string{"value": "amount"}, false, 200, 200, "retires (deletes) the rule", 0},
-		{"custom", false, false, map[string]string{"value": "amount"}, false, 200, 200, "custom rule keeps its state and column mapping", 0},
+		{"custom", false, false, map[string]string{"value": "amount"}, false, 200, 200, "disables this custom rule; its column mapping is kept", 0},
 		{"CAF optional", true, true, map[string]string{"context": "amount"}, false, 200, 200, "unbinds these optional CAF mappings", 1},
 		{"CAF required", true, true, map[string]string{"value": "amount"}, false, 200, 200, "retires (deletes) the rule", 1},
 		{"CAF mixed slots", true, true, map[string]string{"context": "amount", "value": "amount"}, false, 200, 200, "retires (deletes) the rule", 1},

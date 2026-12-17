@@ -98,30 +98,33 @@ qctl
 ├── apply               -f <file>, backup-settings, cloud-source, destination, linked-table,
 │                       table
 ├── auth                login, logout, me, sessions (revoke), switch-org
+├── business-unit       rename
 ├── cache               aliases (clear, list, resolve), releases (gc, list, pin, unpin)
 ├── change-proposal     approve, edit, reject, request-changes, rerun-dry-run, submit, withdraw
 ├── comment-thread      create, delete-comment, edit-comment, reply, resolve, unresolve
 ├── completion          bash, fish, install, powershell, zsh
 ├── config              current-context, delete-context, list-contexts, set-context, use-context
 ├── copy                cloud-source, table
-├── create              composite-dry-run-job, deliverable-run, dry-run-job
+├── create              business-unit, composite-dry-run-job, deliverable-run, dry-run-job
 ├── data-review         accept-cell, approve, assign, clear-cell, close, comment, progress,
 │                       re-request, request, unassign, withdraw, withdraw-cell
 ├── data-review-group   assign, cancel, re-request
 ├── delete              change-review-policy, cloud-source, data-review-policy, deliverable,
 │                       deliverable-revision, error-incident, file, rule, rule-review-policy,
 │                       rules, standard-field, table-kind, table-series
+├── deleted-column      edit
 ├── deliverable         accept-column-suggestions, completeness, confirm-cells, confirm-columns,
 │                       test-filter
 ├── deliverable-run     cancel, drift, mark-delivered, override-source, readiness, render,
 │                       sign-off, unwaive, waive
 ├── describe            alert, backup-settings, change-proposal, cloud-source, comment-thread,
-│                       composite-dry-run-job, composite-run-job, data-review, deliverable,
-│                       deliverable-revision, deliverable-run, destination, dry-run-job,
-│                       duplicate-group, error-incident, file, inbound-email, ingestion-job,
-│                       privilege-request, profiling-job, queue-message, row, rule, rule-merge,
-│                       rule-review, rule-run, rule-run-replay, rule-suggestion, standard-field,
-│                       table, table-kind, table-rule, table-schema, table-series
+│                       composite-dry-run-job, composite-run-job, data-review, deleted-column,
+│                       deliverable, deliverable-revision, deliverable-run, destination,
+│                       dry-run-job, duplicate-group, error-incident, file, inbound-email,
+│                       ingestion-job, privilege-request, profiling-job, queue-message, row,
+│                       rule, rule-merge, rule-review, rule-run, rule-run-replay,
+│                       rule-suggestion, standard-field, table, table-kind, table-rule,
+│                       table-schema, table-series
 ├── diff                -f <file>
 ├── disable             cloud-source, email-intake, rule
 ├── docs
@@ -134,24 +137,25 @@ qctl
 ├── enable              cloud-source, deliverable, email-intake, linked-table, rule
 ├── explain             RESOURCE[.FIELD]
 ├── file                keep-both, replace-older, send-issues-report, set-period
-├── get                 alerts, backup-settings, change-proposals, change-review-policy,
-│                       cloud-source, cloud-sources, comment-threads, composite-dry-run-jobs,
-│                       composite-run-jobs, corrected-lines, data, data-review-changes,
-│                       data-review-groups, data-review-policy, data-reviews, deleted-rows,
-│                       deliverable, deliverable-revisions, deliverable-run, deliverable-runs,
-│                       deliverables, destinations, dropped-lines, dry-run-job, dry-run-jobs,
-│                       duplicate-groups, email-senders, error-incidents, files, history,
-│                       inbound-emails, ingestion-jobs, latest-alert, linked-table,
-│                       notification-preferences, notifications, orgs, pii-access-requests,
-│                       pii-grants, privilege-audit, privilege-requests, profiling-jobs,
-│                       queue-messages, rule, rule-ignores, rule-review-policy, rule-reviews,
-│                       rule-revisions, rule-runs, rule-suggestions, rule-upgrades, rules,
-│                       sender-notes, skipped-total-lines, slack-config, soft-deleted-tables,
-│                       standard-field, standard-field-suggestions, standard-fields,
-│                       submission-statuses, table, table-config, table-kind,
-│                       table-kind-suggestions, table-kinds, table-members, table-rule,
-│                       table-rules, table-schema, table-series, table-series-suggestion,
-│                       tables, tables-overview, value-recommendations
+├── get                 alerts, backup-settings, business-units, change-proposals,
+│                       change-review-policy, cloud-source, cloud-sources, comment-threads,
+│                       composite-dry-run-jobs, composite-run-jobs, corrected-lines, data,
+│                       data-review-changes, data-review-groups, data-review-policy,
+│                       data-reviews, deleted-columns, deleted-rows, deliverable,
+│                       deliverable-revisions, deliverable-run, deliverable-runs, deliverables,
+│                       destinations, dropped-columns, dropped-lines, dry-run-job, dry-run-jobs,
+│                       duplicate-groups, email-senders, error-incidents, file-changes, files,
+│                       history, ignore-entries, inbound-emails, ingestion-jobs, latest-alert,
+│                       linked-table, notification-preferences, notifications, orgs,
+│                       pii-access-requests, pii-grants, privilege-audit, privilege-requests,
+│                       profiling-jobs, queue-messages, rule, rule-ignores, rule-review-policy,
+│                       rule-reviews, rule-revisions, rule-runs, rule-suggestions,
+│                       rule-upgrades, rules, sender-notes, skipped-total-lines, slack-config,
+│                       soft-deleted-tables, sql-statements, standard-field,
+│                       standard-field-suggestions, standard-fields, submission-statuses, table,
+│                       table-config, table-kind, table-kind-suggestions, table-kinds,
+│                       table-members, table-rule, table-rules, table-schema, table-series,
+│                       table-series-suggestion, tables, tables-overview, value-recommendations
 ├── guide               [topic]
 ├── info
 ├── inspect             composite-dry-run-job, deliverable, dry-run-job

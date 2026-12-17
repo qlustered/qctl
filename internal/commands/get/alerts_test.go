@@ -1056,6 +1056,30 @@ func TestCompleteAlertIssueTypeOffersTheGeneratedList(t *testing.T) {
 	}
 }
 
+// The list never returns a column finding, so --issue-type completes none,
+// while every other AlertType member is still offered.
+func TestCompleteAlertIssueTypeLeavesOutTheColumnFindings(t *testing.T) {
+	all, _ := completeAlertIssueType(nil, nil, "")
+	completed := make(map[string]bool, len(all))
+	for _, name := range all {
+		completed[name] = true
+	}
+	findings := 0
+	for _, name := range api.EnumValues[api.AlertType]() {
+		switch finding := alerts.IsColumnFinding(api.AlertType(name)); {
+		case finding && completed[name]:
+			t.Errorf("completion offers the column finding %s, which get alerts never lists", name)
+		case finding:
+			findings++
+		case !completed[name]:
+			t.Errorf("completion dropped %s, which is not a column finding", name)
+		}
+	}
+	if findings == 0 || completed[string(api.AlertTypeSeriesTotalsDiffer)] {
+		t.Errorf("want series_totals_differ among %d column findings and not completed", findings)
+	}
+}
+
 // Registration is the half the function above cannot prove: an unregistered
 // completion function is dead code that still passes its own unit test.
 func TestIssueTypeFlagHasCompletionRegistered(t *testing.T) {

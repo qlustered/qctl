@@ -312,6 +312,8 @@ func TestDeliverableTestFilterBackendErrors(t *testing.T) {
 			"no table for period"},
 		{404, 3, `{"detail":"Table 42 can not be found in this organization."}`, "can not be found"},
 		{403, 4, `{"detail":"User is not authorized"}`, "This operation needs deliverable:admin"},
+		{403, 4, `{"detail":{"msg":"User is not authorized to access table 42","error_code":"DELIVERABLE_TABLE_ACCESS_REQUIRED"}}`,
+			"User is not authorized to access table 42\n(Code: DELIVERABLE_TABLE_ACCESS_REQUIRED)"},
 		{500, 1, `{"detail":"Internal error"}`, "Internal error"},
 	} {
 		t.Run(fmt.Sprintf("%d %s", tc.status, tc.text), func(t *testing.T) {

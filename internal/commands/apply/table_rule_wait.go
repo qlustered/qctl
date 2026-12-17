@@ -19,6 +19,9 @@ import (
 type tableRuleApplyOptions struct {
 	yes         bool
 	suggestions *rule_suggestions.Client
+	// schemas reads the table's applied schema for a patch's produced-field
+	// effects.
+	schemas *datasets.Client
 	// wait is --wait; nil without it.
 	wait *tableRuleWait
 }
@@ -40,7 +43,7 @@ func tableRuleOptions(cmd *cobra.Command, ctx *cmdutil.CommandContext) (tableRul
 	if err != nil {
 		return tableRuleApplyOptions{}, err
 	}
-	opts := tableRuleApplyOptions{yes: yes, suggestions: suggestions}
+	opts := tableRuleApplyOptions{yes: yes, suggestions: suggestions, schemas: datasets.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)}
 	timeout, wait, err := cmdutil.WaitFlags(cmd)
 	if err != nil || !wait {
 		return opts, err

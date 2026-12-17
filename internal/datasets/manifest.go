@@ -157,8 +157,11 @@ func ParseTableManifest(data []byte) (*TableManifest, error) {
 
 	var tolerant tableManifestInput
 	if err := pkgmanifest.StrictUnmarshal(data, &tolerant); err != nil {
-		if hasSettingsModelPiiColumns(data) {
+		if settingsModelHasKey(data, "pii_columns") {
 			return nil, qerrors.NewBadUsage("spec.settings_model.pii_columns has moved to spec.pii_columns: the list now belongs to the table, not its settings model, so move the key up one level")
+		}
+		if settingsModelHasKey(data, "non_string_fields_are_all_nullable") {
+			return nil, qerrors.NewBadUsage("spec.settings_model.non_string_fields_are_all_nullable is no longer a setting: the server removed it, so delete the key")
 		}
 		if hasBareMarkedValidValues(generic.Spec) {
 			const hint = "Replace each bare string in spec.settings_model.data_marked_as_valid_for_db_field with a {value, form} object. " +
@@ -222,8 +225,8 @@ func settingsModelKeyColumnsNull(data []byte) bool {
 	return ok && value == nil
 }
 
-// hasSettingsModelPiiColumns reports whether data sets spec.settings_model.pii_columns.
-func hasSettingsModelPiiColumns(data []byte) bool {
+// settingsModelHasKey reports whether data sets spec.settings_model.<key>.
+func settingsModelHasKey(data []byte, key string) bool {
 	var doc struct {
 		Spec struct {
 			SettingsModel map[string]any `yaml:"settings_model"`
@@ -232,7 +235,7 @@ func hasSettingsModelPiiColumns(data []byte) bool {
 	if yaml.Unmarshal(data, &doc) != nil {
 		return false
 	}
-	_, ok := doc.Spec.SettingsModel["pii_columns"]
+	_, ok := doc.Spec.SettingsModel[key]
 	return ok
 }
 

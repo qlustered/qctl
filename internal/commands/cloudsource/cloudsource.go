@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/qlustered/qctl/internal/business_units"
 	"github.com/qlustered/qctl/internal/cloud_sources"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/datasets"
@@ -25,8 +26,9 @@ type Prepared struct {
 }
 
 // Prepare parses data as a CloudSource manifest, expands its credentials'
-// ${VAR} references, validates it, fills in spec.settings_model_id and plans
-// the apply, without writing anything.
+// ${VAR} references, validates it, fills in spec.settings_model_id and, from
+// spec.business_unit, spec.business_unit_id, and plans the apply, without
+// writing anything.
 func Prepare(cmd *cobra.Command, data []byte) (*Prepared, error) {
 	m, err := ParseManifest(data)
 	if err != nil {
@@ -49,6 +51,9 @@ func Prepare(cmd *cobra.Command, data []byte) (*Prepared, error) {
 	}
 
 	if err := resolveSettingsModelID(ctx, m); err != nil {
+		return nil, err
+	}
+	if err := resolveBusinessUnit(ctx, m); err != nil {
 		return nil, err
 	}
 
@@ -166,5 +171,29 @@ func resolveSettingsModelID(ctx *cmdutil.CommandContext, m *cloud_sources.CloudS
 				"Drop spec.settings_model_id and let qctl fill it in.",
 			*m.Spec.SettingsModelID, m.Spec.DatasetID, table.Name, owned)
 	}
+	return nil
+}
+
+// resolveBusinessUnit sets spec.business_unit_id to the id of the business
+// unit spec.business_unit names, when it names one. A code that names no unit
+// of the organization is a not-found error, and a spec.business_unit_id that
+// names a different unit is bad usage.
+func resolveBusinessUnit(ctx *cmdutil.CommandContext, m *cloud_sources.CloudSourceManifest) error {
+	if m.Spec.BusinessUnit == nil {
+		return nil
+	}
+	code := *m.Spec.BusinessUnit
+	units := business_units.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
+	unit, err := units.Resolve(ctx.Credential.AccessToken, code)
+	if err != nil {
+		return fmt.Errorf("spec.business_unit: %w", err)
+	}
+	if id := m.Spec.BusinessUnitID; id != nil && *id != unit.ID {
+		return qerrors.NewBadUsagef(
+			"spec.business_unit %q is business unit %s, but spec.business_unit_id is %s: "+
+				"keep one of the two keys, or make both name the same unit",
+			code, unit.ID, *id)
+	}
+	m.Spec.BusinessUnitID = &unit.ID
 	return nil
 }

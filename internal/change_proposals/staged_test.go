@@ -1,4 +1,4 @@
-package change_proposals
+package change_proposals //nolint:revive // Match the established package under test.
 
 import (
 	"strings"

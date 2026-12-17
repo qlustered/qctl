@@ -23,7 +23,9 @@ table, or a template granting every registered key to the roles allowed it.
 A change review policy is a whitelist: for each governed operation key it
 lists the roles that may resolve the change directly, propose it for review,
 and approve a proposal. While a policy is in force, a key it does not list is
-denied to every role.
+denied to every role, except an alert_resolve key of the delete_row action,
+which follows the policy's rows_delete rows entry; the effective view still
+counts such a key as unlisted.
 
 Without a table selector this prints the organization policy. With --table or
 --table-id it prints the effective policy for that table (the organization

@@ -1,11 +1,16 @@
 package alerts
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/qlustered/qctl/internal/api"
+	"github.com/qlustered/qctl/internal/apierror"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/pkg/actionfields"
 	"github.com/qlustered/qctl/internal/pkg/jsonnum"
@@ -20,7 +25,13 @@ type FieldNameResolutionSpec struct {
 	Operation         string  `yaml:"operation" json:"operation"`
 	Scope             string  `yaml:"scope" json:"scope"`
 	Expand            *bool   `yaml:"expand,omitempty" json:"expand,omitempty"`
+	// Reason is why a delete drops the incoming column.
+	Reason *string `yaml:"reason,omitempty" json:"reason,omitempty"`
 }
+
+// maxDropReasonLength is the most characters a field_names_resolution
+// reason may hold.
+const maxDropReasonLength = 4000
 
 func (s AlertResolutionSpec) validateFieldNames() error {
 	fields := api.ActionFields{Required: []string{"field_names_resolution"}}
@@ -40,6 +51,26 @@ func (s AlertResolutionSpec) validateFieldNames() error {
 			return qerrors.NewBadUsagef("%s.scope must be one of: %s", path,
 				strings.Join(api.EnumValues[api.Scope](), ", "))
 		}
+		if err := field.validateReason(path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateReason refuses, with exit 2, a non-blank reason on an operation other
+// than delete and one longer than maxDropReasonLength characters.
+func (f FieldNameResolutionSpec) validateReason(path string) error {
+	if f.Reason == nil || strings.TrimSpace(*f.Reason) == "" {
+		return nil
+	}
+	if f.Operation != string(api.FieldNameResolutionOperatorDelete) {
+		return qerrors.NewBadUsagef("%s.reason is read only with operation: delete, and the server discards it on %s: remove it",
+			path, f.Operation)
+	}
+	if n := utf8.RuneCountInString(*f.Reason); n > maxDropReasonLength {
+		return qerrors.NewBadUsagef("%s.reason holds %d characters, more than the %d the server accepts",
+			path, n, maxDropReasonLength)
 	}
 	return nil
 }
@@ -59,7 +90,73 @@ func (f FieldNameResolutionSpec) toAPI() api.FieldNameResolutionParams {
 		expand := *f.Expand
 		out.Expand = &expand
 	}
+	if f.Reason != nil {
+		reason := *f.Reason
+		out.Reason = &reason
+	}
 	return out
+}
+
+// LocateError returns err, from a resolve that sent s, reworded to name the
+// spec.field_names_resolution entry, and field, that a 422 at loc
+// [body, field_names_resolution, N, FIELD?] points to. Its Unwrap is err. Any
+// other error is returned as given.
+func (s AlertResolutionSpec) LocateError(err error) error {
+	var opErr *apierror.OperationalError
+	if !errors.As(err, &opErr) || opErr.StatusCode != http.StatusUnprocessableEntity {
+		return err
+	}
+	index, field, ok := fieldNamesEntryLoc(opErr.Loc, len(s.FieldNamesResolution))
+	if !ok {
+		return err
+	}
+	label := fmt.Sprintf("spec.field_names_resolution[%d]", index)
+	if name := s.FieldNamesResolution[index].IncomingFieldName; name != nil {
+		label += fmt.Sprintf(" (incoming_field_name %q)", *name)
+	}
+	located := *opErr
+	located.Field = field
+	context, found := strings.CutSuffix(err.Error(), opErr.Error())
+	if !found {
+		context = ""
+	}
+	message := context + label + ": " + located.Format()
+	if field == "reason" {
+		message += "\n\nSet reason on that entry: why the column is dropped."
+	}
+	return qerrors.Caused(message, err)
+}
+
+// fieldNamesEntryLoc returns the index and field of loc
+// [body, field_names_resolution, N, FIELD?], N naming one of count entries as
+// a string or an integer and FIELD "" when absent; ok is false for any other
+// loc.
+func fieldNamesEntryLoc(loc []interface{}, count int) (index int, field string, ok bool) {
+	if (len(loc) != 3 && len(loc) != 4) || loc[0] != "body" || loc[1] != FieldNamesResolutionKey {
+		return 0, "", false
+	}
+	switch n := loc[2].(type) {
+	case string:
+		parsed, err := strconv.Atoi(n)
+		if err != nil || strconv.Itoa(parsed) != n {
+			return 0, "", false
+		}
+		index = parsed
+	case int64:
+		index = int(n)
+	default:
+		return 0, "", false
+	}
+	if index < 0 || index >= count {
+		return 0, "", false
+	}
+	if len(loc) == 4 {
+		field, ok = loc[3].(string)
+		if !ok || field == "" {
+			return 0, "", false
+		}
+	}
+	return index, field, true
 }
 
 // CanResolveFieldNames reports whether the alert awaits column mapping decisions.
@@ -68,8 +165,12 @@ func CanResolveFieldNames(a *AlertFull) bool {
 		(a.Resolved == nil || !*a.Resolved) && !isParked(a)
 }
 
-// ValidateAlert checks the spec's resolution path against the fetched alert.
+// ValidateAlert checks the spec's resolution path against the fetched alert,
+// refusing a column finding (exit 2) before anything else.
 func (s AlertResolutionSpec) ValidateAlert(a *AlertFull) error {
+	if err := refuseColumnFinding(a); err != nil {
+		return err
+	}
 	if s.Action != "" {
 		return ValidateAction(a, s.Action)
 	}
@@ -157,6 +258,7 @@ func fieldNamesSkeleton(a *AlertFull, next string, scopes []api.Scope) string {
 		b.WriteString("# operation: new | map | delete; scope: dataset | data_source_model | stored_item\n")
 	}
 	b.WriteString("# Use field_name: \"\" for a deletion or to keep the normalized incoming name with new.\n")
+	b.WriteString(reasonComment(a))
 	fmt.Fprintf(&b, "apiVersion: %s\nkind: %s\nmetadata:\n  id: \"%d\"\nspec:\n  field_names_resolution:\n",
 		pkgmanifest.APIVersionV1, AlertResolutionKind, a.ID)
 	info := a.FieldNamesSuggestionsInfo
@@ -242,4 +344,14 @@ func writeFieldNamesSkeletonKeys(b *strings.Builder, scope string) {
 		fmt.Fprintf(b, "      scope: %s\n", scope)
 	}
 	b.WriteString("      # expand: false\n")
+	b.WriteString("      # reason: \"\"\n")
+}
+
+// reasonComment is the skeleton's comment on reason for a's issue type.
+func reasonComment(a *AlertFull) string {
+	if a.IssueType == api.AlertTypeInitialFields {
+		return "# With operation: delete, reason: why the column is dropped, recorded with the drop (optional here).\n"
+	}
+	return "# With operation: delete, set reason: why the column is dropped. The server refuses a delete without one\n" +
+		"# unless an ignore list already names the column. Only a delete reads reason.\n"
 }

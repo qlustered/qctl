@@ -43,8 +43,8 @@ func TestFormatMappedColumnWarning(t *testing.T) {
 		absent      string
 	}{
 		{"builtin", api.DatasetRuleStateEnabled, &api.DatasetRuleDetailSchema{IsBuiltin: true}, nil, false, "retires (deletes) the rule", "stays enabled"},
-		{"custom", api.DatasetRuleStateEnabled, &api.DatasetRuleDetailSchema{}, nil, false, "custom rule keeps its state and column mapping", "retires (deletes) the rule"},
-		{"unknown detail", api.DatasetRuleStateEnabled, nil, nil, false, "rule detail could not be read", "stays enabled"},
+		{"custom", api.DatasetRuleStateEnabled, &api.DatasetRuleDetailSchema{}, nil, false, "disables this custom rule; its column mapping is kept", "retires (deletes) the rule"},
+		{"unknown detail", api.DatasetRuleStateEnabled, nil, nil, false, "Any other enabled rule is disabled, keeping its column mapping", "stays enabled"},
 		{"CAF unknown optional slots", api.DatasetRuleStateEnabled, &api.DatasetRuleDetailSchema{IsBuiltin: true, IsCaf: true}, nil, false, "optional columns could not be read", "stays enabled"},
 		{"CAF mapping changed since list", api.DatasetRuleStateEnabled, &api.DatasetRuleDetailSchema{IsBuiltin: true, IsCaf: true, ColumnMappingDict: map[string]string{"context": "other"}}, &[]string{"context"}, false, "detail no longer maps these columns", "stays enabled"},
 		{"CAF optional slot", api.DatasetRuleStateEnabled, &api.DatasetRuleDetailSchema{IsBuiltin: true, IsCaf: true, ColumnMappingDict: map[string]string{"context": "amount"}}, &[]string{"context"}, false, "unbinds these optional CAF mappings; the rule stays enabled", "retires (deletes) the rule"},
@@ -67,6 +67,14 @@ func TestFormatMappedColumnWarning(t *testing.T) {
 			}
 			if strings.Contains(got, tc.absent) || strings.ContainsRune(got, '\x1b') || !strings.HasSuffix(got, "\n\n") {
 				t.Errorf("unexpected warning: %q", got)
+			}
+			for _, stale := range []string{"keeps its state", "retirement pass"} {
+				if strings.Contains(got, stale) {
+					t.Errorf("warning still says %q: %s", stale, got)
+				}
+			}
+			if !strings.Contains(got, "when the migration applies (after its review, if one opens), not when\n  this command returns") {
+				t.Errorf("warning does not say when the outcome happens: %s", got)
 			}
 		})
 	}

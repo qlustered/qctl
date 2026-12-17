@@ -1,8 +1,10 @@
 package apierror
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -472,5 +474,136 @@ func TestRuleValidationRequiredHintWithoutContextIsConditional(t *testing.T) {
 		if got := formatBody(t, seriesConflictBody(CodeRuleValidationRequired, msg, ctx)); got != want {
 			t.Errorf("context %q: Format() =\n%s\nwant\n%s", ctx, got, want)
 		}
+	}
+}
+
+// atlasErrorBody is an APIError detail as atlas's APIError.to_dict sends it:
+// title "Error", the message as msg, and loc and context only when given.
+func atlasErrorBody(t *testing.T, code, msg string, loc []string, contextJSON string) []byte {
+	t.Helper()
+	detail := map[string]any{"msg": msg, "title": "Error", "severity": "error", "error_code": code, "error_id": "req-1"}
+	if loc != nil {
+		detail["loc"] = loc
+	}
+	if contextJSON != "" {
+		detail["context"] = json.RawMessage(contextJSON)
+	}
+	body, err := json.Marshal(map[string]any{"detail": detail})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// A read-only token's refusal is about the token, so the advice is a full
+// login: no organization-scope note and no role note.
+func TestTokenReadOnlyNamesAFullAccessLogin(t *testing.T) {
+	setScopeForTest(t, "Qluster-dev", scopeTestSource)
+	msg := "This token is read-only: it cannot change anything."
+	err := HandleHTTPErrorFromBytes(http.StatusForbidden, atlasErrorBody(t, CodeTokenReadOnly, msg, nil, ""), "apply failed")
+	err = FinalizeScopeNote(WithPermissionNote(err, http.StatusForbidden, "create_deliverable"))
+	if got := qerrors.GetExitCode(err); got != qerrors.ExitUnauthorized {
+		t.Errorf("exit code = %d, want %d", got, qerrors.ExitUnauthorized)
+	}
+	want := "apply failed: " + msg + "\n(Code: AUTH_ERR_TOKEN_READ_ONLY, ID: req-1)\n" +
+		"Hint: This login can only read. A change needs a full-access login: " +
+		"ask the user to run `qctl auth login` in their own terminal, then re-run this command."
+	if err.Error() != want {
+		t.Errorf("error =\n%s\nwant\n%s", err, want)
+	}
+}
+
+// DELIVERABLE_TABLE_ACCESS_REQUIRED names the table; tableAccessNote supplies
+// the grant, and the role note stays off because the role already passed.
+func TestDeliverableTableAccessRequiredKeepsTheTableAndTheGrantAdvice(t *testing.T) {
+	setScopeForTest(t, "Qluster-dev", scopeTestSource)
+	msg := "User is not authorized to access table 42"
+	err := HandleHTTPErrorFromBytes(http.StatusForbidden, atlasErrorBody(t, CodeDeliverableTableAccessRequired, msg, nil, ""),
+		"create deliverable sheet binding failed")
+	err = FinalizeScopeNote(WithPermissionNote(err, http.StatusForbidden, "create_deliverable_sheet_binding"))
+	if got := qerrors.GetExitCode(err); got != qerrors.ExitUnauthorized {
+		t.Errorf("exit code = %d, want %d", got, qerrors.ExitUnauthorized)
+	}
+	if Classify(CodeDeliverableTableAccessRequired).Hint != nil {
+		t.Errorf("%s has a hint; tableAccessNote already gives the grant", CodeDeliverableTableAccessRequired)
+	}
+	for _, want := range []string{
+		msg + "\n(Code: DELIVERABLE_TABLE_ACCESS_REQUIRED, ID: req-1)",
+		"This account has no access to table 42.",
+		"qctl share table 42 --to <email from qctl auth me>",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error lacks %q:\n%s", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), "This operation needs") {
+		t.Errorf("error carries the role note:\n%s", err)
+	}
+}
+
+func TestSeriesTableInOtherDatabaseHintSaysWhereTheDatabaseIsShown(t *testing.T) {
+	msg := "Table **Orders · Jul 2026** is in another destination or database than the tables of series **Orders**. " +
+		"The tables of a series share one database."
+	for _, loc := range [][]string{{"body", "dataset_id"}, {"body", "series_id"}, {"body", "series", "dataset_id"}} {
+		err := HandleHTTPErrorFromBytes(http.StatusConflict,
+			atlasErrorBody(t, "SERIES_TABLE_IN_OTHER_DATABASE", msg, loc, ""), "add table series member failed")
+		if got := qerrors.GetExitCode(err); got != qerrors.ExitBadUsage {
+			t.Errorf("loc %v: exit code = %d, want %d", loc, got, qerrors.ExitBadUsage)
+		}
+		want := "add table series member failed: Table Orders · Jul 2026 is in another destination or database than the tables of series Orders. " +
+			"The tables of a series share one database.\n" +
+			"Field: " + strings.Join(loc[1:], ".") + "\n" +
+			"(Code: SERIES_TABLE_IN_OTHER_DATABASE, ID: req-1)\n" +
+			"Hint: A table joins a series only in the destination and database of its undeleted tables; their schemas may differ. " +
+			"`qctl get table <table> -o yaml` shows a table's spec.destination_id and spec.database_name: " +
+			"compare the table with an undeleted table `qctl get table-series <series>` lists."
+		if err.Error() != want {
+			t.Errorf("loc %v: error =\n%s\nwant\n%s", loc, err, want)
+		}
+	}
+}
+
+// These codes render the server's message, loc and code line with no hint:
+// see the deliberately absent list above classifications.
+func TestDeliberatelyUnhintedCodesKeepTheServerDetail(t *testing.T) {
+	for _, tc := range []struct {
+		code, msg   string
+		status      int
+		loc         []string
+		contextJSON string
+		exit        int
+		want        string
+	}{
+		{"KEY_COLUMN_NOT_DROPPABLE", "Key column **source** cannot be deleted.", http.StatusConflict,
+			[]string{"body", "schema_overrides", "source"}, "", qerrors.ExitBadUsage,
+			"Key column source cannot be deleted.\nField: schema_overrides.source\n(Code: KEY_COLUMN_NOT_DROPPABLE, ID: req-1)"},
+		{"HELD_FILE_LOADING", "The file is still loading; veto its release once it has loaded.", http.StatusConflict,
+			nil, "", qerrors.ExitBadUsage,
+			"The file is still loading; veto its release once it has loaded.\n(Code: HELD_FILE_LOADING, ID: req-1)"},
+		{"ERR_SQL_SERIES_NOT_READY", "The statement names series whose views cannot be read now. Orders: its views are being rebuilt.",
+			http.StatusConflict, nil, `{"series":[{"series_id":"0190bbbb-1111-2222-3333-444444444444","name":"Orders","reason":"its views are being rebuilt"}]}`,
+			qerrors.ExitBadUsage,
+			"The statement names series whose views cannot be read now. Orders: its views are being rebuilt.\n(Code: ERR_SQL_SERIES_NOT_READY, ID: req-1)"},
+		{"ERR_SQL_STATEMENT", "syntax error at or near \"FORM\"\nHINT: Check the FROM clause.", http.StatusBadRequest,
+			nil, `{"statement_id":"0190bbbb-1111-2222-3333-444444444444","sqlstate":"42601","position":10,"cancelled_by":null}`,
+			qerrors.ExitBadUsage,
+			"syntax error at or near \"FORM\"\nHINT: Check the FROM clause.\n(Code: ERR_SQL_STATEMENT, ID: req-1)"},
+		{"ERR_SQL_BUSY", "You already run as many SQL statements at once as you may. This one was refused, not queued.",
+			http.StatusTooManyRequests, nil, "", qerrors.ExitGenericError,
+			"You already run as many SQL statements at once as you may. This one was refused, not queued.\n(Code: ERR_SQL_BUSY, ID: req-1)"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			class := Classify(tc.code)
+			if class.Outcome != Passthrough || class.Hint != nil {
+				t.Errorf("Classify(%s) = %s, hint %t; want passthrough without a hint", tc.code, class.Outcome, class.Hint != nil)
+			}
+			err := HandleHTTPErrorFromBytes(tc.status, atlasErrorBody(t, tc.code, tc.msg, tc.loc, tc.contextJSON), "request failed")
+			if got := qerrors.GetExitCode(err); got != tc.exit {
+				t.Errorf("exit code = %d, want %d", got, tc.exit)
+			}
+			if want := "request failed: " + tc.want; err.Error() != want {
+				t.Errorf("error =\n%s\nwant\n%s", err, want)
+			}
+		})
 	}
 }

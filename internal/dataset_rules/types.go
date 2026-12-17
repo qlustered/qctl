@@ -216,11 +216,9 @@ type TableRuleApplyManifest struct {
 		// while an omitted key leaves the rule's declarations alone. The
 		// backend draws the same distinction (rule_view.py's effective_keys
 		// filter treats null as absent and [] as a value), and qctl has to
-		// draw it too in order to forward or refuse the one and ignore the
-		// other -- ReconcileProducedFieldsWithLive forwards a clear for a
-		// paused rule, but rejects it when the backend would create a candidate
-		// that cannot be promoted. Collapsing the two here would turn either
-		// instruction into a silent no-op.
+		// draw it too in order to forward the one and ignore the other.
+		// Collapsing the two here would turn either instruction into a
+		// silent no-op.
 		ProducedFields *[]ProducedFieldEntry `yaml:"produced_fields,omitempty" json:"produced_fields,omitempty"`
 		Force          *bool                 `yaml:"force,omitempty" json:"force,omitempty"`
 		// UpgradedFrom names the existing table rule this instantiation replaces.

@@ -28,6 +28,7 @@ const (
 var refKinds = map[string]idShape{
 	"alert":                 intID,
 	"backup-settings":       intID,
+	"business-unit":         uuidID,
 	"change-proposal":       uuidID,
 	"cloud-source":          intID,
 	"comment-thread":        uuidID,

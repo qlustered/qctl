@@ -69,8 +69,12 @@ type FieldOverride struct {
 // Fields is a map to POINTERS so that `field: null` — the one explicit way to
 // clear a field's override and go back to the inferred definition — is
 // distinguishable from an omitted key and from an empty block.
+//
+// ColumnDeletions holds the decision for each column spec.fields deletes,
+// keyed by column; a null entry is refused at parse.
 type TableSchemaSpec struct {
-	Fields map[string]*FieldOverride `yaml:"fields" json:"fields"`
+	Fields          map[string]*FieldOverride          `yaml:"fields" json:"fields"`
+	ColumnDeletions map[string]*ColumnDeletionDecision `yaml:"column_deletions,omitempty" json:"column_deletions,omitempty"`
 }
 
 // TableSchemaStatus is emitted by `get` and ignored by `apply`, exactly as
@@ -225,6 +229,9 @@ func ParseTableSchemaManifest(data []byte, source string) (*TableSchemaManifest,
 		return nil, err
 	}
 	if err := markResetDisplayDecimals(data, m.Spec.Fields, source); err != nil {
+		return nil, err
+	}
+	if err := validateColumnDeletions(m.Spec, source); err != nil {
 		return nil, err
 	}
 	return m, nil

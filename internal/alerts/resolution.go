@@ -99,6 +99,7 @@ func (p *CantSniffHeaderParamsSpec) ToAPI() *api.CantSniffHeaderParams {
 // rejects the perfectly valid `dataset` with a 400), so a client-side enum
 // check would be half an answer bought with a hand-transcribed list. The
 // backend rejects a bad value and the caller prints the action's note with it.
+// future_files_policy is checked against api.FutureFilesPolicy by Validate.
 type AlertResolutionSpec struct {
 	Action                string                     `yaml:"action,omitempty" json:"action,omitempty"`
 	NewValue              *string                    `yaml:"new_value,omitempty" json:"new_value,omitempty"`
@@ -121,6 +122,8 @@ type AlertResolutionSpec struct {
 	AcceptSuggestionIDs   []openapi_types.UUID       `yaml:"accept_suggestion_ids,omitempty" json:"accept_suggestion_ids,omitempty"`
 	DismissSuggestionIDs  []openapi_types.UUID       `yaml:"dismiss_suggestion_ids,omitempty" json:"dismiss_suggestion_ids,omitempty"`
 	CommentThreadID       *openapi_types.UUID        `yaml:"comment_thread_id,omitempty" json:"comment_thread_id,omitempty"`
+	Columns               []string                   `yaml:"columns,omitempty" json:"columns,omitempty"`
+	FutureFilesPolicy     *string                    `yaml:"future_files_policy,omitempty" json:"future_files_policy,omitempty"`
 }
 
 // AlertResolution is one `-f` document.
@@ -176,6 +179,8 @@ func (s AlertResolutionSpec) PresentFields() actionfields.Present {
 	p.Set("accept_suggestion_ids", len(s.AcceptSuggestionIDs) > 0)
 	p.Set("dismiss_suggestion_ids", len(s.DismissSuggestionIDs) > 0)
 	p.Set("comment_thread_id", s.CommentThreadID != nil)
+	p.Set("columns", len(s.Columns) > 0)
+	p.Set("future_files_policy", s.FutureFilesPolicy != nil)
 	return p
 }
 
@@ -189,13 +194,19 @@ func (s AlertResolutionSpec) Validate() error {
 	if s.FieldNamesResolution != nil {
 		return qerrors.NewBadUsage("spec.action cannot be combined with spec.field_names_resolution: column mappings take no action")
 	}
-	if err := actionfields.Validate(s.Action, api.AlertActionFields[s.Action], s.PresentFields()); err != nil {
+	if err := actionfields.Validate(s.Action, api.ActionFieldsFor(api.IssueSeverityBlocker, s.Action), s.PresentFields()); err != nil {
 		return err
+	}
+	if _, ok := s.FieldNameToValue[""]; ok {
+		return qerrors.NewBadUsage("spec.field_name_to_value names an empty column: key each new value by the column it writes")
 	}
 	if s.Comment != nil {
 		if err := cmdutil.ValidateCommentText("spec.comment", *s.Comment); err != nil {
 			return err
 		}
+	}
+	if err := s.validateDropColumns(); err != nil {
+		return err
 	}
 	if len(s.KeyColumns) > 0 && s.noKeyColumns() {
 		return qerrors.NewBadUsage("spec.key_columns and spec.no_key_columns: true cannot be combined: set the key columns or record the table as keyless")
@@ -208,8 +219,31 @@ func (s AlertResolutionSpec) Validate() error {
 	return nil
 }
 
-// ValidateFor checks the spec's action fields against the field contract of
-// a's severity, then applies CheckRuleOutputs. A spec with no action passes.
+// validateDropColumns refuses, with exit 2, an invalid future_files_policy, a
+// blank or over-long reason on drop_columns_no_longer_sent and a column named
+// twice.
+func (s AlertResolutionSpec) validateDropColumns() error {
+	if s.FutureFilesPolicy != nil {
+		if err := datasets.CheckFutureFilesPolicy("spec.future_files_policy", *s.FutureFilesPolicy); err != nil {
+			return err
+		}
+	}
+	if s.Action == string(api.AlertActionDropColumnsNoLongerSent) && s.Reason != nil {
+		if err := CheckDropReason("spec.reason", *s.Reason); err != nil {
+			return err
+		}
+	}
+	for i, column := range s.Columns {
+		if slices.Contains(s.Columns[:i], column) {
+			return qerrors.NewBadUsagef("spec.columns names %q more than once: give each column once", column)
+		}
+	}
+	return nil
+}
+
+// ValidateFor checks the spec's action fields against FieldsFor(a, action),
+// then applies CheckRuleOutputs and CheckDroppedColumns. A spec with no action
+// passes.
 func (s AlertResolutionSpec) ValidateFor(a *AlertFull) error {
 	if a == nil {
 		return qerrors.NewBadUsage("no alert to validate the spec against")
@@ -217,10 +251,75 @@ func (s AlertResolutionSpec) ValidateFor(a *AlertFull) error {
 	if s.Action == "" {
 		return nil
 	}
-	if err := actionfields.Validate(s.Action, api.ActionFieldsFor(a.Severity, s.Action), s.PresentFields()); err != nil {
+	if err := actionfields.Validate(s.Action, FieldsFor(a, s.Action), s.PresentFields()); err != nil {
 		return err
 	}
-	return CheckRuleOutputs(a, s.Action, s.FieldNameToValue)
+	if err := CheckRuleOutputs(a, s.Action, s.FieldNameToValue); err != nil {
+		return err
+	}
+	return CheckDroppedColumns(a, s.Action, s.Columns)
+}
+
+// CheckDropReason refuses, with exit 2, a drop_columns_no_longer_sent reason
+// that is empty or only whitespace, or longer than
+// datasets.ColumnDeletionReasonMaxLength characters. name is the field or
+// flag that carried it.
+func CheckDropReason(name, reason string) error {
+	if strings.TrimSpace(reason) == "" {
+		return qerrors.NewBadUsagef("%s is blank: %s records why the columns are deleted, so give the reason",
+			name, api.AlertActionDropColumnsNoLongerSent)
+	}
+	return datasets.CheckColumnDeletionReason(name, reason)
+}
+
+// MissingRequiredColumns returns the columns a's missing_required_columns
+// findings name, sorted and without repeats, and false when a carries no
+// findings.
+func MissingRequiredColumns(a *AlertFull) ([]string, bool) {
+	if a == nil || a.Body == nil || a.Body.Findings == nil {
+		return nil, false
+	}
+	columns := []string{}
+	for _, f := range *a.Body.Findings {
+		if f.Reason != api.MissingRequiredColumns || f.MissingColumns == nil {
+			continue
+		}
+		columns = append(columns, *f.MissingColumns...)
+	}
+	slices.Sort(columns)
+	return slices.Compact(columns), true
+}
+
+// CheckDroppedColumns refuses, with exit 2, a column that no
+// missing_required_columns finding of a names when action is
+// drop_columns_no_longer_sent. It passes every other action, and an issue
+// that carries no findings.
+func CheckDroppedColumns(a *AlertFull, action string, columns []string) error {
+	if action != string(api.AlertActionDropColumnsNoLongerSent) {
+		return nil
+	}
+	eligible, ok := MissingRequiredColumns(a)
+	if !ok {
+		return nil
+	}
+	var unknown []string
+	for _, column := range columns {
+		if !slices.Contains(eligible, column) && !slices.Contains(unknown, column) {
+			unknown = append(unknown, column)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	slices.Sort(unknown)
+	if len(eligible) == 0 {
+		return qerrors.NewBadUsagef(
+			"no missing_required_columns finding of alert %d names a column, so %s has nothing to drop; %s refused",
+			a.ID, action, quoteList(unknown))
+	}
+	return qerrors.NewBadUsagef(
+		"%s not named by a missing_required_columns finding of alert %d; %s drops only: %s",
+		quoteList(unknown), a.ID, action, strings.Join(eligible, ", "))
 }
 
 // CheckRuleOutputs refuses, with exit 2, a field_name_to_value key that is not
@@ -317,6 +416,7 @@ func (s AlertResolutionSpec) ToRequest() api.AlertResolveSchema {
 		keys := append([]string(nil), s.KeyColumns...)
 		req.KeyColumns = &keys
 	}
+	s.dropColumnsRequest(&req)
 	if s.noKeyColumns() {
 		noKeys := true
 		req.NoKeyColumns = &noKeys
@@ -339,6 +439,18 @@ func (s AlertResolutionSpec) ToRequest() api.AlertResolveSchema {
 	return req
 }
 
+// dropColumnsRequest copies columns and future_files_policy into req.
+func (s AlertResolutionSpec) dropColumnsRequest(req *api.AlertResolveSchema) {
+	if len(s.Columns) > 0 {
+		columns := append([]string(nil), s.Columns...)
+		req.Columns = &columns
+	}
+	if s.FutureFilesPolicy != nil {
+		policy := api.FutureFilesPolicy(*s.FutureFilesPolicy)
+		req.FutureFilesPolicy = &policy
+	}
+}
+
 // Skeleton renders the manifest for one action of one alert, of either
 // severity, from that severity's field contract: an envelope, the
 // action, its required and one-of keys emitted BARE, the optional keys a
@@ -357,8 +469,8 @@ func (s AlertResolutionSpec) ToRequest() api.AlertResolveSchema {
 // _handle_composite_conflict_reapply reads as a deliberate submission.
 //
 // EVERY alert-derived string in the comment block goes through
-// pkgmanifest.CommentSafe: the dataset name, the four facts, each of the body's
-// prefix_candidates, and the backend's note. They are customer cell data or
+// pkgmanifest.CommentSafe: the dataset name, the four facts, the column lists,
+// each of the body's prefix_candidates, and the backend's note. They are customer cell data or
 // derived from it (or, for the note, spec prose regenerated on every
 // `make generate-client`), and a raw newline in any of them ends the
 // comment and hands the rest of the value to the YAML parser — see CommentSafe
@@ -382,7 +494,7 @@ func ProposeSkeleton(a *AlertFull, action string, detail *datasets.TableSchemaDe
 }
 
 func skeleton(a *AlertFull, action string, detail *datasets.TableSchemaDetail, next string) string {
-	fields := api.ActionFieldsFor(a.Severity, action)
+	fields := FieldsFor(a, action)
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "# alert %d", a.ID)
@@ -397,6 +509,16 @@ func skeleton(a *AlertFull, action string, detail *datasets.TableSchemaDetail, n
 	if action == string(api.AlertActionOverwriteRuleOutputs) && a.RuleOutputColumns != nil {
 		columns := strings.Join(*a.RuleOutputColumns, ", ")
 		writeSkeletonFact(&b, "rule_output_columns", &columns)
+	}
+	if action == string(api.AlertActionDropColumnsNoLongerSent) {
+		if eligible, ok := MissingRequiredColumns(a); ok {
+			columns := strings.Join(eligible, ", ")
+			writeSkeletonFact(&b, "missing_required_columns", &columns)
+		}
+		fmt.Fprintf(&b, "# future_files_policy is one of: %s\n", strings.Join(api.EnumValues[api.FutureFilesPolicy](), ", "))
+	}
+	if action == string(api.AlertActionDeleteRow) {
+		fmt.Fprintf(&b, "# ids are the alert's quarantine rows: qctl get data %d --is-bad-data --alert-item-id %d\n", a.DatasetID, a.ID)
 	}
 	b.WriteString(PrefixCandidatesComment(a.Body))
 	b.WriteString(MaskedFactsComment(SkeletonFacts{

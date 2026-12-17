@@ -22,6 +22,8 @@ spec:
       args: [64]
       is_nullable: true
       is_deleted: true
+  column_deletions:
+    amount: {reason: sender stopped sending it, future_files_policy: keep_out}
 `
 
 // TestDiffTableSchema_RowFilterColumnWarning: diff previews the row-filter
@@ -64,7 +66,7 @@ func TestDiffTableSchema_RowFilterColumnWarning(t *testing.T) {
 			[]string{
 				"Warning: this migration deletes column(s) a row filter reads, and the schema route does not check that:\n" +
 					"  caf_check (" + builtinID + "): enabled builtin rule; its row filter reads amount\n" +
-					"    The stale-column retirement pass retires (deletes) this enabled builtin rule.\n" +
+					"    Applying the migration retires (deletes) this enabled builtin rule.\n" +
 					"    No patch restores a deleted rule (409).\n" +
 					"  paused_check (" + disabledID + "): disabled rule; its row filter reads amount\n",
 			},

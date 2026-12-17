@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -24,11 +25,13 @@ func RenderNextActions(a *AlertFull, canPrompt bool) string {
 // noise rather than syntax. RenderNextActions wraps this for the views where
 // it IS syntax.
 //
-// Returns "" when the alert is resolved, and when it offers nothing that the
-// reader could run — there is no value in a footer that lists no commands. An
-// alert that offers no ACTIONS is not necessarily one of those: a row-level
-// alert still has rows to look at, and a parked one still has a migration to
-// watch, so both keep a footer holding just that line.
+// A resolved alert gets resolvedNextActions. An open alert gets "" when it
+// offers nothing that the reader could run — there is no value in a footer
+// that lists no commands. An open alert that offers no ACTIONS is not
+// necessarily one of those: a row-level alert still has rows to look at, and a
+// parked one still has a migration to watch, so both keep a footer holding
+// just that line. An open column finding gets a footer saying it offers no
+// action, whatever its action list holds.
 //
 // canPrompt says whether the reader can answer a confirmation prompt. When it
 // is false, the line for an action that prompts carries --yes (YesFlag).
@@ -37,7 +40,15 @@ func RenderNextActionsPlain(a *AlertFull, canPrompt bool) string {
 		return ""
 	}
 	if a.Resolved != nil && *a.Resolved {
-		return ""
+		return resolvedNextActions(a, canPrompt)
+	}
+	// The by-id GET can list try_again on a column finding, yet the backend
+	// refuses every action on one with a 422 (refuse_column_finding, atlas
+	// capi/capi/controllers/alert_controller_base.py).
+	if IsColumnFinding(a.IssueType) {
+		return "\nNEXT ACTIONS\n" +
+			"none — this alert is a column finding: it changes only with its data, and\n" +
+			"the backend refuses every action on it\n"
 	}
 	actions := AllowedActions(a)
 	if len(actions) == 0 && !CanResolveFieldNames(a) {
@@ -59,7 +70,7 @@ func RenderNextActionsPlain(a *AlertFull, canPrompt bool) string {
 		// of them says anything about whether the alert holds rows. Returning
 		// "" here would hide the filter precisely where it is the only command
 		// the reader can run.
-		if line := rowFilterLine(a) + duplicateGroupLines(a) + ruleProposalsLine(a) + lateFileLines(a); line != "" {
+		if line := rowFilterLine(a) + duplicateGroupLines(a) + ruleProposalsLine(a) + lateFileLines(a) + headerCellLines(a) + fileChangesLines(a); line != "" {
 			return "\nNEXT ACTIONS\n" + line
 		}
 		return ""
@@ -78,17 +89,18 @@ func RenderNextActionsPlain(a *AlertFull, canPrompt bool) string {
 	// is deliberately left alone — an alert's action list is authoritative and
 	// filtered per-caller, so qctl annotates it rather than re-sorting it.
 	//
-	// notify_rule_author, upgrade_rule_revision and retry_requeue return before
+	// notify_rule_author and upgrade_rule_revision return before
 	// _reject_clearing_a_live_severe_rule_bug() runs. Upgrade is different from
-	// the other two: instantiate_dataset_rule_core retires the old rule and
-	// resolves the escalation once its replacement is live. disable_rule falls
-	// through the guard after changing the old rule's state, so it passes too.
-	// The code is named here as the guard against closing the blocker while its
-	// crashed rule remains live, not as an outcome a caller can select.
+	// notify: instantiate_dataset_rule_core retires the old rule and resolves
+	// the escalation once its replacement is live. disable_rule falls through
+	// the guard after changing the old rule's state, so it passes too. The code
+	// is named here as the guard against closing the blocker while its crashed
+	// rule remains live, not as an outcome a caller can select. retry_requeue
+	// is not named: filter_retry_requeue lists it only on a resolved alert.
 	if a.IssueType == api.AlertTypeSevereRuleBug {
 		b.WriteString("this blocker clears once the rule is disabled or deleted; disable_rule does\n")
 		b.WriteString("that immediately, upgrade_rule_revision does it once its replacement is live,\n")
-		b.WriteString("and notify_rule_author / retry_requeue leave it open\n")
+		b.WriteString("and notify_rule_author leaves it open\n")
 		b.WriteString("(409 SEVERE_RULE_BUG_RULE_STILL_ACTIVE is the backend's own guard against\n")
 		b.WriteString("closing the alert while the rule is still live)\n")
 	}
@@ -99,8 +111,62 @@ func RenderNextActionsPlain(a *AlertFull, canPrompt bool) string {
 	b.WriteString(rowFilterLine(a))
 	b.WriteString(duplicateGroupLines(a))
 	b.WriteString(lateFileLines(a))
+	b.WriteString(headerCellLines(a))
+	b.WriteString(fileChangesLines(a))
 	b.WriteString(warningRowsLine(a))
 	return b.String()
+}
+
+// resolvedNextActions is the footer of a, a resolved alert: a line saying it
+// is resolved, then the lines of each action its list offers, then
+// strandedJobsLine. An action whose mode is propose gets
+// resolvedProposalLines in place of a command. It is "" when the list is empty
+// or a is a column finding.
+func resolvedNextActions(a *AlertFull, canPrompt bool) string {
+	actions := AllowedActions(a)
+	if len(actions) == 0 || IsColumnFinding(a.IssueType) {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\nNEXT ACTIONS\n")
+	b.WriteString("this alert is resolved; these actions are still offered on it\n")
+	for _, action := range actions {
+		// atlas refuses both routes a propose mode leaves on a resolved alert:
+		// the resolve with 403 CHANGE_PROPOSAL_REQUIRED
+		// (_enforce_change_review_policy, capi/capi/controllers/alert_controller_base.py)
+		// and the proposal with 422 (_issue_check_proposable,
+		// capi/capi/controllers/change_proposal_operations.py).
+		if ModeOf(a.ActionModes, action) == api.ActionModePropose {
+			b.WriteString(resolvedProposalLines(a, action))
+			continue
+		}
+		writeActionLines(&b, a, action, canPrompt)
+	}
+	b.WriteString(strandedJobsLine(a, actions))
+	return b.String()
+}
+
+// resolvedProposalLines stands in for the command of action on a, a resolved
+// alert whose policy lets the caller only propose action: a line saying it is
+// not open to them, then the action's catalog note.
+func resolvedProposalLines(a *AlertFull, action string) string {
+	lines := fmt.Sprintf("  %s: not open to you\n"+
+		"    the table's change review policy lets you only propose it, and a resolved\n"+
+		"    alert takes no proposal\n", action)
+	if entry, ok := api.ActionCatalogFor(a.Severity).Entry(string(a.IssueType), action); ok {
+		lines += CatalogNote(entry)
+	}
+	return lines
+}
+
+// strandedJobsLine says why a resolved severe_rule_bug alert offers
+// retry_requeue when actions lists it, and is "" otherwise.
+func strandedJobsLine(a *AlertFull, actions []string) string {
+	if a.IssueType != api.AlertTypeSevereRuleBug || !slices.Contains(actions, string(api.AlertActionRetryRequeue)) {
+		return ""
+	}
+	return "the alert is resolved, but some of its ingestion jobs are still blocked,\n" +
+		"stopped or in error; retry_requeue re-publishes them\n"
 }
 
 // IsDuplicateGroupHold reports whether issueType is one whose rows a
@@ -210,6 +276,7 @@ func writeActionLines(b *strings.Builder, a *AlertFull, action string, canPrompt
 	default:
 		fmt.Fprintf(b, "  %s%s\n", FlagForm(a, action), YesFlag(action, canPrompt))
 		b.WriteString(ruleOutputsNote(a, action))
+		b.WriteString(droppedColumnsNote(a, action))
 	}
 	if action == string(api.AlertActionApplyMigration) && mode != api.ActionModeNone {
 		_, note := ApplyMigrationKeyArgs(a.DatasetID, nil, false)
@@ -252,6 +319,22 @@ func ruleOutputsNote(a *AlertFull, action string) string {
 	return fmt.Sprintf("    --set takes the rule's output columns: %s\n", strings.Join(*a.RuleOutputColumns, ", "))
 }
 
+// droppedColumnsNote names the columns --drop-columns takes when action is
+// drop_columns_no_longer_sent and a carries findings, and is "" otherwise.
+func droppedColumnsNote(a *AlertFull, action string) string {
+	if action != string(api.AlertActionDropColumnsNoLongerSent) {
+		return ""
+	}
+	columns, ok := MissingRequiredColumns(a)
+	switch {
+	case !ok:
+		return ""
+	case len(columns) == 0:
+		return "    no missing_required_columns finding names a column, so --drop-columns has nothing to take\n"
+	}
+	return fmt.Sprintf("    --drop-columns takes the columns a missing_required_columns finding names: %s\n", strings.Join(columns, ", "))
+}
+
 // fieldNamesResolutionLines is the column-mapping entry of the footer, in the
 // verb a.ActionModes gives field_names_resolution, followed by the catalog's
 // description of it.
@@ -288,7 +371,8 @@ func backendActionNote(severity api.IssueSeverity, action string) string {
 	switch api.AlertAction(action) {
 	case api.AlertActionDiscardCellOverride, api.AlertActionReapplyCellOverride,
 		api.AlertActionReleaseHeldFile, api.AlertActionRejectHeldFile, api.AlertActionSendHeldFileToPeriod,
-		api.AlertActionUseHeldEmailFile, api.AlertActionRejectHeldEmailFile:
+		api.AlertActionUseHeldEmailFile, api.AlertActionRejectHeldEmailFile, api.AlertActionDropColumnsNoLongerSent,
+		api.AlertActionDeleteRow:
 		return "    " + api.ActionFieldsFor(severity, action).Note + "\n"
 	default:
 		return ""
@@ -316,6 +400,37 @@ func lateFileLines(a *AlertFull) string {
 		fmt.Sprintf("the intake's submissions: qctl get submission-statuses --cloud-source-id %d\n", source) +
 		fmt.Sprintf("waive the period: qctl submission-status waive --cloud-source-id %d --period %s --reason <text>\n",
 			source, cmdutil.ShellArg(*a.Body.PeriodKey))
+}
+
+// fileChangesLines is the NEXT ACTIONS route from an open preload_check_held
+// alert with a replaces_loaded_file finding to its held file's change
+// preview, and "" for any other alert. The held file is the alert's one
+// stored_items_to_alerts link; with any other count the line names
+// <file-id>.
+func fileChangesLines(a *AlertFull) string {
+	if a.IssueType != api.AlertTypePreloadCheckHeld || (a.Resolved != nil && *a.Resolved) ||
+		!hasReplacesLoadedFileFinding(a.Body) {
+		return ""
+	}
+	file := "<file-id>"
+	if a.StoredItemsToAlerts != nil && len(*a.StoredItemsToAlerts) == 1 {
+		file = fmt.Sprint((*a.StoredItemsToAlerts)[0].StoredItemID)
+	}
+	return fmt.Sprintf("on a keyed mirror table, preview the replacement's changes, by key: qctl get file-changes %s\n", file)
+}
+
+// hasReplacesLoadedFileFinding reports whether body lists a
+// replaces_loaded_file finding.
+func hasReplacesLoadedFileFinding(body *api.AlertBodySchema) bool {
+	if body == nil || body.Findings == nil {
+		return false
+	}
+	for _, f := range *body.Findings {
+		if f.Reason == api.ReplacesLoadedFile {
+			return true
+		}
+	}
+	return false
 }
 
 // fanOutNote describes the cross-source reach of a listed action on an issue

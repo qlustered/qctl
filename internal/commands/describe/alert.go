@@ -230,8 +230,8 @@ func writeAlertTable(cmd *cobra.Command, manifest any, markdownFields []string, 
 }
 
 // alertFooterPlain is everything `describe alert` prints after the document:
-// the DECLARED SEVERITY note first, then FLAGGED BY, then HELD BY CHANGE
-// PROPOSAL, then NEXT ACTIONS.
+// the DECLARED SEVERITY note first, then HEADER CELLS, then FLAGGED BY, then
+// HELD BY CHANGE PROPOSAL, then NEXT ACTIONS.
 //
 // The note leads because it explains a value the reader has already scrolled
 // past, and it is NOT gated on verbosity even though `spec.body.declared_severity`
@@ -245,6 +245,7 @@ func writeAlertTable(cmd *cobra.Command, manifest any, markdownFields []string, 
 // there, because a resolved alert's severity was still overridden.
 func alertFooterPlain(a *alerts.AlertFull) string {
 	return alerts.RenderDeclaredSeverityPlain(a) +
+		alerts.RenderHeaderCellsPlain(a) +
 		alerts.RenderFlaggedByPlain(a) +
 		alerts.RenderHeldByPlain(alerts.AlertHolders(a), "alert") +
 		alerts.RenderNextActionsPlain(a, cmdutil.CanPrompt())
@@ -257,6 +258,7 @@ func alertFooterPlain(a *alerts.AlertFull) string {
 // one keeps each section's plain and commented forms paired in one place.
 func alertFooter(a *alerts.AlertFull) string {
 	return alerts.RenderDeclaredSeverity(a) +
+		alerts.RenderHeaderCells(a) +
 		alerts.RenderFlaggedBy(a) +
 		alerts.RenderHeldBy(alerts.AlertHolders(a), "alert") +
 		alerts.RenderNextActions(a, cmdutil.CanPrompt())

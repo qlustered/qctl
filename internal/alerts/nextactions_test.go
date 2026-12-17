@@ -53,6 +53,40 @@ func TestNextActionsBlockerRowProposalUsesManifest(t *testing.T) {
 	}
 }
 
+func TestNextActionsDeleteRowNamesItsRowsAndTheBackendNote(t *testing.T) {
+	action := string(api.AlertActionDeleteRow)
+	a := alertOffering(api.AlertActionDeleteRow)
+	a.Severity = api.IssueSeverityBlocker
+	a.IsRowLevel = true
+	for _, render := range []func(*AlertFull, bool) string{RenderNextActions, RenderNextActionsPlain} {
+		out := render(a, noTerminal)
+		for _, want := range []string{
+			"qctl alert resolve 1 --action " + action + " --row-id <id>",
+			api.AlertActionFields[action].Note,
+			"qctl get data 10 --is-bad-data --alert-item-id 1\n",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("footer lacks %q:\n%s", want, out)
+			}
+		}
+		if strings.Contains(out, "--dry-run") {
+			t.Errorf("unexpected manifest generator for a direct resolve:\n%s", out)
+		}
+	}
+
+	a.ActionModes = &map[string]api.ActionMode{action: api.ActionModePropose}
+	out := RenderNextActionsPlain(a, noTerminal)
+	for _, want := range []string{
+		"qctl alert propose 1 --action " + action + " --dry-run\n",
+		"needs extra input (ids)",
+		api.AlertActionFields[action].Note,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("propose footer lacks %q:\n%s", want, out)
+		}
+	}
+}
+
 func TestNextActionsReviewMigrationPointsAtRuleProposals(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
@@ -145,13 +179,108 @@ func TestRenderNextActionsEmptyWhenNoActions(t *testing.T) {
 	}
 }
 
+// A resolved alert's footer is its live list: with nothing listed there is
+// nothing to say.
 func TestRenderNextActionsEmptyWhenResolved(t *testing.T) {
-	a := alertOffering(api.AlertActionApplyMigration)
+	a := alertOffering()
 	resolved := true
 	a.Resolved = &resolved
 
 	if out := RenderNextActions(a, atTerminal); out != "" {
-		t.Errorf("want empty footer for a resolved alert, got: %q", out)
+		t.Errorf("want empty footer for a resolved alert offering nothing, got: %q", out)
+	}
+}
+
+// resolvedOffering is a resolved blocker of issueType whose live list holds
+// actions.
+func resolvedOffering(issueType api.AlertType, actions ...api.AlertAction) *AlertFull {
+	a := alertOffering(actions...)
+	a.IssueType = issueType
+	a.Severity = api.IssueSeverityBlocker
+	resolved := true
+	a.Resolved = &resolved
+	return a
+}
+
+// atlas AlertEnricher._enrich lists actions on three kinds of resolved alert:
+// a stranded severe_rule_bug, a preload_check_held and a dropped_column_data.
+// The footer relays whatever the live list holds, and nothing written for an
+// open alert.
+func TestRenderNextActionsOfAResolvedAlertFollowItsLiveList(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		a       *AlertFull
+		want    []string
+		without []string
+	}{
+		{
+			name: "preload_check_held vetoing a release",
+			a:    resolvedOffering(api.AlertTypePreloadCheckHeld, api.AlertActionVetoHeldFileRelease),
+			want: []string{"  qctl alert resolve 1 --action veto_held_file_release --comment <text>\n"},
+		},
+		{
+			name: "preload_check_held withdrawing a veto",
+			a:    resolvedOffering(api.AlertTypePreloadCheckHeld, api.AlertActionWithdrawHeldFileReleaseVeto),
+			want: []string{"  qctl alert resolve 1 --action withdraw_held_file_release_veto [--comment <text>]\n"},
+		},
+		{
+			name: "stranded severe_rule_bug",
+			a:    resolvedOffering(api.AlertTypeSevereRuleBug, api.AlertActionRetryRequeue),
+			want: []string{
+				"  qctl alert resolve 1 --action retry_requeue\n",
+				"retry_requeue re-publishes them\n",
+			},
+			without: []string{"this blocker clears", "SEVERE_RULE_BUG_RULE_STILL_ACTIVE", "leaves it open"},
+		},
+		{
+			name: "dropped_column_data",
+			a:    resolvedOffering(api.AlertTypeDroppedColumnData, api.AlertActionStopIgnoringColumn),
+			want: []string{"  qctl alert resolve 1 --action stop_ignoring_column\n"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := RenderNextActionsPlain(tc.a, noTerminal)
+			want := append([]string{"\nNEXT ACTIONS\nthis alert is resolved; these actions are still offered on it\n"}, tc.want...)
+			for _, w := range want {
+				if !strings.Contains(out, w) {
+					t.Errorf("footer lacks %q:\n%s", w, out)
+				}
+			}
+			for _, w := range append(tc.without, "--alert-item-id", "watch the outcome", "qctl alert propose", "get file-changes") {
+				if strings.Contains(out, w) {
+					t.Errorf("footer of a resolved alert has %q:\n%s", w, out)
+				}
+			}
+			if got := RenderNextActions(tc.a, noTerminal); got != output.YAMLComment(out) {
+				t.Errorf("YAML footer = %q, want the plain one commented", got)
+			}
+
+			tc.a.AlertActionsList = &[]api.AlertAction{}
+			if got := RenderNextActionsPlain(tc.a, noTerminal); got != "" {
+				t.Errorf("a resolved alert offering nothing has footer %q", got)
+			}
+		})
+	}
+}
+
+// The open alert's trailers stay off a resolved one: here a resolved
+// preload_check_held whose body has a replaces_loaded_file finding, on a
+// row-level alert parked behind a migration.
+func TestRenderNextActionsOfAResolvedAlertCarriesNoOpenAlertTrailer(t *testing.T) {
+	a := resolvedOffering(api.AlertTypePreloadCheckHeld, api.AlertActionVetoHeldFileRelease)
+	a.IsRowLevel = true
+	migrationID := 3
+	a.MigrationModelID = &migrationID
+	parked := true
+	a.ResolveAfterMigration = &parked
+	a.Body = &api.AlertBodySchema{Findings: &[]api.PreloadCheckFinding{{Reason: api.ReplacesLoadedFile}}}
+
+	out := withoutCatalogNotes(t, RenderNextActionsPlain(a, noTerminal), a)
+	want := "\nNEXT ACTIONS\n" +
+		"this alert is resolved; these actions are still offered on it\n" +
+		"  qctl alert resolve 1 --action veto_held_file_release --comment <text>\n"
+	if out != want {
+		t.Errorf("footer = %q, want %q", out, want)
 	}
 }
 
@@ -202,27 +331,27 @@ func TestRenderNextActionsStaysYAMLSafeWithMarkers(t *testing.T) {
 	}
 }
 
-// severeAlert builds an alert offering exactly what the backend offers on a
-// severe_rule_bug, in the order metadata.gen.go records.
+// severeAlert builds an open severe_rule_bug offering what the backend lists
+// on one, in the order metadata.gen.go records: every action of the type but
+// retry_requeue, which filter_retry_requeue lists only on a resolved alert.
 func severeAlert() *AlertFull {
 	a := alertOffering(
 		api.AlertActionNotifyRuleAuthor,
 		api.AlertActionDisableRule,
 		api.AlertActionUpgradeRuleRevision,
-		api.AlertActionRetryRequeue,
 	)
 	a.IssueType = api.AlertTypeSevereRuleBug
 	return a
 }
 
-// The constraint SEVERE_RULE_BUG_RULE_STILL_ACTIVE enforces: notify and retry
-// leave the blocker open, disable clears it now, and upgrade clears it once the
+// The constraint SEVERE_RULE_BUG_RULE_STILL_ACTIVE enforces: notify leaves the
+// blocker open, disable clears it now, and upgrade clears it once the
 // replacement is live. Nothing in a bare command list says so.
 //
 // This asserts the footer NAMES the code, not that a qctl user can ever
 // receive it — they cannot; see the note above the two mapping tests in
 // internal/commands/alert/alert_test.go. The footer is worth keeping either
-// way: it explains why three of the four actions do not clear the blocker.
+// way: it explains which of the three actions clear the blocker, and when.
 func TestRenderNextActionsExplainsTheSevereRuleBugOrdering(t *testing.T) {
 	out := RenderNextActions(severeAlert(), atTerminal)
 
@@ -261,7 +390,7 @@ func TestRenderNextActionsNamesRelatedAlertSideEffects(t *testing.T) {
 func TestRenderNextActionsKeepsTheServersActionOrder(t *testing.T) {
 	out := RenderNextActions(severeAlert(), atTerminal)
 
-	want := []string{"notify_rule_author", "disable_rule", "upgrade_rule_revision", "retry_requeue"}
+	want := []string{"notify_rule_author", "disable_rule", "upgrade_rule_revision"}
 	at := make([]int, len(want))
 	for i, name := range want {
 		at[i] = strings.Index(out, "--action "+name)
@@ -286,13 +415,11 @@ func TestRenderNextActionsMarksUpgradeRuleRevisionNonIdempotent(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("footer missing the upgrade action\n%s", out)
 	}
-	rest := out[i:]
-	note := strings.Index(rest, "not idempotent")
-	next := strings.Index(rest, "--action retry_requeue")
-	if note < 0 {
+	if !strings.Contains(out[i:], "not idempotent") {
 		t.Errorf("upgrade_rule_revision is not marked non-idempotent\n%s", out)
-	} else if next >= 0 && note > next {
-		t.Errorf("the note attached to the wrong action\n%s", out)
+	}
+	if strings.Contains(out[:i], "not idempotent") {
+		t.Errorf("the note attached to an action before upgrade_rule_revision\n%s", out)
 	}
 }
 
@@ -761,13 +888,22 @@ func TestRenderNextActionsStaysEmptyForAFileLevelAlertWithNoActions(t *testing.T
 	}
 }
 
+// The rows line is for an alert that is not yet resolved, with or without a
+// live list.
 func TestRenderNextActionsStaysEmptyForAResolvedRowLevelAlert(t *testing.T) {
-	a := rowLevelAlert(api.AlertActionApplyMigration)
 	resolved := true
+	a := rowLevelAlert()
 	a.Resolved = &resolved
-
 	if out := RenderNextActions(a, atTerminal); out != "" {
-		t.Errorf("want empty footer for a resolved alert, got: %q", out)
+		t.Errorf("want empty footer for a resolved alert offering nothing, got: %q", out)
+	}
+
+	offering := rowLevelAlert(api.AlertActionRetryRequeue)
+	offering.IssueType = api.AlertTypeSevereRuleBug
+	offering.Resolved = &resolved
+	if out := RenderNextActions(offering, atTerminal); !strings.Contains(out, "--action retry_requeue") ||
+		strings.Contains(out, "--alert-item-id") {
+		t.Errorf("a resolved alert's footer must list its action and not name its rows:\n%s", out)
 	}
 }
 
@@ -808,6 +944,7 @@ func plainFormFixtures() map[string]*AlertFull {
 		"GTIN reach":            alertOffering(api.AlertActionAcceptGtinPrefix),
 		"VIN reach":             alertOffering(api.AlertActionAcceptVinManufacturerCode),
 		"not idempotent":        alertOffering(api.AlertActionUpgradeRuleRevision),
+		"column finding":        columnFinding(),
 	}
 }
 
@@ -895,7 +1032,7 @@ func TestRenderNextActionsAddsYesToThePromptingActionOnlyWithoutATerminal(t *tes
 // unconditionally — so an empty case leaking a bare heading would print one.
 func TestRenderNextActionsPlainIsEmptyWhereTheYAMLFooterIs(t *testing.T) {
 	yes := true
-	resolved := alertOffering(api.AlertActionApplyMigration)
+	resolved := alertOffering()
 	resolved.Resolved = &yes
 	resolvedParked := parkedAlert()
 	resolvedParked.Resolved = &yes
@@ -948,6 +1085,16 @@ func TestRenderNextActionsPlainKeepsItsIndentation(t *testing.T) {
 	parkedRowLevel := parkedAlert()
 	parkedRowLevel.IsRowLevel = true
 
+	// A resolved alert has its own builder: the resolved line, the stand-in
+	// for an action open only as a proposal, and the stranded-jobs line.
+	resolvedSevere := resolvedOffering(api.AlertTypeSevereRuleBug, api.AlertActionRetryRequeue)
+	resolvedSevere.IsRowLevel = true
+	resolvedSevere.MigrationModelID = &migrationID
+	resolvedHeld := resolvedOffering(api.AlertTypePreloadCheckHeld, api.AlertActionVetoHeldFileRelease)
+	resolvedHeld.ActionModes = &map[string]api.ActionMode{
+		string(api.AlertActionVetoHeldFileRelease): api.ActionModePropose,
+	}
+
 	for name, tc := range map[string]struct {
 		a    *AlertFull
 		want []string
@@ -985,11 +1132,25 @@ func TestRenderNextActionsPlainKeepsItsIndentation(t *testing.T) {
 			"      qctl alert resolve -f <file>",
 			"this blocker clears once the rule is disabled or deleted; disable_rule does",
 			"that immediately, upgrade_rule_revision does it once its replacement is live,",
-			"and notify_rule_author / retry_requeue leave it open",
+			"and notify_rule_author leaves it open",
 			"(409 SEVERE_RULE_BUG_RULE_STILL_ACTIVE is the backend's own guard against",
 			"closing the alert while the rule is still live)",
 			"watch the outcome: qctl describe table-schema 10",
 			"the quarantine rows this alert holds: qctl get data 10 --is-bad-data --alert-item-id 1",
+		}},
+		"resolved, stranded": {resolvedSevere, []string{
+			"NEXT ACTIONS",
+			"this alert is resolved; these actions are still offered on it",
+			"  qctl alert resolve 1 --action retry_requeue",
+			"the alert is resolved, but some of its ingestion jobs are still blocked,",
+			"stopped or in error; retry_requeue re-publishes them",
+		}},
+		"resolved, propose only": {resolvedHeld, []string{
+			"NEXT ACTIONS",
+			"this alert is resolved; these actions are still offered on it",
+			"  veto_held_file_release: not open to you",
+			"    the table's change review policy lets you only propose it, and a resolved",
+			"    alert takes no proposal",
 		}},
 		"parked, row-level": {parkedRowLevel, []string{
 			"NEXT ACTIONS",
@@ -1011,5 +1172,56 @@ func TestRenderNextActionsPlainKeepsItsIndentation(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// columnFinding is an open series_totals_differ finding whose list offers
+// try_again, as the by-id GET can.
+func columnFinding() *AlertFull {
+	a := alertOffering(api.AlertActionTryAgain)
+	a.IssueType = api.AlertTypeSeriesTotalsDiffer
+	a.ActionModes = &map[string]api.ActionMode{string(api.AlertActionTryAgain): api.ActionModeResolve}
+	return a
+}
+
+// The backend refuses every action on a column finding, so the footer relays
+// none of the ones its list holds.
+func TestRenderNextActionsRelaysNoActionOfAColumnFinding(t *testing.T) {
+	for _, render := range []func(*AlertFull, bool) string{RenderNextActions, RenderNextActionsPlain} {
+		out := render(columnFinding(), noTerminal)
+		if !strings.Contains(out, "column finding: it changes only with its data") {
+			t.Errorf("footer must say the finding changes only with its data:\n%s", out)
+		}
+		if strings.Contains(out, "try_again") || strings.Contains(out, "qctl alert") {
+			t.Errorf("footer relays an action the backend refuses on a finding:\n%s", out)
+		}
+	}
+	yes := true
+	resolved := columnFinding()
+	resolved.Resolved = &yes
+	if got := RenderNextActionsPlain(resolved, noTerminal); got != "" {
+		t.Errorf("a resolved finding's footer = %q, want \"\"", got)
+	}
+}
+
+// Only the fetched alert's own list decides what the footer offers, never
+// api.IssueTypeAlertActions or the catalog: unbound_concepts' catalog entry
+// carries try_again and a NoAction entry, and an empty list still offers
+// nothing.
+func TestRenderNextActionsOffersOnlyTheAlertsOwnList(t *testing.T) {
+	if offered := api.IssueTypeAlertActions[string(api.AlertTypeUnboundConcepts)]; len(offered) == 0 {
+		t.Fatal("unbound_concepts has no actions in the spec's map, so this test checks no fallback")
+	}
+	pass2 := alertOffering(api.AlertActionTryAgain)
+	pass2.IssueType = api.AlertTypePass2RunsFailing
+	unbound := alertOffering()
+	unbound.IssueType = api.AlertTypeUnboundConcepts
+
+	out := RenderNextActionsPlain(pass2, noTerminal)
+	if got := strings.Count(out, "--action "); got != 1 || !strings.Contains(out, "  qctl alert resolve 1 --action try_again\n") {
+		t.Errorf("pass2_runs_failing offering [try_again] must offer exactly try_again:\n%s", out)
+	}
+	if got := RenderNextActionsPlain(unbound, noTerminal); got != "" {
+		t.Errorf("unbound_concepts offering nothing must print no footer, got:\n%s", got)
 	}
 }

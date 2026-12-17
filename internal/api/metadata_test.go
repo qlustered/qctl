@@ -266,14 +266,28 @@ func TestErrorCodesCatalogIsPopulated(t *testing.T) {
 	}
 }
 
-// The completion behind `get alerts --issue-type` reads IssueTypeAlertActions'
-// keys, so a spec pull that adds a member to AlertType but not to the
-// x-extension map would silently stop completing it — and, the other way, a
-// key with no enum member would complete a value the server rejects. Go cannot
-// enumerate a string-constant group at runtime, so the enum is read out of the
-// generated source, the same technique as
+// columnFindings is the AlertType members the spec leaves out of every x-
+// action map: atlas's COLUMN_FINDING_ALERT_TYPES (common/common/exceptions.py).
+// It is pinned exactly, against the rule at the top of this file, because
+// alerts.IsColumnFinding derives the same set from the generated maps, and a
+// type entering or leaving it changes what qctl offers for that type.
+var columnFindings = map[string]bool{
+	"segment_total_moved":      true,
+	"segment_row_count_moved":  true,
+	"segment_presence_changed": true,
+	"series_totals_differ":     true,
+	"series_ratio_moved":       true,
+	"control_total_differs":    true,
+}
+
+// The completions behind `get alerts --issue-type` and `slack set-alert-type`
+// read IssueTypeAlertActions' keys, and alerts.IsColumnFinding reads the
+// AlertType members missing from them. So the enum less the keys must be
+// exactly columnFindings, and a key with no enum member would complete a value
+// the server rejects. Go cannot enumerate a string-constant group at runtime,
+// so the enum is read out of the generated source, the same technique as
 // internal/commands/get/rule_suggestions_test.go.
-func TestIssueTypeKeysCoverEveryAlertType(t *testing.T) {
+func TestIssueTypeKeysCoverEveryAlertTypeButTheColumnFindings(t *testing.T) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "client.gen.go", nil, parser.SkipObjectResolution)
 	if err != nil {
@@ -315,8 +329,22 @@ func TestIssueTypeKeysCoverEveryAlertType(t *testing.T) {
 			len(enum))
 	}
 	for name := range enum {
-		if _, ok := IssueTypeAlertActions[name]; !ok {
-			t.Errorf("AlertType %q has no IssueTypeAlertActions key; --issue-type will not complete it (regenerate with make generate-client)", name)
+		_, keyed := IssueTypeAlertActions[name]
+		switch {
+		case !keyed && !columnFindings[name]:
+			t.Errorf("AlertType %q has no IssueTypeAlertActions key and is not in columnFindings: "+
+				"if atlas's COLUMN_FINDING_ALERT_TYPES (common/common/exceptions.py) lists it, add it to columnFindings; "+
+				"otherwise an actionable type lost its key and --issue-type no longer completes it "+
+				"(regenerate with make generate-client)", name)
+		case keyed && columnFindings[name]:
+			t.Errorf("column finding %q gained an IssueTypeAlertActions key, so the server offers it actions: "+
+				"check atlas's COLUMN_FINDING_ALERT_TYPES and remove it from columnFindings", name)
+		}
+	}
+	for name := range columnFindings {
+		if !enum[name] {
+			t.Errorf("column finding %q is no longer an AlertType member: check atlas's "+
+				"COLUMN_FINDING_ALERT_TYPES and remove it from columnFindings", name)
 		}
 	}
 	for name := range IssueTypeAlertActions {

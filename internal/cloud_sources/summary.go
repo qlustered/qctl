@@ -33,6 +33,7 @@ type Summary struct {
 	DataSourceType     string              `json:"data_source_type" yaml:"data_source_type"`
 	Table              string              `json:"table" yaml:"table"`
 	TableID            int                 `json:"table_id" yaml:"table_id"`
+	BusinessUnit       *BusinessUnit       `json:"business_unit" yaml:"business_unit"`
 	TableSeriesID      *uuid.UUID          `json:"table_series_id,omitempty" yaml:"table_series_id,omitempty"`
 	RoutingMode        string              `json:"routing_mode,omitempty" yaml:"routing_mode,omitempty"`
 	RoutingPattern     string              `json:"routing_pattern,omitempty" yaml:"routing_pattern,omitempty"`
@@ -53,6 +54,14 @@ type Summary struct {
 	QuarantineByHold       *datasets.QuarantineHolds      `json:"quarantine_by_hold,omitempty" yaml:"quarantine_by_hold,omitempty"`
 	QuarantineNotLoaded    *int                           `json:"quarantine_not_loaded,omitempty" yaml:"quarantine_not_loaded,omitempty"`
 	QuarantinePlaceholders *int                           `json:"quarantine_placeholder_rows,omitempty" yaml:"quarantine_placeholder_rows,omitempty"`
+}
+
+// BusinessUnit is a source's business unit. Code and Name are empty when
+// they were not read.
+type BusinessUnit struct {
+	ID   uuid.UUID `json:"id" yaml:"id"`
+	Code string    `json:"code,omitempty" yaml:"code,omitempty"`
+	Name string    `json:"name,omitempty" yaml:"name,omitempty"`
 }
 
 // Intake is a series source's own period bounds and broker due days, as
@@ -97,6 +106,9 @@ func NewSummary(full *CloudSourceFull, body []byte, tiny *CloudSourceTiny) (*Sum
 	}
 	if full.DataSourceType != nil {
 		s.DataSourceType = string(*full.DataSourceType)
+	}
+	if full.BusinessUnitID != nil {
+		s.BusinessUnit = &BusinessUnit{ID: *full.BusinessUnitID}
 	}
 	if full.TableSeriesID != nil {
 		s.TableSeriesID = full.TableSeriesID
@@ -175,6 +187,7 @@ func RenderSummary(out io.Writer, s *Summary) {
 			line("Email intake:", s.EmailIntake.state()+"; "+s.EmailIntake.issuesReport())
 		}
 	}
+	line("Business unit:", s.BusinessUnit.String())
 	line("State:", s.State)
 	line("Schedule:", orNone(s.Schedule))
 	lastIngest := "never"
@@ -215,6 +228,18 @@ func RenderSummary(out io.Writer, s *Summary) {
 	if s.EmailIntake != nil {
 		fmt.Fprintf(out, "  %-*s  # who may send files to the intake\n", width, senders)
 	}
+}
+
+// String is "CODE (NAME)", the id when the code was not read, or unset for
+// a nil unit.
+func (u *BusinessUnit) String() string {
+	switch {
+	case u == nil:
+		return unset
+	case u.Code == "":
+		return u.ID.String()
+	}
+	return u.Code + " (" + u.Name + ")"
 }
 
 // state is "on — <address>", or "off" with the address it keeps when it has

@@ -43,6 +43,10 @@ type Config struct {
 	// an explicit --request-timeout still wins over it. See ResolveTimeout.
 	Timeout   time.Duration
 	Verbosity int // 0=off, 7=structured with redacted bodies, 8=curl redacted, 9=curl full
+	// LogOmitFields names JSON keys and query parameters whose values
+	// verbose logging masks as "***" wherever it masks the secret fields.
+	// Names match case-insensitively, JSON keys at any depth.
+	LogOmitFields []string
 }
 
 // Client wraps the generated API client with qctl-specific behavior
@@ -70,6 +74,7 @@ func New(cfg Config) (*Client, error) {
 			base: &loggingTransport{
 				base:      http.DefaultTransport,
 				verbosity: cfg.Verbosity,
+				omit:      cfg.LogOmitFields,
 			},
 		},
 	}
@@ -195,6 +200,9 @@ func (t *bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 type loggingTransport struct {
 	base      http.RoundTripper
 	verbosity int
+	// omit names the JSON keys masked in logged bodies beside the secret
+	// fields.
+	omit []string
 }
 
 // Logged bodies are redacted at verbosity 7 and 8. All logged server text
@@ -214,9 +222,9 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	if t.verbosity == VerbosityStructured {
 		funcName := getCallerFunctionName()
 		// Format: → FunctionName METHOD /path
-		fmt.Fprintf(out, "→ %s %s %s\n", funcName, req.Method, terminal.Sanitize(redactURL(req.URL).RequestURI()))
+		fmt.Fprintf(out, "→ %s %s %s\n", funcName, req.Method, terminal.Sanitize(redactURL(req.URL, t.omit...).RequestURI()))
 		if len(bodyBytes) > 0 {
-			fmt.Fprintf(out, "%s\n", terminal.Sanitize(redactJSONBody(bodyBytes)))
+			fmt.Fprintf(out, "%s\n", terminal.Sanitize(redactJSONBody(bodyBytes, t.omit...)))
 		}
 		fmt.Fprintln(out)
 	}
@@ -235,7 +243,7 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		if readErr == nil {
 			// Replace the body with a new reader so callers can still read it
 			resp.Body = io.NopCloser(bytes.NewReader(respBodyBytes))
-			fmt.Fprintf(out, "← %d %s\n%s\n\n", resp.StatusCode, http.StatusText(resp.StatusCode), terminal.Sanitize(redactJSONBody(respBodyBytes)))
+			fmt.Fprintf(out, "← %d %s\n%s\n\n", resp.StatusCode, http.StatusText(resp.StatusCode), terminal.Sanitize(redactJSONBody(respBodyBytes, t.omit...)))
 		} else {
 			fmt.Fprintf(out, "← %d %s\n\n", resp.StatusCode, http.StatusText(resp.StatusCode))
 		}
@@ -249,7 +257,7 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 			if readErr == nil {
 				// Replace the body with a new reader so callers can still read it
 				resp.Body = io.NopCloser(bytes.NewReader(respBodyBytes))
-				fmt.Fprintf(out, "\n← %d %s\n%s\n", resp.StatusCode, http.StatusText(resp.StatusCode), terminal.Sanitize(redactJSONBody(respBodyBytes)))
+				fmt.Fprintf(out, "\n← %d %s\n%s\n", resp.StatusCode, http.StatusText(resp.StatusCode), terminal.Sanitize(redactJSONBody(respBodyBytes, t.omit...)))
 			} else {
 				fmt.Fprintf(out, "\n← %d %s\n", resp.StatusCode, http.StatusText(resp.StatusCode))
 			}
@@ -261,8 +269,9 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	return resp, err
 }
 
-// redactJSONBody masks secret keys in a logged JSON object or array.
-func redactJSONBody(body []byte) string {
+// redactJSONBody masks secret keys, and the keys named in omit, in a logged
+// JSON object or array.
+func redactJSONBody(body []byte, omit ...string) string {
 	if !json.Valid(body) {
 		return "<body omitted: invalid JSON>"
 	}
@@ -277,15 +286,16 @@ func redactJSONBody(body []byte) string {
 	default:
 		return "<body omitted: scalar JSON>"
 	}
-	masked, err := json.Marshal(secretmask.New("simple_url").Mask(value))
+	masked, err := json.Marshal(secretmask.New(append([]string{"simple_url"}, omit...)...).Mask(value))
 	if err != nil {
 		return "<body omitted: JSON encoding failed>"
 	}
 	return string(masked)
 }
 
-// redactURL masks query parameters whose names identify secrets.
-func redactURL(original *url.URL) *url.URL {
+// redactURL masks query parameters whose names identify secrets, and those
+// named in omit.
+func redactURL(original *url.URL, omit ...string) *url.URL {
 	redacted := *original
 	if original.RawQuery == "" {
 		return &redacted
@@ -295,7 +305,7 @@ func redactURL(original *url.URL) *url.URL {
 		redacted.RawQuery = ""
 		return &redacted
 	}
-	mask := secretmask.New("simple_url")
+	mask := secretmask.New(append([]string{"simple_url"}, omit...)...)
 	for key := range query {
 		if mask.IsSecret(key) {
 			query[key] = []string{"***"}
@@ -346,7 +356,7 @@ func (t *loggingTransport) buildCurlCommand(req *http.Request, body []byte) stri
 	// Add URL (with query params)
 	requestURL := req.URL
 	if t.verbosity < VerbosityCurlFull {
-		requestURL = redactURL(req.URL)
+		requestURL = redactURL(req.URL, t.omit...)
 	}
 	parts = append(parts, fmt.Sprintf("'%s'", requestURL.String()))
 
@@ -376,7 +386,7 @@ func (t *loggingTransport) buildCurlCommand(req *http.Request, body []byte) stri
 	// Add body if present
 	if len(body) > 0 {
 		if t.verbosity < VerbosityCurlFull {
-			body = []byte(redactJSONBody(body))
+			body = []byte(redactJSONBody(body, t.omit...))
 		}
 		// Escape single quotes in the body for shell safety
 		bodyStr := strings.ReplaceAll(string(body), "'", "'\"'\"'")

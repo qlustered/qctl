@@ -142,21 +142,23 @@ func TestFormatRowFilterColumnWarning(t *testing.T) {
 	for _, want := range []string{
 		"Warning: this migration deletes column(s) a row filter reads",
 		"  caf_check (" + filterRuleA + "): enabled builtin rule; its row filter reads amount\n" +
-			"    The stale-column retirement pass retires (deletes) this enabled builtin rule.\n",
+			"    Applying the migration retires (deletes) this enabled builtin rule.\n",
 		"  totals\\x1b[31m (" + filterRuleB + "): enabled custom rule; its row filter reads amount, currency\n" +
-			"    The stale-column retirement pass leaves custom rules alone. If this rule stays enabled\n" +
-			"    with this filter, every row it meets gets a validation_problem blocker.\n",
+			"    Applying the migration disables this custom rule and reprocesses the rows it\n" +
+			"    quarantined; its filter and mapping are kept. Enabling it is refused (422) until its\n" +
+			"    filter no longer reads a deleted column.\n",
 		"  " + filterRuleC + ": enabled rule; its row filter reads amount\n" +
-			"    Whether the rule is builtin could not be read. The stale-column retirement pass deletes\n" +
-			"    enabled builtin rules; no patch restores a deleted rule (409). It leaves custom rules\n" +
-			"    alone; if this rule stays enabled with this filter, every row it meets gets a\n" +
-			"    validation_problem blocker.\n",
+			"    Whether the rule is builtin could not be read. Applying the migration retires (deletes)\n" +
+			"    an enabled builtin rule, and no patch restores it (409); it disables any other enabled\n" +
+			"    rule, keeping its filter and mapping.\n",
 		"  paused (" + filterRuleD + "): disabled rule; its row filter reads amount\n" +
-			"    The rule is not enabled, so the stale-column retirement pass leaves it alone.\n",
+			"    The rule is not enabled, so the migration leaves it alone.\n",
+		"This happens when the migration applies (after its review, if one opens), not when\n" +
+			"  this command returns.",
 		"`qctl describe table-rule <rule-id> --table-id 7`",
-		"Staged suggestions may change their filters or states",
-		"produced-field activation moves a pending_validation rule whose filter reads a deleted\n" +
-			"  column to validation_failed instead of enabling it",
+		"Staged suggestions may change\n  their filters or states",
+		"produced-field activation moves a pending_validation rule\n" +
+			"  whose filter reads a deleted column to validation_failed instead of enabling it",
 		"an enable that leaves row_filter out is refused (422); fix or\n    clear the filter first",
 	} {
 		if !strings.Contains(out, want) {
@@ -181,6 +183,11 @@ func TestFormatRowFilterColumnWarning(t *testing.T) {
 	}
 	if strings.Contains(out, "builtin rule; its row filter reads amount\n    The rule is not enabled") {
 		t.Errorf("an enabled rule got the not-enabled line; got:\n%s", out)
+	}
+	// Since atlas 82ce486fe a rule bound to a deleted column is disabled and
+	// left out of checking, so no line may promise per-row blockers.
+	if strings.Contains(out, "validation_problem") {
+		t.Errorf("the deletion warning still promises validation_problem blockers; got:\n%s", out)
 	}
 }
 

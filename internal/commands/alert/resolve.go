@@ -31,18 +31,24 @@ The action name comes from spec.actions on the alert itself:
   qctl alert resolve 9 --action apply_migration
 
 qctl validates --action against the fetched alert, so an action that alert
-does not offer fails before anything is sent.
+does not offer fails before anything is sent, as does any resolve of a column
+finding, on which the backend refuses every action.
 
 Every action an alert offers is reachable, on one of three paths:
 
   --action <name>   an action the backend accepts with nothing but the name,
                     or with --comment for the two trash actions
   --action <name> --row-id/--set/--reason
-                    ignore_rule_for_row and overwrite_rule_outputs, whose
-                    fields these flags supply
+                    ignore_rule_for_row, overwrite_rule_outputs,
+                    overwrite_value and delete_row, whose fields these
+                    flags supply
+  --action <name> --drop-columns/--reason/--future-files-policy
+                    drop_columns_no_longer_sent, whose fields these flags
+                    supply
   -f <file>         an action that needs request fields alongside the name —
                     proceed_with_sheet_name (an Excel sheet name),
-                    overwrite_value (a value plus a row selector),
+                    validation_add_a_new_keyword__overwrite_value (a
+                    value plus a row selector),
                     allow_multi_formats_n_define_date_format (a datetime
                     format), and others
 
@@ -52,7 +58,8 @@ loop is: generate, edit, send.
 An alert's severity (blocker or warning) picks the field contract qctl checks
 its action against. On a warning, --action refuses an action that needs a
 field no flag supplies, naming the fields; on a blocker it sends the action
-and leaves that refusal to the backend.
+and leaves that refusal to the backend, except for delete_row without
+--row-id and drop_columns_no_longer_sent below.
 
 On a rule alert, accepting the values the rule generated for a row is
 ignore_rule_for_row, and replacing them (a warning only) is
@@ -61,21 +68,42 @@ overwrite_rule_outputs — not 'qctl rows set-cell' on a source column:
   qctl alert resolve 55 --action ignore_rule_for_row --row-id 1042 --reason "checked by hand"
   qctl alert resolve 55 --action overwrite_rule_outputs --row-id 1042 --set region=EMEA --reason "known account"
 
---row-id is repeatable and sends ids. --set takes <column>=<value>, repeatable,
-and each column must be one of the alert's rule_output_columns ('qctl describe
-alert <id>' shows them); qctl refuses any other with exit 2. --reason is
-recorded on each new rule ignore. Each of the three is refused with exit 2 on
-an action whose field contract, for the alert's severity, does not read its
-field. Both actions act on the named rows only: the alert stays open while
+--row-id is repeatable and sends ids. --set takes <column>=<value>, repeatable;
+with overwrite_rule_outputs each column must be one of the alert's
+rule_output_columns ('qctl describe alert <id>' shows them), and qctl refuses
+any other with exit 2. --reason is recorded on each new rule ignore, and with
+delete_row as the delete's comment, for which the server otherwise records a
+default one. Each of the three is refused with exit 2 on an action whose field
+contract, for the alert's severity, does not read its field. ignore_rule_for_row and
+overwrite_rule_outputs act on the named rows only: the alert stays open while
 another of its rows still needs one.
 
-A keep or a fix made on a sender's note names the note's comment thread with
---comment-thread-id (spec.comment_thread_id with -f), and every history item
-the resolve writes carries it. The thread must name this alert, or the server
+overwrite_value writes the --set columns into the rows --row-id names. An
+alert that names no column needs --set (spec.field_name_to_value with -f);
+a single new_value for the alert's own column goes in a manifest.
+
+  qctl alert resolve 9 --action overwrite_value --row-id 1042 --set brand=ACME
+
+A keep, a fix or a row delete made on a sender's note names the note's comment
+thread with --comment-thread-id (spec.comment_thread_id with -f), and every
+history item the resolve writes carries it. The thread must name this alert, or the server
 answers 422; 'qctl get sender-notes' lists the notes awaiting you with their
 threads.
 
   qctl alert resolve 55 --action ignore_rule_for_row --row-id 1042 --comment-thread-id 0190bbbb-1111-2222-3333-444444444444
+
+delete_row deletes the quarantine rows of the alert's cloud source that
+--row-id names, and --row-id is required. Every live quarantine row of that
+source with the same initial signature as a named row is deleted too. Nothing
+is added to the table's or the source's exclusion list, so a later file
+carrying the row loads it again. The alert resolves only once no live row
+carries it, so it can stay open. Re-read it before deleting more, since naming a row an earlier delete
+already took is refused with 409 ROW_DELETED. On a protected context the
+delete needs --context.
+
+  qctl get data <table-id> --is-bad-data --alert-item-id <id>
+  qctl alert resolve 9 --action delete_row --row-id 1042 --reason "sent twice"
+  qctl describe alert 9
 
 trash_file trashes every file of the alert and resolves it. --file-id sends
 stored_item_id and discards only that file; the alert stays open while it
@@ -85,6 +113,24 @@ alert's files. trash_file and trash_alert_associated_files need --comment
 each one and when. It must not be blank and holds at most 10000 characters.
 
   qctl alert resolve 9 --action trash_file --file-id 123 --comment "duplicate upload"
+
+drop_columns_no_longer_sent, on a preload_check_held alert, records that the
+sender of the held file no longer sends columns the table requires. It needs
+--drop-columns, --reason and --future-files-policy (spec.columns, spec.reason
+and spec.future_files_policy with -f): the columns, each named by a
+missing_required_columns finding of the alert; why they are deleted; and what
+a copy of the table does with a later file that still carries them
+(` + strings.Join(api.EnumValues[api.FutureFilesPolicy](), " or ") + `). qctl refuses with exit 2, before sending, a missing one, a
+blank reason or one over 4000 characters, any other policy and a column no
+such finding names.
+
+The resolve marks the columns deleted in the table's schema under its
+migration policy, disables the table's rules that read them, and requeues the
+held file for another pre-load check without releasing or rejecting it. qctl
+re-reads the alert and prints the columns dropped and the rules disabled,
+which 'qctl describe alert <id>' shows as spec.body.columns_no_longer_sent.
+
+  qctl alert resolve 31 --action drop_columns_no_longer_sent --drop-columns fax --reason "sender dropped fax" --future-files-policy keep_out
 
 upload_file_again, on a remote_key_not_found alert, needs --upload-file: the
 local file to put in place of the missing one. qctl sends the action, uploads
@@ -116,9 +162,17 @@ and send it through the same file path:
   qctl alert resolve -f columns.yaml
 
 Each mapping supplies incoming_field_name, field_name, operation (new|map|delete),
-scope (dataset|data_source_model|stored_item), and optionally expand. An empty
-field_name is valid; an omitted field_name is not. Do not set spec.action or
-other action fields alongside field_names_resolution.
+scope (dataset|data_source_model|stored_item), and optionally expand and
+reason. An empty field_name is valid; an omitted field_name is not. Do not set
+spec.action or other action fields alongside field_names_resolution.
+
+reason says why a delete drops its column, and is recorded with the drop. On
+an unexpected_field_name alert the server refuses a delete without one, unless
+an ignore list already names the column; on initial_fields it is optional.
+qctl refuses with exit 2 a reason on any other operation, which the server
+would discard, and one over 4000 characters. When the server refuses an entry,
+qctl names it as spec.field_names_resolution[N] with its incoming_field_name.
+There is no flag for column mappings, so a reason goes only in the manifest.
 
 The file holds kind: AlertResolution documents; several separated by --- are
 applied in file order, and --fail-fast stops at the first failure instead of
@@ -192,8 +246,10 @@ place.
 
 -o json|yaml prints {id, action, resolved, dataset_id} for each submitted
 resolution, with action empty for column mappings, plus
-dataset_rule_suggestion_id when the resolve staged a keyword change, and
-stored_item_id and ingestion_job_id when --upload-file published a file. resolved
+dataset_rule_suggestion_id when the resolve staged a keyword change,
+stored_item_id and ingestion_job_id when --upload-file published a file, and
+columns_no_longer_sent {columns, disabled_dataset_rule_ids} when the re-read
+alert carries what drop_columns_no_longer_sent recorded. resolved
 is the re-read alert's state and null when the re-read failed; a file of
 several documents prints one List of them. -o name prints alert/<id>. The prose, prompts included, moves to stderr. --dry-run writes its
 YAML manifest under the table and yaml formats only.`,
@@ -209,11 +265,16 @@ YAML manifest under the table and yaml formats only.`,
 	cmd.Flags().Bool("dry-run", false, "Print a resolution manifest; omit --action for column mappings, then edit and re-run with -f")
 	cmdutil.RefInt(cmd.Flags(), "file-id", "file", "With --action trash_file, discard only this file of the alert (sends stored_item_id)")
 	cmd.Flags().String("comment", "", "With --action trash_file or trash_alert_associated_files: why the files are trashed (required for them)")
-	cmd.Flags().IntSlice("row-id", nil, "With ignore_rule_for_row or overwrite_rule_outputs: a row to act on (repeatable; sends ids)")
-	cmd.Flags().StringArray("set", nil, "With overwrite_rule_outputs: <column>=<value> to write, one of the rule's output columns (repeatable; sends field_name_to_value)")
-	cmd.Flags().String("reason", "", "With ignore_rule_for_row or overwrite_rule_outputs: why, recorded on each new rule ignore")
+	cmd.Flags().IntSlice("row-id", nil, "With ignore_rule_for_row, overwrite_rule_outputs, overwrite_value or delete_row: a row to act on (repeatable; sends ids)")
+	cmd.Flags().StringArray("set", nil, "With overwrite_value or overwrite_rule_outputs: <column>=<value> to write; for overwrite_rule_outputs, one of the rule's output columns (repeatable; sends field_name_to_value)")
+	cmd.Flags().String("reason", "", "With ignore_rule_for_row or overwrite_rule_outputs: why, recorded on each new rule ignore; "+
+		"with delete_row: recorded as the delete's comment; with drop_columns_no_longer_sent (required): why the columns are deleted")
+	cmd.Flags().StringSlice(dropColumnsFlag, nil, "With drop_columns_no_longer_sent: the columns the sender no longer sends, "+
+		"each named by a missing_required_columns finding of the alert, comma-separated (sends columns)")
+	cmd.Flags().String(futureFilesPolicyFlag, "", "With drop_columns_no_longer_sent: what a copy of the table does with a later file "+
+		"that still carries the columns, one of: "+strings.Join(api.EnumValues[api.FutureFilesPolicy](), ", ")+" (sends future_files_policy)")
 	cmd.Flags().String(uploadFileFlag, "", "With upload_file_again: the local file to upload to the returned URL and publish for ingestion")
-	cmdutil.RefString(cmd.Flags(), commentThreadIDFlag, "comment-thread", "With ignore_rule_for_row or overwrite_value: the note the change follows, a comment thread naming this alert (sends comment_thread_id)")
+	cmdutil.RefString(cmd.Flags(), commentThreadIDFlag, "comment-thread", "With ignore_rule_for_row, overwrite_value or delete_row: the note the change follows, a comment thread naming this alert (sends comment_thread_id)")
 	addKeyFlags(cmd)
 	return cmd
 }
@@ -302,6 +363,16 @@ func runResolve(cmd *cobra.Command, args []string) error {
 // one of its files.
 const oneFileStillOpen = "the alert stays open while it links another file that is not trashed"
 
+// deleteRowStillOpen is the outcome of a delete_row that left alert after
+// open: why it stays open, and the reads that show the rows still carrying it.
+func deleteRowStillOpen(after *alerts.AlertFull) string {
+	return fmt.Sprintf("alert %d — action %s deleted the named rows; the alert stays open while another live row carries it\n"+
+		"  Re-read it before deleting more: a row an earlier delete took is refused with 409 ROW_DELETED.\n"+
+		"  qctl get data %d --is-bad-data --alert-item-id %d\n"+
+		"  qctl describe alert %d\n",
+		after.ID, api.AlertActionDeleteRow, after.DatasetID, after.ID, after.ID)
+}
+
 // resolvedAlert is one submitted alert resolution's result.
 type resolvedAlert struct {
 	ID        int    `json:"id"`
@@ -317,6 +388,9 @@ type resolvedAlert struct {
 	// IngestionJobID is the ingestion job that publish named, nil when it
 	// named none.
 	IngestionJobID *int `json:"ingestion_job_id,omitempty"`
+	// ColumnsNoLongerSent is what drop_columns_no_longer_sent recorded on the
+	// re-read alert, nil for another action or when the re-read carries none.
+	ColumnsNoLongerSent *alerts.ColumnsNoLongerSentInfo `json:"columns_no_longer_sent,omitempty"`
 }
 
 // newResolvedAlert builds the document for action sent to before, from the
@@ -332,8 +406,34 @@ func newResolvedAlert(before *alerts.AlertFull, action string, after *alerts.Ale
 	if readErr == nil {
 		resolved := isResolved(after)
 		doc.Resolved = &resolved
+		if action == string(api.AlertActionDropColumnsNoLongerSent) {
+			doc.ColumnsNoLongerSent = alerts.ColumnsNoLongerSentOf(after.Body)
+		}
 	}
 	return doc
+}
+
+// droppedColumnsReport says what drop_columns_no_longer_sent recorded on
+// after, the re-read of an alert on table datasetID, and is "" for another
+// action or when after carries no record.
+func droppedColumnsReport(after *alerts.AlertFull, action string, datasetID int) string {
+	if action != string(api.AlertActionDropColumnsNoLongerSent) || after == nil {
+		return ""
+	}
+	dropped := alerts.ColumnsNoLongerSentOf(after.Body)
+	if dropped == nil {
+		return ""
+	}
+	rules := "none"
+	if len(dropped.DisabledDatasetRuleIDs) > 0 {
+		rules = strings.Join(dropped.DisabledDatasetRuleIDs, ", ")
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\nColumns no longer sent: %s\n", strings.Join(dropped.Columns, ", "))
+	fmt.Fprintf(&b, "Rules disabled because they read them: %s\n", rules)
+	b.WriteString("The held file is requeued for another pre-load check. See the table's schema with:\n")
+	fmt.Fprintf(&b, "  qctl describe table-schema %d\n", datasetID)
+	return b.String()
 }
 
 // alertName is the -o name form of an alert id.
@@ -361,10 +461,12 @@ func reportResolved(out io.Writer, client *alerts.Client, token string, before *
 		fmt.Fprintf(out, "alert %d — action %s sent\n", before.ID, action)
 		fmt.Fprintf(out, "  (could not re-read the alert to confirm the outcome: %v)\n", err)
 	case after.Resolved != nil && *after.Resolved:
-		fmt.Fprintf(out, "alert %d resolved — action %s\n", before.ID, action)
+		fmt.Fprintln(out, resolvedLine(before, action))
 	case fileID != 0:
 		fmt.Fprintf(out, "alert %d — action %s accepted for file %d; %s\n", before.ID, action, fileID, oneFileStillOpen)
 		fmt.Fprintf(out, "  Re-read it with: qctl describe alert %d\n", before.ID)
+	case action == string(api.AlertActionDeleteRow):
+		fmt.Fprint(out, deleteRowStillOpen(after))
 	case isRowAction(action):
 		fmt.Fprintf(out, "alert %d — action %s applied to the named rows; the alert stays open while another of its rows still needs it\n",
 			before.ID, action)
@@ -381,6 +483,9 @@ func reportResolved(out io.Writer, client *alerts.Client, token string, before *
 	if action == string(api.AlertActionApplyMigration) && before.MigrationModelID != nil {
 		fmt.Fprintf(out, "\nThe migration runs asynchronously. Watch the schema with:\n")
 		fmt.Fprintf(out, "  qctl describe table-schema %d\n", before.DatasetID)
+	}
+	if err == nil {
+		fmt.Fprint(out, droppedColumnsReport(after, action, before.DatasetID))
 	}
 	if staged == nil && alerts.IsWarning(before) {
 		fmt.Fprint(out, warningNote(before, action, err == nil && isResolved(after)))
@@ -431,6 +536,21 @@ func rowActionNote(w *alerts.AlertFull, action string) string {
 // isResolved reports whether a re-read alert is resolved.
 func isResolved(a *alerts.AlertFull) bool {
 	return a.Resolved != nil && *a.Resolved
+}
+
+// resolvedLine is the outcome of action sent to before when the re-read finds
+// the alert resolved: alreadyResolvedLine when before was resolved too.
+func resolvedLine(before *alerts.AlertFull, action string) string {
+	if isResolved(before) {
+		return alreadyResolvedLine(before.ID, "action "+action)
+	}
+	return fmt.Sprintf("alert %d resolved — action %s", before.ID, action)
+}
+
+// alreadyResolvedLine is the outcome of description sent to alert id, which
+// was resolved before it and still is.
+func alreadyResolvedLine(id int, description string) string {
+	return fmt.Sprintf("alert %d — %s accepted; the alert was already resolved and stays resolved", id, description)
 }
 
 // loadSuggestionGate previews the request gate and migration job over pending

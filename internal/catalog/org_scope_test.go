@@ -86,31 +86,33 @@ func callsSelector(file *ast.File, name string) bool {
 func TestEveryClientSideNotFoundCarriesTheScopeNote(t *testing.T) {
 	// True requires an organization note; false names a local resource.
 	want := map[string]bool{
-		"cmdutil":               true,  // resolveCloudSourceByName: no cloud source of that name on the table
-		"concepts":              true,  // Resolve: no concept by that reference in this organization
-		"datasets":              true,  // ResolveDeletedByName, and ResolveDataset's two name misses
-		"dataset_kinds":         true,  // Prepare: a declared concept slug is absent from this organization
-		"dataset_rules":         true,  // FindRuleInList: no rule by that reference on the table
-		"email_intake":          true,  // ResolveSender: no assigned sender by that email or user id
-		"deliverables":          true,  // Resolve: no deliverable by that reference in this organization
-		"commands/delete":       true,  // deliverable revision does not belong to the named deliverable
-		"commands/get":          true,  // get change-review-policy: no organization policy, or none in force for the table
-		"commands/deliverable":  true,  // revision parent or bound sheet does not match
-		"rule_families":         true,  // ResolveSlug: no family by that slug in this organization
-		"table_series":          true,  // ResolveID: no exact series name in this organization
-		"commands/auth":         true,  // auth sessions revoke: no active session by that name or ID
-		"commands/data_review":  true,  // bulkOutcome: every bulk-decision skip is NOT_FOUND
-		"commands/diff":         true,  // sourceDatasets: no table named a linked table source
-		"commands/describe":     true,  // deliverable revision detail does not belong to the named deliverable
-		"commands/inspect":      true,  // deliverable preview revision does not belong to the named deliverable
-		"commands/rekey":        true,  // resolveSourceIDs: no table named a linked table source
-		"commands/review":       true,  // mapDryRunJobLookupError: dry-run job not found in this org
-		"commands/rows":         true,  // reportMoveResult: every requested row ID is missing
-		"commands/table_series": true,  // runLock: no exact period key in the selected series
-		"user_submitted":        true,  // submitAllFailedError and ReportRetract
-		"config":                false, // saved contexts are local
-		"commands/config":       false, // saved contexts are local
-		"commands/cache":        false, // aliases are local and server-scoped
+		"business_units":          true,  // NotFound: no business unit by that code or id in this organization
+		"cmdutil":                 true,  // resolveCloudSourceByName: no cloud source of that name on the table
+		"concepts":                true,  // Resolve: no concept by that reference in this organization
+		"datasets":                true,  // ResolveDeletedByName, and ResolveDataset's two name misses
+		"dataset_kinds":           true,  // Prepare: a declared concept slug is absent from this organization
+		"dataset_rules":           true,  // FindRuleInList: no rule by that reference on the table
+		"email_intake":            true,  // ResolveSender: no assigned sender by that email or user id
+		"deliverables":            true,  // Resolve: no deliverable by that reference in this organization
+		"commands/delete":         true,  // deliverable revision does not belong to the named deliverable
+		"commands/get":            true,  // get change-review-policy: no organization policy, or none in force for the table
+		"commands/deliverable":    true,  // revision parent or bound sheet does not match
+		"rule_families":           true,  // ResolveSlug: no family by that slug in this organization
+		"table_series":            true,  // ResolveID: no exact series name in this organization
+		"commands/auth":           true,  // auth sessions revoke: no active session by that name or ID
+		"commands/data_review":    true,  // bulkOutcome: every bulk-decision skip is NOT_FOUND
+		"commands/diff":           true,  // sourceDatasets: no table named a linked table source
+		"commands/describe":       true,  // deliverable revision detail does not belong to the named deliverable
+		"commands/deleted_column": true,  // readRecord: no deleted-column record by that ID in the table
+		"commands/inspect":        true,  // deliverable preview revision does not belong to the named deliverable
+		"commands/rekey":          true,  // resolveSourceIDs: no table named a linked table source
+		"commands/review":         true,  // mapDryRunJobLookupError: dry-run job not found in this org
+		"commands/rows":           true,  // reportMoveResult: every requested row ID is missing
+		"commands/table_series":   true,  // runLock: no exact period key in the selected series
+		"user_submitted":          true,  // submitAllFailedError and ReportRetract
+		"config":                  false, // saved contexts are local
+		"commands/config":         false, // saved contexts are local
+		"commands/cache":          false, // aliases are local and server-scoped
 	}
 
 	got := map[string]bool{}

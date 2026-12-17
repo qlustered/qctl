@@ -308,7 +308,7 @@ spec:
 	// TableRule qualifier only -- TableSchema has no instantiate mode to be
 	// distinguished from. Pinned so the suffix cannot silently re-generalise
 	// over a kind it is not true of.
-	if !strings.Contains(err.Error(), "(supported: CloudSource, Deliverable, LinkedTable, StandardField, Table, TableKind, TableRule, TableRuleTemplate, TableSchema, TableSeries; TableRule in patch mode only)") {
+	if !strings.Contains(err.Error(), "(supported: BusinessUnit, CloudSource, Deliverable, LinkedTable, StandardField, Table, TableKind, TableRule, TableRuleTemplate, TableSchema, TableSeries; TableRule in patch mode only)") {
 		t.Errorf("wrong supported-kinds suffix: %v", err)
 	}
 	if got := qerrors.GetExitCode(err); got != 2 {
@@ -867,28 +867,46 @@ spec:
 	}
 }
 
-// The clear against an enabled rule that HAS declarations is refused, with the
-// same exit code apply gives it -- a preview that showed a body apply will not
-// send is worse than no preview, and this body is one the BACKEND accepts and
-// then cannot promote.
-//
-// This test used to assert the opposite: that the body carries `[]`, the
-// sentinel telling the backend to drop the declarations. The sentinel is real
-// and does reach the live rule for a rule with nothing to drop, but a drop the
-// rule actually carries strands the candidate at promotion instead of landing.
-func TestDiffTableRule_ClearingEnabledLiveDeclarationsIsRefused(t *testing.T) {
+// liveSplitNameDetail is an enabled rule of enrichingRevisionResponse that
+// produces first_name, with the binding the server adds for it.
+func liveSplitNameDetail(state api.DatasetRuleState) dataset_rules.DatasetRuleDetail {
+	detail := sampleDetail()
+	detail.State = state
+	detail.ColumnMappingDict = map[string]string{"full_name": "name", "first_name": "customer_first"}
+	detail.ProducedFields = &[]api.ProducedFieldResponseSchema{{
+		ID:               uuid.MustParse("33333333-3333-3333-3333-333333333333"),
+		RuleFieldName:    "first_name",
+		DatasetFieldName: "customer_first",
+		FieldSchema:      map[string]interface{}{"type": "String"},
+	}}
+	return detail
+}
+
+// diffProducedFields previews a patch of detail setting spec.produced_fields
+// to producedFields, judged against rev (nil: no revision route) and table 1's
+// applied schema, column to is_deleted (nil: no schema route), and returns
+// stdout. It fails unless the preview exits 1, the differences exit code.
+func diffProducedFields(t *testing.T, detail dataset_rules.DatasetRuleDetail, rev *api.RuleRevisionFullSchema, applied map[string]bool, producedFields string) string {
+	t.Helper()
 	env, mock := newDiffTestEnv(t)
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/dataset-rules/"+testTableRuleID,
 		func(w http.ResponseWriter, _ *http.Request) {
-			detail := sampleDetail()
-			detail.ProducedFields = &[]api.ProducedFieldResponseSchema{{
-				ID:               uuid.MustParse("33333333-3333-3333-3333-333333333333"),
-				RuleFieldName:    "first_name",
-				DatasetFieldName: "customer_first",
-				FieldSchema:      map[string]interface{}{"type": "String"},
-			}}
 			testutil.RespondJSON(w, http.StatusOK, detail)
 		})
+	if rev != nil {
+		registerRevisionDetails(mock, *rev)
+	}
+	if applied != nil {
+		fields := map[string]api.FieldMigrationInfo{}
+		for name, deleted := range applied {
+			isDeleted := deleted
+			fields[name] = api.FieldMigrationInfo{Current: &api.FieldDatabaseDetailDict{IsDeleted: &isDeleted}}
+		}
+		mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/1/migration-details",
+			func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, api.MigrationDetailResponse{DatasetID: 1, Fields: fields})
+			})
+	}
 
 	manifest := `
 apiVersion: qluster.ai/v1
@@ -897,61 +915,90 @@ metadata:
   id: ` + testTableRuleID + `
 spec:
   dataset_id: 1
-  produced_fields: []
-`
-	manifestPath := env.CreateFile("clear.yaml", manifest)
-	stdout, _, err := execDiff(t, manifestPath)
-	if err == nil {
-		t.Fatal("expected clearing live declarations to be refused")
+  produced_fields:` + producedFields
+	stdout, _, err := execDiff(t, env.CreateFile("produced.yaml", manifest))
+	if got := qerrors.GetExitCode(err); got != 1 {
+		t.Fatalf("exit code = %d (%v), want 1 (differences)", got, err)
 	}
-	if got := qerrors.GetExitCode(err); got != qerrors.ExitBadUsage {
-		t.Errorf("exit code = %d, want %d (the same refusal apply gives)", got, qerrors.ExitBadUsage)
+	return stdout
+}
+
+// The clear of an enabled rule's enrichment output is previewed with the body
+// apply sends and what it does: the column is soft-deleted and the rule
+// disabled.
+func TestDiffTableRule_ClearingAnEnabledEnrichmentOutputPreviewsItsEffects(t *testing.T) {
+	rev := enrichingRevisionResponse()
+	stdout := diffProducedFields(t, liveSplitNameDetail(api.DatasetRuleStateEnabled), &rev, map[string]bool{"customer_first": false}, " []\n")
+	if !strings.Contains(stdout, `"produced_fields":[]`) {
+		t.Errorf("merge patch body must carry the clear\n---\n%s", stdout)
 	}
-	if strings.Contains(stdout, `"produced_fields"`) {
-		t.Errorf("a refused manifest must not have its body previewed\n---\n%s", stdout)
+	for _, want := range []string{
+		"Produced columns:",
+		"soft-deleted : customer_first",
+		"rule         : disabled once the migration is applied",
+		"other rules  : every enabled rule whose mapping or row filter names a soft-deleted column is disabled",
+		"'qctl get alerts --table-id 1 --issue-type needs_review_migration' finds it",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("missing %q\n---\n%s", want, stdout)
+		}
+	}
+}
+
+// The clear of an output the revision corrects previews a refused promotion.
+func TestDiffTableRule_ClearingACorrectedOutputPreviewsTheRefusal(t *testing.T) {
+	rev := enrichingRevisionResponse()
+	rev.EnrichesColumns = nil
+	rev.CorrectsColumns = []string{"first_name"}
+	stdout := diffProducedFields(t, liveSplitNameDetail(api.DatasetRuleStateEnabled), &rev, map[string]bool{"customer_first": false}, " []\n")
+	if !strings.Contains(stdout, "rule         : promotion refused once the migration is applied") {
+		t.Errorf("missing the refused promotion\n---\n%s", stdout)
+	}
+}
+
+// A retype is previewed with the column it changes and no rule consequence.
+func TestDiffTableRule_RetypingAnOutputPreviewsTheColumn(t *testing.T) {
+	rev := enrichingRevisionResponse()
+	stdout := diffProducedFields(t, liveSplitNameDetail(api.DatasetRuleStateEnabled), &rev, nil, `
+    - rule_field_name: first_name
+      dataset_field_name: customer_first
+      field_schema:
+        type: Text
+`)
+	if !strings.Contains(stdout, "retyped      : customer_first") {
+		t.Errorf("missing the retyped column\n---\n%s", stdout)
+	}
+	if strings.Contains(stdout, "soft-deleted") || strings.Contains(stdout, "rule         :") {
+		t.Errorf("a retype hides nothing\n---\n%s", stdout)
 	}
 }
 
 // Diff reads the same live state and runs the same reconcile as apply. For a
 // paused rule it previews the [] sentinel apply will send to Atlas's direct
-// replacement path.
+// replacement path, with no candidate consequence and no revision fetch.
 func TestDiffTableRule_PausedRulePreviewsExplicitProducedFieldsClear(t *testing.T) {
-	env, mock := newDiffTestEnv(t)
-	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/dataset-rules/"+testTableRuleID,
-		func(w http.ResponseWriter, _ *http.Request) {
-			detail := sampleDetail()
-			detail.State = api.DatasetRuleStateDisabled
-			detail.ProducedFields = &[]api.ProducedFieldResponseSchema{{
-				ID:               uuid.MustParse("33333333-3333-3333-3333-333333333333"),
-				RuleFieldName:    "first_name",
-				DatasetFieldName: "customer_first",
-				FieldSchema:      map[string]interface{}{"type": "String"},
-			}}
-			testutil.RespondJSON(w, http.StatusOK, detail)
-		})
-
-	manifest := `
-apiVersion: qluster.ai/v1
-kind: TableRule
-metadata:
-  id: ` + testTableRuleID + `
-spec:
-  dataset_id: 1
-  produced_fields: []
-`
-	manifestPath := env.CreateFile("paused-clear.yaml", manifest)
-	stdout, _, err := execDiff(t, manifestPath)
-	if err == nil {
-		t.Fatal("clearing a paused rule's live declarations must be a difference")
-	}
-	if got := qerrors.GetExitCode(err); got != 1 {
-		t.Errorf("exit code = %d, want 1", got)
-	}
+	stdout := diffProducedFields(t, liveSplitNameDetail(api.DatasetRuleStateDisabled), nil, map[string]bool{"customer_first": false}, " []\n")
 	if !strings.Contains(stdout, `"produced_fields":[]`) {
 		t.Errorf("merge patch body must preserve the explicit clear\n---\n%s", stdout)
 	}
 	if !strings.Contains(stdout, "produced_fields  :") || !strings.Contains(stdout, "-> []") {
 		t.Errorf("field-level preview must show the declarations being cleared\n---\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "rule         : stays paused") || strings.Contains(stdout, "promotion") {
+		t.Errorf("a paused rule takes no candidate path\n---\n%s", stdout)
+	}
+}
+
+// A column outside the applied schema is previewed as removed from the draft
+// migration, with no rule consequence.
+func TestDiffTableRule_ClearingADraftOnlyColumnPreviewsItsRemoval(t *testing.T) {
+	rev := enrichingRevisionResponse()
+	stdout := diffProducedFields(t, liveSplitNameDetail(api.DatasetRuleStatePendingValidation), &rev, map[string]bool{}, " []\n")
+	if !strings.Contains(stdout, "removed      : customer_first from the table's draft migration") {
+		t.Errorf("missing the removal\n---\n%s", stdout)
+	}
+	if strings.Contains(stdout, "soft-deleted") || strings.Contains(stdout, "rule         :") {
+		t.Errorf("a draft-only column hides nothing\n---\n%s", stdout)
 	}
 }
 

@@ -153,6 +153,9 @@ func (c *Client) PrepareApply(accessToken string, manifest *CloudSourceManifest)
 	if manifest.Spec.SettingsModelID == nil {
 		return nil, fmt.Errorf("internal error: spec.settings_model_id was not resolved before apply")
 	}
+	if manifest.Spec.BusinessUnit != nil && manifest.Spec.BusinessUnitID == nil {
+		return nil, fmt.Errorf("internal error: spec.business_unit was not resolved before apply")
+	}
 
 	existing, live, err := c.getCloudSourceByName(accessToken, manifest.Spec.DatasetID, manifest.Metadata.Name)
 	if err != nil {

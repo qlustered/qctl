@@ -95,8 +95,10 @@ left as it is.
   `diff -f` shows `shipped_at: add column` — check it for typos.
 - `null` un-pins a column; editing one pins its whole definition.
 - Removing a column from the file does nothing. `is_deleted: true` deletes
-  it, alone in its block, and `is_deleted: false`, alone, restores it; the
-  file carries the line only for a deleted column. Any other edit of a
+  it, alone in its block, with a `spec.column_deletions.<column>` entry
+  giving a `reason` and a `future_files_policy` (`keep_out` or `ask`);
+  `is_deleted: false`, alone, restores it; the file carries the line only
+  for a deleted column. Any other edit of a
   deleted column, `null` included, exits 2: restore it in one apply and
   change it in the next. You cannot rename a column.
 - Writing needs `MIGRATION_EXECUTE` (ops, admin, agent).

@@ -76,7 +76,8 @@ func HandleHTTPErrorWithHeader(statusCode int, body []byte, header http.Header, 
 	return err
 }
 
-// buildHTTPError preserves the HTTP status and appends access advice.
+// buildHTTPError preserves the HTTP status and appends access advice. A 403
+// carrying CodeTokenReadOnly gets none.
 func buildHTTPError(statusCode int, body []byte, contextMsg string) error {
 	var err error
 	var code string
@@ -97,7 +98,7 @@ func buildHTTPError(statusCode int, body []byte, contextMsg string) error {
 
 	if (statusCode == http.StatusForbidden || statusCode == http.StatusNotFound) && !stateCodes[code] {
 		if statusCode == http.StatusForbidden && opError != nil {
-			if isTablePolicyRefusal(opError) {
+			if isTablePolicyRefusal(opError) || code == CodeTokenReadOnly {
 				return err
 			}
 			if note := tableViewOnlyNote(opError.Message); note != "" {

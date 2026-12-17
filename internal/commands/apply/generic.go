@@ -52,6 +52,7 @@ func documentOutput(cmd *cobra.Command) bool {
 // cannot disagree.
 var genericKinds = map[string]applyFunc{
 	"BackupSettings":          applyBackupSettings,
+	"BusinessUnit":            applyBusinessUnit,
 	"ChangeReviewPolicy":      applyChangeReviewPolicyYAML,
 	"CloudSource":             applyCloudSource,
 	"StandardField":           applyConcept,

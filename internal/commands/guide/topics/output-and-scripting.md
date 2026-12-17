@@ -115,7 +115,7 @@ Write only what the user asked for: preview first (`--dry-run`, `--check`,
     qctl diff -f table-rule.yaml
 
 It currently supports exactly these manifest kinds from
-`diff.diffKinds`: `CloudSource`, `Deliverable`, `LinkedTable`, `StandardField`, `Table`, `TableKind`, `TableRule`, `TableRuleTemplate`, `TableSchema`, `TableSeries`.
+`diff.diffKinds`: `BusinessUnit`, `CloudSource`, `Deliverable`, `LinkedTable`, `StandardField`, `Table`, `TableKind`, `TableRule`, `TableRuleTemplate`, `TableSchema`, `TableSeries`.
 `TableRule` only in patch mode (`metadata.id` set). It prints the changed
 fields and the exact request body `apply -f` would send or, for a kind apply
 writes in several requests, each request in order, and writes nothing.

@@ -271,3 +271,25 @@ func TestOnlyTheActionsListGetsTheActionCatalog(t *testing.T) {
 		}
 	}
 }
+
+// A column finding is in no action map, so without its mark it would print as
+// a bare value, alike an actionless type. Only issue_type marks it.
+func TestPrintFieldTextMarksTheColumnFindings(t *testing.T) {
+	finding := string(api.AlertTypeSeriesTotalsDiffer)
+	info := &schema.FieldInfo{Name: "issue_type", Enum: []string{finding, "ran_out_of_memory"}}
+	var buf bytes.Buffer
+	printFieldText(&buf, info, 0, decorationFor("alert", "issue_type"))
+	out := buf.String()
+	if want := "  - " + finding + " (column finding: get alerts never lists it, and the backend refuses every action on it)\n"; !strings.Contains(out, want) {
+		t.Errorf("want the finding line %q\n%s", want, out)
+	}
+	if !strings.Contains(out, "  - ran_out_of_memory\n") || strings.Contains(out, "ran_out_of_memory (column finding") {
+		t.Errorf("an actionless type that is not a finding prints unmarked\n%s", out)
+	}
+
+	buf.Reset()
+	printFieldText(&buf, info, 0, decorationFor("alert", "msg"))
+	if strings.Contains(buf.String(), "column finding") {
+		t.Errorf("only issue_type marks column findings\n%s", buf.String())
+	}
+}

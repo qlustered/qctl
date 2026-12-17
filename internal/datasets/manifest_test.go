@@ -105,7 +105,6 @@ func TestSettingsSchemaToSettingsModel_ConvertsGeneratedFieldShapes(t *testing.T
 	enableSmallInteger := true
 	ignoreNewFields := false
 	inferDatetime := true
-	nonStringNullable := false
 	percentToDecimal := true
 	stringNullable := false
 	trimStrings := true
@@ -144,7 +143,6 @@ func TestSettingsSchemaToSettingsModel_ConvertsGeneratedFieldShapes(t *testing.T
 		LimitFieldsInSignatureCalculationTo:          &limitSignatureTo,
 		MaxBoundaryElementLength:                     256,
 		MonetaryColumnsOverride:                      &monetaryOverrides,
-		NonStringFieldsAreAllNullable:                &nonStringNullable,
 		NullValues:                                   []string{"NULL"},
 		NullValuesPerColumn:                          &nullPerColumn,
 		PercentToDecimal:                             &percentToDecimal,
@@ -193,7 +191,6 @@ func TestSettingsSchemaToSettingsModel_ConvertsGeneratedFieldShapes(t *testing.T
 		LimitFieldsInSignatureCalculationTo:          &limitSignatureTo,
 		MaxBoundaryElementLength:                     intPtr(256),
 		MonetaryColumnsOverride:                      &monetaryOverrides,
-		NonStringFieldsAreAllNullable:                &nonStringNullable,
 		NullValues:                                   &[]string{"NULL"},
 		NullValuesPerColumn:                          &nullPerColumn,
 		PercentToDecimal:                             &percentToDecimal,

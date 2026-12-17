@@ -10,10 +10,18 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// rejectYAMLNullStringElements refuses a null element of a list of strings or
+// of structs, which yaml.v3 would drop from the decoded list.
 func rejectYAMLNullStringElements(node *yaml.Node, typ reflect.Type, path string) error {
 	return walkYAMLTypes(node, typ, path, false, func(node *yaml.Node, typ reflect.Type, path string, listElement bool) error {
-		if listElement && typ.Kind() == reflect.String && node.ShortTag() == "!!null" {
+		if !listElement || node.ShortTag() != "!!null" {
+			return nil
+		}
+		switch typ.Kind() {
+		case reflect.String:
 			return &ValidationError{Field: path, Message: `null element in string list; quote it (for example, "NULL") to use a literal string`}
+		case reflect.Struct:
+			return &ValidationError{Field: path, Message: "null element in a list of objects; write the object or remove the element"}
 		}
 		return nil
 	})

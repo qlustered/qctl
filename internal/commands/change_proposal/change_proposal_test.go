@@ -241,6 +241,7 @@ func TestProposeRefusalsCostNoRequest(t *testing.T) {
 	twoDocs := writeFile(t, mapValueDoc+"---\n"+mapValueDoc)
 	warningDoc := writeFile(t, strings.Replace(mapValueDoc, "AlertResolution", "WarningResolution", 1))
 	needsInput := writeFile(t, strings.Replace(mapValueDoc, "  new_value: \"1420\"\n", "", 1))
+	deleteNoIDs := writeFile(t, "apiVersion: qluster.ai/v1\nkind: AlertResolution\nmetadata:\n  id: \"9\"\nspec:\n  action: delete_row\n  ids: []\n")
 	for name, args := range map[string][]string{
 		"also with several documents": {"alert", "propose", "-f", twoDocs, "--also-alert", "10"},
 		"dry-run with draft":          {"alert", "propose", "9", "--dry-run", "--draft"},
@@ -249,6 +250,8 @@ func TestProposeRefusalsCostNoRequest(t *testing.T) {
 		"no action":                   {"alert", "propose", "9"},
 		"action needing input":        {"alert", "propose", "9", "--action", "map_value"},
 		"manifest missing a field":    {"alert", "propose", "-f", needsInput},
+		"delete_row without ids":      {"alert", "propose", "9", "--action", "delete_row"},
+		"delete_row manifest, no ids": {"alert", "propose", "-f", deleteNoIDs},
 		"retired WarningResolution":   {"alert", "propose", "-f", warningDoc},
 	} {
 		t.Run(name, func(t *testing.T) {

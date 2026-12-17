@@ -96,7 +96,7 @@ func TestApplyMigrationDeletedColumnRulesPreflight(t *testing.T) {
 				mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9", func(w http.ResponseWriter, _ *http.Request) {
 					sent = true
 					for _, want := range []string{
-						"builtin_check", "retires (deletes) this enabled builtin rule", "custom_check\\x1b[31m", "validation_problem blocker",
+						"builtin_check", "retires (deletes) this enabled builtin rule", "custom_check\\x1b[31m", "disables this custom rule",
 						"its row filter reads absent", "paused", "not enabled", "a table rule maps", "maps amount",
 					} {
 						if !strings.Contains(errOut.String(), want) {
@@ -176,7 +176,7 @@ func TestApplyMigrationRuleCheckUnavailableStillResolves(t *testing.T) {
 				t.Fatalf("exit = %d, sent = %v, err = %v, output = %s", code, sent, err, out)
 			}
 			if problem == "rule detail" {
-				if !strings.Contains(out, "Whether the rule is builtin could not be read") || !strings.Contains(out, "if this rule stays enabled with this filter") {
+				if !strings.Contains(out, "Whether the rule is builtin could not be read") || !strings.Contains(out, "it disables any other enabled\n    rule") {
 					t.Fatalf("missing conditional outcomes: %s", out)
 				}
 			} else if problem != "rule list" && slices.Contains(mock.Requests(), "GET "+migrationRulesPath) {

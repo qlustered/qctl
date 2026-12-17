@@ -342,3 +342,38 @@ func TestCopyTable_SeriesErrorsPreserveExitCodesAndFieldPaths(t *testing.T) {
 		})
 	}
 }
+
+// TestCopyTable_SeriesInAnotherDatabaseKeepsTheRefusal: the copy-options GET
+// checks no database, so the 409 add_table_to_series_async raises (atlas
+// cettings/cettings/controllers/dataset_copy.py) arrives on the POST, with its
+// names, its loc and the hint.
+func TestCopyTable_SeriesInAnotherDatabaseKeepsTheRefusal(t *testing.T) {
+	e := newCopyEnv(t)
+	e.postStatus = http.StatusConflict
+	msg := "Table **Monthly orders · 2026-Q4** is in another destination or database than the tables of series " +
+		"**Monthly orders**. The tables of a series share one database."
+	body, err := json.Marshal(map[string]any{"detail": map[string]any{
+		"msg": msg, "title": "Error", "severity": "error", "error_code": "SERIES_TABLE_IN_OTHER_DATABASE",
+		"error_id": "req-1", "loc": []string{"body", "series", "dataset_id"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.postBody = string(body)
+	_, _, err = runCopy(t, "--table-id", "42", "--series", copySeriesID, "--period-key", "2026-Q4",
+		"--destination-id", "9", "--yes")
+	if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+		t.Fatalf("exit = %d, want %d; error = %v", code, qerrors.ExitBadUsage, err)
+	}
+	for _, want := range []string{
+		"Table Monthly orders · 2026-Q4 is in another destination or database than the tables of series Monthly orders. " +
+			"The tables of a series share one database.\nField: series.dataset_id\n(Code: SERIES_TABLE_IN_OTHER_DATABASE, ID: req-1)\n" +
+			"Hint: A table joins a series only in the destination and database of its undeleted tables;",
+		"`qctl get table <table> -o yaml` shows a table's spec.destination_id and spec.database_name",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error lacks %q:\n%v", want, err)
+		}
+	}
+	e.assertRequests(t, copyTestGET, copyTestPOST)
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/commands/resolveexplain"
+	"github.com/qlustered/qctl/internal/datasets"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/output"
 	pkgmanifest "github.com/qlustered/qctl/internal/pkg/manifest"
@@ -21,6 +22,13 @@ import (
 
 // commentThreadIDFlag is the resolve flag that sends comment_thread_id.
 const commentThreadIDFlag = "comment-thread-id"
+
+// dropColumnsFlag and futureFilesPolicyFlag are the resolve flags that send
+// columns and future_files_policy.
+const (
+	dropColumnsFlag       = "drop-columns"
+	futureFilesPolicyFlag = "future-files-policy"
+)
 
 // resolveInput is the one place the flag matrix is decided, so every refusal
 // is spelled once and every arm downstream can assume a coherent combination.
@@ -44,6 +52,13 @@ type resolveInput struct {
 	set map[string]string
 	// reason is --reason, nil when it was not given.
 	reason *string
+	// columns is --drop-columns, de-duplicated in order; nil when it was not
+	// given.
+	columns []string
+	// futureFilesPolicy is --future-files-policy, nil when it was not given.
+	futureFilesPolicy *string
+	// rowFlags reports whether the command has the row flags.
+	rowFlags bool
 	// commentThreadID is --comment-thread-id, nil when it was not given or
 	// the command has no such flag.
 	commentThreadID *uuid.UUID
@@ -54,8 +69,8 @@ type resolveInput struct {
 	uploads bool
 }
 
-// valueFlag names the first of --row-id, --set and --reason given, "" when
-// none is.
+// valueFlag names the first of --row-id, --set, --reason, --drop-columns and
+// --future-files-policy given, "" when none is.
 func (in resolveInput) valueFlag() string {
 	switch {
 	case in.rowIDs != nil:
@@ -64,12 +79,16 @@ func (in resolveInput) valueFlag() string {
 		return "--set"
 	case in.reason != nil:
 		return "--reason"
+	case in.columns != nil:
+		return "--drop-columns"
+	case in.futureFilesPolicy != nil:
+		return "--future-files-policy"
 	}
 	return ""
 }
 
-// givenValueFlags lists the request field of each of --row-id, --set and
-// --reason given, in that order.
+// givenValueFlags lists the request field of each of --row-id, --set,
+// --reason, --drop-columns and --future-files-policy given, in that order.
 func (in resolveInput) givenValueFlags() []string {
 	var fields []string
 	if in.rowIDs != nil {
@@ -80,6 +99,12 @@ func (in resolveInput) givenValueFlags() []string {
 	}
 	if in.reason != nil {
 		fields = append(fields, "reason")
+	}
+	if in.columns != nil {
+		fields = append(fields, "columns")
+	}
+	if in.futureFilesPolicy != nil {
+		fields = append(fields, "future_files_policy")
 	}
 	return fields
 }
@@ -108,6 +133,8 @@ func (in resolveInput) spec() alerts.AlertResolutionSpec {
 	spec.IDs = in.rowIDs
 	spec.FieldNameToValue = in.set
 	spec.Reason = in.reason
+	spec.Columns = in.columns
+	spec.FutureFilesPolicy = in.futureFilesPolicy
 	spec.CommentThreadID = in.commentThreadID
 	return spec
 }
@@ -195,12 +222,14 @@ func (in *resolveInput) readValueFlags(cmd *cobra.Command) error {
 	return in.readRowFlags(cmd)
 }
 
-// readRowFlags reads --row-id, --set and --reason into in. A command that
-// does not register them reads none.
+// readRowFlags reads --row-id, --set, --reason, --drop-columns and
+// --future-files-policy into in. A command that does not register them reads
+// none.
 func (in *resolveInput) readRowFlags(cmd *cobra.Command) error {
 	if cmd.Flags().Lookup("row-id") == nil {
 		return nil
 	}
+	in.rowFlags = true
 	if cmd.Flags().Changed("row-id") {
 		ids, _ := cmd.Flags().GetIntSlice("row-id")
 		seen := make(map[int]bool, len(ids))
@@ -225,10 +254,38 @@ func (in *resolveInput) readRowFlags(cmd *cobra.Command) error {
 	}
 	if cmd.Flags().Changed("reason") {
 		reason, _ := cmd.Flags().GetString("reason")
+		if reason == "" && slices.Contains(api.AlertActionFields[in.action].Required, "reason") {
+			return qerrors.NewBadUsagef("--reason cannot be empty: action %q requires a reason", in.action)
+		}
 		if reason == "" {
 			return qerrors.NewBadUsage("--reason cannot be empty: omit it to record no reason")
 		}
 		in.reason = &reason
+	}
+	return in.readDropColumnsFlags(cmd)
+}
+
+// readDropColumnsFlags reads --drop-columns, de-duplicated in order, and
+// --future-files-policy into in.
+func (in *resolveInput) readDropColumnsFlags(cmd *cobra.Command) error {
+	if cmd.Flags().Changed(dropColumnsFlag) {
+		columns, _ := cmd.Flags().GetStringSlice(dropColumnsFlag)
+		if len(columns) == 0 {
+			return qerrors.NewBadUsage("--drop-columns names no column: give one or more")
+		}
+		in.columns = make([]string, 0, len(columns))
+		for _, column := range columns {
+			if !slices.Contains(in.columns, column) {
+				in.columns = append(in.columns, column)
+			}
+		}
+	}
+	if cmd.Flags().Changed(futureFilesPolicyFlag) {
+		policy, _ := cmd.Flags().GetString(futureFilesPolicyFlag)
+		if err := datasets.CheckFutureFilesPolicy("--"+futureFilesPolicyFlag, policy); err != nil {
+			return err
+		}
+		in.futureFilesPolicy = &policy
 	}
 	return nil
 }
@@ -257,6 +314,10 @@ func valueFlagField(flag string) string {
 		return "ids"
 	case "--set":
 		return "field_name_to_value"
+	case "--drop-columns":
+		return "columns"
+	case "--future-files-policy":
+		return "future_files_policy"
 	}
 	return "reason"
 }
@@ -364,7 +425,48 @@ func (in resolveInput) withAlertID(value string) (resolveInput, error) {
 		return in, qerrors.NewBadUsagef(
 			"%s chooses a table's key columns on apply_migration, and action %q takes no key choice", flag, in.action)
 	}
-	return in, in.checkValueFlagsRead()
+	if err := in.checkValueFlagsRead(); err != nil {
+		return in, err
+	}
+	if err := in.checkDeleteRowFlags(); err != nil {
+		return in, err
+	}
+	return in, in.checkDropColumnsFlags()
+}
+
+// checkDeleteRowFlags refuses, with exit 2, delete_row without --row-id on a
+// command with the row flags. --dry-run passes.
+func (in resolveInput) checkDeleteRowFlags() error {
+	if in.action != string(api.AlertActionDeleteRow) || in.dryRun || !in.rowFlags || len(in.rowIDs) > 0 {
+		return nil
+	}
+	return qerrors.NewBadUsagef("action %q needs --row-id, a quarantine row of the alert to delete:\n"+
+		"  qctl alert %s %d --action %s --row-id <id>\n"+
+		"or spec.ids in a manifest, which --dry-run writes:\n"+
+		"  qctl alert %s %d --action %s --dry-run > delete.yaml",
+		in.action, in.verb, in.alertID, in.action, in.verb, in.alertID, in.action)
+}
+
+// checkDropColumnsFlags refuses, with exit 2, drop_columns_no_longer_sent on
+// a command with the row flags when a flag for one of its required fields is
+// missing, or --reason is blank or longer than
+// datasets.ColumnDeletionReasonMaxLength characters. --dry-run passes.
+func (in resolveInput) checkDropColumnsFlags() error {
+	if in.action != string(api.AlertActionDropColumnsNoLongerSent) || in.dryRun || !in.rowFlags {
+		return nil
+	}
+	given := in.givenValueFlags()
+	for _, name := range api.AlertActionFields[in.action].Required {
+		if flag := alerts.FlagFor(api.IssueSeverityBlocker, alerts.VerbResolve, name); flag != "" && !slices.Contains(given, name) {
+			return qerrors.NewBadUsagef("action %q needs %s:\n  qctl alert %s %d --action %s%s",
+				in.action, flag, in.verb, in.alertID, in.action,
+				alerts.RequiredFlagArgs(api.IssueSeverityBlocker, alerts.VerbResolve, in.action))
+		}
+	}
+	if in.reason != nil {
+		return alerts.CheckDropReason("--reason", *in.reason)
+	}
+	return nil
 }
 
 // checkCommentFlags refuses, with exit 2, a --comment the action does not
@@ -427,11 +529,11 @@ func rowFlagFor(field string) string {
 }
 
 // checkRowFlags refuses, with exit 2, a --row-id, --set or --reason whose
-// field the fetched alert's own field contract does not read, then on a
-// warning a field of the action that one of them supplies and none was given
-// for.
+// field alerts.FieldsFor(alert, action) does not read, then on a warning a
+// required field or one-of group of the action that one of them supplies and
+// none was given for.
 func (in resolveInput) checkRowFlags(alert *alerts.AlertFull) error {
-	fields := api.ActionFieldsFor(alert.Severity, in.action)
+	fields := alerts.FieldsFor(alert, in.action)
 	given := in.givenValueFlags()
 	for _, field := range given {
 		if !fields.Accepts(field) {
@@ -446,6 +548,13 @@ func (in resolveInput) checkRowFlags(alert *alerts.AlertFull) error {
 		flag := alerts.FlagFor(alert.Severity, alerts.VerbResolve, name)
 		if flag != "" && !slices.Contains(given, name) {
 			return qerrors.NewBadUsagef("action %q needs %s:\n  %s", in.action, flag, alerts.FlagForm(alert, in.action))
+		}
+	}
+	for _, group := range fields.OneOf {
+		name := alerts.GroupFlagField(alert.Severity, alerts.VerbResolve, group)
+		if name != "" && !slices.ContainsFunc(group, func(member string) bool { return slices.Contains(given, member) }) {
+			return qerrors.NewBadUsagef("action %q needs %s:\n  %s", in.action,
+				alerts.FlagFor(alert.Severity, alerts.VerbResolve, name), alerts.FlagForm(alert, in.action))
 		}
 	}
 	return nil
@@ -495,7 +604,7 @@ func runResolveFile(cmd *cobra.Command, path string) error {
 
 // applyResolutionDocument runs one document end to end: parse, envelope check,
 // contract check, the alert's own action list, the prompt, and the call. It
-// returns the outcome line and the result document.
+// returns the outcome and the result document.
 func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, client *alerts.Client, doc []byte) (string, resolvedAlert, error) {
 	res, err := alerts.ParseResolution(doc)
 	if err != nil {
@@ -546,7 +655,7 @@ func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 
 	response, err := client.Resolve(token, alertID, res.Spec.ToRequest())
 	if err != nil {
-		return "", resolvedAlert{}, resolveexplain.Alert(ctx, err, alert, res.Spec.Action)
+		return "", resolvedAlert{}, resolveexplain.Alert(ctx, res.Spec.LocateError(err), alert, res.Spec.Action)
 	}
 	staged := resolveexplain.Staged(ctx, alert.DatasetID, response.DatasetRuleSuggestionID)
 	after, readErr := client.GetAlert(token, alertID)
@@ -556,7 +665,19 @@ func applyResolutionDocument(cmd *cobra.Command, ctx *cmdutil.CommandContext, cl
 		report := staged.Report("alert", alertID, readErr == nil && isResolved(after), readErr, rerun)
 		return strings.TrimRight(report, "\n"), result, nil
 	}
-	return outcomeLine(alertID, res.Spec, after, readErr), result, nil
+	return documentOutcome(alertID, res.Spec, alert.DatasetID, isResolved(alert), after, readErr), result, nil
+}
+
+// documentOutcome is the outcome outcomeLine gives followed by
+// droppedColumnsReport when the re-read succeeded.
+func documentOutcome(alertID int, spec alerts.AlertResolutionSpec, datasetID int, wasResolved bool, after *alerts.AlertFull,
+	readErr error,
+) string {
+	line := outcomeLine(alertID, spec, wasResolved, after, readErr)
+	if readErr == nil {
+		line += strings.TrimRight(droppedColumnsReport(after, spec.Action, datasetID), "\n")
+	}
+	return line
 }
 
 // validateDocumentSpec checks the spec of a document naming alert alertID
@@ -574,17 +695,21 @@ func validateDocumentSpec(cmd *cobra.Command, alertID int, spec *alerts.AlertRes
 	return nil
 }
 
-// outcomeLine is the one-line outcome of spec sent to alert alertID, from the
-// re-read after it and that read's error.
-func outcomeLine(alertID int, spec alerts.AlertResolutionSpec, after *alerts.AlertFull, readErr error) string {
+// outcomeLine is the outcome of spec sent to alert alertID, from whether the
+// alert was resolved before it, the re-read after it and that read's error.
+func outcomeLine(alertID int, spec alerts.AlertResolutionSpec, wasResolved bool, after *alerts.AlertFull, readErr error) string {
 	description := resolutionDescription(spec.Action)
 	switch {
 	case readErr != nil:
 		return fmt.Sprintf("alert %d — %s sent", alertID, description)
+	case wasResolved && isResolved(after):
+		return alreadyResolvedLine(alertID, description)
 	case after.Resolved != nil && *after.Resolved:
 		return fmt.Sprintf("alert %d resolved — %s", alertID, description)
 	case spec.StoredItemID != nil:
 		return fmt.Sprintf("alert %d — %s accepted for file %d; %s", alertID, description, *spec.StoredItemID, oneFileStillOpen)
+	case spec.Action == string(api.AlertActionDeleteRow):
+		return strings.TrimRight(deleteRowStillOpen(after), "\n")
 	default:
 		return fmt.Sprintf("alert %d — %s accepted, but the alert is still unresolved", alertID, description)
 	}

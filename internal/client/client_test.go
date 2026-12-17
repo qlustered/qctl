@@ -747,3 +747,67 @@ func TestLoggingTransportLeavesTheResponseBodyItselfUntouched(t *testing.T) {
 		t.Errorf("response body was modified: got %q, want %q", got, body)
 	}
 }
+
+// A key named in LogOmitFields is masked in every logged body and in a
+// redacted URL's query, wherever the secret fields are masked, and a client
+// that names none logs that key as before.
+func TestLoggingTransportMasksTheOmittedFields(t *testing.T) {
+	const body = `{"statements":[{"id":"a","statement":"SELECT secret_column FROM t","outcome":"ok"}],"next_before_id":null}`
+	const target = "http://example.com/api/test?statement=query_column&limit=5"
+	for _, verbosity := range []int{VerbosityStructured, VerbosityCurlRedacted, VerbosityCurlFull} {
+		for _, status := range []int{http.StatusOK, http.StatusForbidden} {
+			req, _ := http.NewRequest(http.MethodGet, target, nil)
+			var masked, plain strings.Builder
+			for _, tc := range []struct {
+				omit []string
+				out  *strings.Builder
+			}{{[]string{"statement"}, &masked}, {nil, &plain}} {
+				transport := &loggingTransport{
+					verbosity: verbosity, omit: tc.omit,
+					base: &stubTransport{statusCode: status, body: body},
+				}
+				resp, err := transport.RoundTrip(req.WithContext(WithDiagnosticWriter(req.Context(), tc.out)))
+				if err != nil {
+					t.Fatalf("RoundTrip: %v", err)
+				}
+				got, _ := io.ReadAll(resp.Body)
+				if string(got) != body {
+					t.Errorf("verbosity %d: the caller's body was changed: %q", verbosity, got)
+				}
+			}
+			logsBody := verbosity == VerbosityStructured || status >= 400
+			if strings.Contains(masked.String(), "secret_column") {
+				t.Errorf("verbosity %d status %d logged the omitted body field: %q", verbosity, status, masked.String())
+			}
+			if logsBody && !strings.Contains(masked.String(), `"statement":"***"`) {
+				t.Errorf("verbosity %d status %d: want the body field masked, got %q", verbosity, status, masked.String())
+			}
+			if logsBody && !strings.Contains(plain.String(), "secret_column") {
+				t.Errorf("verbosity %d status %d: a client omitting nothing lost the body field: %q", verbosity, status, plain.String())
+			}
+			// -v 9 prints the URL as sent, secret fields included.
+			if wantClear := verbosity == VerbosityCurlFull; strings.Contains(masked.String(), "query_column") != wantClear {
+				t.Errorf("verbosity %d status %d: query parameter in clear = %v, want %v: %q",
+					verbosity, status, !wantClear, wantClear, masked.String())
+			}
+			if !strings.Contains(plain.String(), "query_column") || !strings.Contains(masked.String(), "limit=5") {
+				t.Errorf("verbosity %d status %d: only the named query parameter should be masked: %q / %q",
+					verbosity, status, masked.String(), plain.String())
+			}
+		}
+	}
+}
+
+func TestNewPassesLogOmitFieldsToTheLoggingTransport(t *testing.T) {
+	c, err := New(Config{BaseURL: "http://example.com", Verbosity: VerbosityStructured, LogOmitFields: []string{"statement"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logging, ok := c.errorCapture.base.(*bearerTransport).base.(*loggingTransport)
+	if !ok {
+		t.Fatalf("unexpected transport chain under %T", c.errorCapture.base)
+	}
+	if len(logging.omit) != 1 || logging.omit[0] != "statement" {
+		t.Errorf("loggingTransport.omit = %v, want [statement]", logging.omit)
+	}
+}

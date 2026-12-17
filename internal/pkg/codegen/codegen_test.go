@@ -89,6 +89,20 @@ func TestImportsAliasesAPackageNameTwoPathsShare(t *testing.T) {
 	}
 }
 
+func TestGoTypeRendersALocalTypeUnqualified(t *testing.T) {
+	im := codegen.Imports{Local: map[reflect.Type]string{reflect.TypeFor[api.HeaderCell](): "HeaderCell"}}
+	got, err := im.GoType(reflect.TypeFor[*[]api.HeaderCell]())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "*[]HeaderCell" {
+		t.Errorf("GoType = %q, want %q", got, "*[]HeaderCell")
+	}
+	if decl := im.Decl(); decl != "" {
+		t.Errorf("Decl() = %q, want no import for a local type", decl)
+	}
+}
+
 // unexported is a named type the generated file could not name.
 type unexported string
 

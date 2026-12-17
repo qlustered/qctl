@@ -1,6 +1,7 @@
 package explain
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -217,7 +218,7 @@ var tableRuleManifestSchema = &schema.SchemaInfo{
 				},
 				{
 					Name: "produced_fields", Type: "array",
-					Description: "Table columns this rule writes -- what makes an enrichment or correcting rule attachable at all: the backend requires each output field the mapping has to bind (all of them bar the revision's optional_columns) to be either bound to an existing column, by column_mapping or the server's binding of the fields left out, or declared here; one bound by neither exits 2 and creates nothing. Declaring any makes the new rule land in pending_validation. Once validation passes, existing matching predecessor columns let an upgrade enable directly; new columns need a draft migration applied first. In patch mode the key ADDS an output column, validated as a revalidation candidate before it reaches the live rule; omitting it leaves the rule's declarations alone. Dropping one (an empty list included) or retyping one without adding a column is refused with exit 2: a drop of an active column read by a linked table gets a 409 at PATCH time; otherwise the candidate can pass its dry run but fail promotion.",
+					Description: "Table columns this rule writes -- what makes an enrichment or correcting rule attachable at all: the backend requires each output field the mapping has to bind (all of them bar the revision's optional_columns) to be either bound to an existing column, by column_mapping or the server's binding of the fields left out, or declared here; one bound by neither exits 2 and creates nothing. Declaring any makes the new rule land in pending_validation. Once validation passes, existing matching predecessor columns let an upgrade enable directly; new columns need a draft migration applied first. In patch mode the key replaces the rule's declaration set, an empty list included; omitting it leaves the set alone. Except on a paused rule, the change is validated as a revalidation candidate before it reaches the live rule. A column the set stops declaring is soft-deleted, and one it retypes is altered, when the table's draft migration is applied; a column only that draft adds is taken out of it instead. Apply's confirmation, or under --yes the lines after its outcome, and `qctl diff -f` say whether that disables the rule or refuses the candidate's promotion. Dropping a column a linked table reads gets a 409.",
 					Items:       &schema.FieldInfo{Type: "object", Properties: producedFieldItemFields},
 					Properties:  producedFieldItemFields,
 				},
@@ -313,7 +314,8 @@ var changeReviewPolicyManifestSchema = &schema.SchemaInfo{
 	Name: "ChangeReviewPolicy",
 	Description: "Manifest for `qctl apply -f`. A whitelist of the roles that may resolve directly, " +
 		"propose, and approve each governed operation key; while a policy is in force, a key it does not " +
-		"list is denied to every role. Omit spec.dataset_id for the organization policy. " +
+		"list is denied to every role, except an alert_resolve key of the delete_row action, which follows " +
+		"the policy's rows_delete rows entry. Omit spec.dataset_id for the organization policy. " +
 		"Start from `qctl get change-review-policy --template`.",
 	Type:     "object",
 	Required: []string{"apiVersion", "kind", "spec"},
@@ -344,7 +346,7 @@ var changeReviewPolicyManifestSchema = &schema.SchemaInfo{
 				{Name: "policy_id", Type: "string", Format: "uuid", Description: "The stored policy shown."},
 				{Name: "organization_policy_id", Type: "string", Format: "uuid", Description: "On a table's effective policy: the organization policy, if any."},
 				{Name: "dataset_policy_id", Type: "string", Format: "uuid", Description: "On a table's effective policy: the table override, if any."},
-				{Name: "uncovered", Type: "object", Description: "On a table's effective policy: per operation, the registered keys the policy does not list, which no role may resolve, propose or approve."},
+				{Name: "uncovered", Type: "object", Description: "On a table's effective policy: per operation, the registered keys the policy does not list. No role may resolve, propose or approve one, except an alert_resolve key of the delete_row action, which follows the rows_delete rows entry."},
 			},
 		},
 	},
@@ -407,7 +409,7 @@ var tableSchemaColumnFields = []schema.FieldInfo{
 	{Name: "is_nullable", Type: "boolean", Description: "Whether the column accepts nulls. A column being ADDED is always added nullable, and the server refuses a stated false on one, so qctl rejects it before sending."},
 	{Name: "indexed", Type: "boolean", Description: "Whether to build a database index on the column. The backend always indexes Date, DateTime, UUID, SmallIntArray, IntArray, BigIntArray and UUIDArray columns and overwrites a stated false, so qctl rejects `indexed: false` on those types."},
 	{Name: "trgm_indexed", Type: "boolean", Description: "Set by the backend from the type, whatever the block says: true for String, Text, Array, Json, Jsonb and every numeric type, and absent for the rest. qctl rejects a stated value that disagrees -- false on a type that gets one, any value on a type that gets none -- because the backend would store its own and the line would show as a change on every diff. `get -o yaml` emits the flag, so a block retyped from a type that gets one can carry a `trgm_indexed: true` that has to be removed."},
-	{Name: "is_deleted", Type: "boolean", Description: "A mode switch, not a property: stop ingesting this column (true) or resume (false). The backend applies it alone, discards every other property in the same block, and forces is_nullable true whichever value it takes -- so qctl rejects a block that sets it alongside another change. It also edits settings_model.ignore_column_names. `get -o yaml` states it only on a deleted column, as true. On a deleted column, removing the line changes nothing, and a block without it that changes anything, or `<column>: null`, exits 2 before anything is sent, since the backend would reject the whole request: restore first with a block whose only change is `is_deleted: false`, then edit in a second apply. On a column the schema does not have -- one this manifest would ADD -- either value is rejected: there is nothing to delete."},
+	{Name: "is_deleted", Type: "boolean", Description: "A mode switch, not a property: stop ingesting this column (true) or resume (false). The backend applies it alone, discards every other property in the same block, and forces is_nullable true whichever value it takes -- so qctl rejects a block that sets it alongside another change. It also edits settings_model.ignore_column_names. `get -o yaml` states it only on a deleted column, as true. On a deleted column, removing the line changes nothing, and a block without it that changes anything, or `<column>: null`, exits 2 before anything is sent, since the backend would reject the whole request: restore first with a block whose only change is `is_deleted: false`, then edit in a second apply. On a column the schema does not have -- one this manifest would ADD -- either value is rejected: there is nothing to delete. A true that deletes a column takes its decision from spec.column_deletions.<column>."},
 	{Name: "is_dollar", Type: "boolean", Description: "Show the column as money, e.g. $1,234.56; values are stored as dollars, unscaled. Rejected together with is_percent: the backend would show such a column as currency while its cleaner divides loaded values by 100 as a percent."},
 	{Name: "is_percent", Type: "boolean", Description: "Percentages: a loaded 12.5 or 12.5% is stored as the fraction 0.125 and shown as 12.50%. Rejected together with is_dollar."},
 	{Name: "display_decimals", Type: "integer", Description: "Places a numeric column is shown rounded to, 0 to 16383; unset is the default -- 2 for money and percent, none for a plain number. An omitted line keeps the column's current value, and `display_decimals: null` -- the one property here that takes a null of its own -- puts it back to the default. Search, the CSV download and `qctl get data` all round the stored value to it. Changing it rescales nothing stored."},
@@ -439,6 +441,27 @@ var tableSchemaFieldsField = schema.FieldInfo{
 	},
 }
 
+// tableSchemaColumnDeletionFields is one spec.column_deletions entry, declared
+// once and rendered nested and dotted, as tableSchemaColumnFields is.
+var tableSchemaColumnDeletionFields = []schema.FieldInfo{
+	{Name: "reason", Type: "string", Required: true, Description: "Why the column is deleted: not blank, at most 4000 characters. Otherwise apply and diff exit 2 before sending. The server strips it and keeps it with the column's deletion record."},
+	{Name: "future_files_policy", Type: "string", Required: true, Enum: api.EnumValues[api.FutureFilesPolicy](), Description: "keep_out: copies of this table load a later file without the column; ask: they hold one with data in it for a decision. A copy is a new period, a recreate or a user copy. There is no default."},
+}
+
+// tableSchemaColumnDeletionsField is spec.column_deletions: the decision map,
+// carrying one entry as a nested <column> node.
+var tableSchemaColumnDeletionsField = schema.FieldInfo{
+	Name: "column_deletions", Type: "object",
+	Description: "Column name -> why it is deleted and what copies do with later files. Each column spec.fields deletes with `is_deleted: true` needs one unless the schema or the table's stored schema overrides already delete it, or it is a key column, whose delete the server refuses first; apply and diff exit 2 before sending, naming every other column without one. An entry for a column whose block does not state `is_deleted: true` exits 2 too. An entry for a column already deleted is not sent, and apply prints a Note saying so, as diff does when it has other differences to show. `get table-schema -o yaml` never emits it.",
+	Properties: []schema.FieldInfo{
+		{
+			Name: "<column>", Type: "object",
+			Description: "The decision for one deleted column, keyed by the same name as its spec.fields block.",
+			Properties:  tableSchemaColumnDeletionFields,
+		},
+	},
+}
+
 // tableSchemaManifestSchema documents `kind: TableSchema` offline. Static, and
 // deliberately so: it works with no API reachable and it matches the fields
 // `qctl apply -f` actually parses, apart from the output-only status block.
@@ -447,7 +470,7 @@ var tableSchemaManifestSchema = &schema.SchemaInfo{
 	Description: "Manifest for `qctl apply -f`. Changes the column definitions of a table's " +
 		"schema: type, size, nullability, indexing and the monetary/percent flags. Round-trips " +
 		"from `qctl get table-schema <table> -o yaml`; preview with `qctl diff -f`. " +
-		"A column name the schema does not have is added; it cannot drop or rename one -- naming a column something else adds a second column and leaves the first untouched. " +
+		"A column name the schema does not have is added; `is_deleted: true` deletes one, with its decision in spec.column_deletions; it cannot rename one -- naming a column something else adds a second column and leaves the first untouched. " +
 		"Writing needs the MIGRATION_EXECUTE permission (ops, admin and agent roles only). " +
 		"See also: qctl guide inspect-schema.",
 	Type:     "object",
@@ -465,9 +488,11 @@ var tableSchemaManifestSchema = &schema.SchemaInfo{
 		},
 		{
 			Name: "spec", Type: "object", Required: true,
-			Properties: append(
+			Properties: slices.Concat(
 				[]schema.FieldInfo{tableSchemaFieldsField},
-				dottedColumnFields("fields.<column>.", tableSchemaColumnFields)...,
+				dottedColumnFields("fields.<column>.", tableSchemaColumnFields),
+				[]schema.FieldInfo{tableSchemaColumnDeletionsField},
+				dottedColumnFields("column_deletions.<column>.", tableSchemaColumnDeletionFields),
 			),
 		},
 		{

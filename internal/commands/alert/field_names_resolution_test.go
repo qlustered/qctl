@@ -2,8 +2,10 @@ package alert
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -199,5 +201,113 @@ func TestFieldNamesResolutionRefusesAScopeTheAlertDoesNotOpen(t *testing.T) {
 	_, err := runAlertCommand(t, "alert", "resolve", "-f", writeManifest(t, manifest))
 	if err == nil || qerrors.GetExitCode(err) != qerrors.ExitBadUsage || !strings.Contains(err.Error(), "data_source_model, stored_item") {
 		t.Fatalf("error = %v, want exit 2 naming the open scopes", err)
+	}
+}
+
+// headerDropManifest drops two headers of alert 9: Notes with a reason and Junk
+// Col without one.
+const headerDropManifest = `apiVersion: qluster.ai/v1
+kind: AlertResolution
+metadata:
+  id: 9
+spec:
+  field_names_resolution:
+    - incoming_field_name: Customer Name
+      field_name: customer_name
+      operation: map
+      scope: data_source_model
+    - incoming_field_name: Notes
+      field_name: ""
+      operation: delete
+      scope: data_source_model
+      reason: free-text notes the table does not keep
+    - incoming_field_name: Junk Col
+      field_name: ""
+      operation: delete
+      scope: stored_item
+`
+
+func TestResolveFileSendsEachDropReasonOnItsEntry(t *testing.T) {
+	mock := newAlertTestEnv(t)
+	registerResolvingGetAlert(mock, fieldNamesAlert(api.AlertTypeUnexpectedFieldName))
+	posts := 0
+	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9", func(w http.ResponseWriter, r *http.Request) {
+		posts++
+		var sent struct {
+			FieldNamesResolution []map[string]any `json:"field_names_resolution"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+			t.Fatal(err)
+		}
+		var reasons []any
+		for _, entry := range sent.FieldNamesResolution {
+			reason, present := entry["reason"]
+			if !present {
+				t.Errorf("entry %v carries no reason key", entry)
+			}
+			reasons = append(reasons, reason)
+		}
+		if want := []any{nil, "free-text notes the table does not keep", nil}; !reflect.DeepEqual(reasons, want) {
+			t.Errorf("reasons = %#v, want %#v", reasons, want)
+		}
+		okResolve(w, r)
+	})
+	if out, err := runAlertCommand(t, "alert", "resolve", "-f", writeManifest(t, headerDropManifest)); err != nil || posts != 1 {
+		t.Fatalf("resolve: %v, posts: %d\n%s", err, posts, out)
+	}
+}
+
+// The server's refusal of a drop without a reason names the manifest entry
+// and its header, and exits 2.
+func TestResolveFileLocatesAMissingDropReason(t *testing.T) {
+	mock := newAlertTestEnv(t)
+	registerGetAlert(mock, fieldNamesAlert(api.AlertTypeUnexpectedFieldName))
+	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusUnprocessableEntity, map[string]any{"detail": map[string]any{
+			"msg": "A reason is required to drop **Junk Col**.", "error_code": "ERR_VALIDATION",
+			"loc": []string{"body", "field_names_resolution", "2", "reason"},
+		}})
+	})
+	_, err := runAlertCommand(t, "alert", "resolve", "-f", writeManifest(t, headerDropManifest))
+	if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+		t.Fatalf("exit = %d, want %d (err: %v)", code, qerrors.ExitBadUsage, err)
+	}
+	for _, want := range []string{
+		`spec.field_names_resolution[2] (incoming_field_name "Junk Col"): A reason is required to drop Junk Col.`,
+		"\nField: reason\n",
+		"Set reason on that entry: why the column is dropped.",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error missing %q:\n%v", want, err)
+		}
+	}
+}
+
+func TestResolveFileRefusesAReasonOnAnEntryThatDropsNothing(t *testing.T) {
+	mock := newAlertTestEnv(t)
+	registerGetAlert(mock, fieldNamesAlert(api.AlertTypeUnexpectedFieldName))
+	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9", func(http.ResponseWriter, *http.Request) {
+		t.Error("a reason on a map must not POST")
+	})
+	manifest := strings.Replace(headerDropManifest, "      scope: data_source_model\n", "      scope: data_source_model\n      reason: renamed upstream\n", 1)
+	for _, verb := range []string{"resolve", "propose"} {
+		_, err := runAlertCommand(t, "alert", verb, "-f", writeManifest(t, manifest))
+		if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage || !strings.Contains(fmt.Sprint(err), "spec.field_names_resolution[0].reason") {
+			t.Fatalf("%s: exit = %d, want %d naming the entry (err: %v)", verb, code, qerrors.ExitBadUsage, err)
+		}
+	}
+}
+
+func TestFieldNamesDryRunAsksForADropReason(t *testing.T) {
+	mock := newAlertTestEnv(t)
+	registerGetAlert(mock, fieldNamesAlert(api.AlertTypeUnexpectedFieldName))
+	for _, verb := range []string{"resolve", "propose"} {
+		out, err := runAlertCommand(t, "alert", verb, "9", "--dry-run")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, "set reason: why the column is dropped") || !strings.Contains(out, "      # reason: \"\"\n") {
+			t.Errorf("%s template = %s", verb, out)
+		}
 	}
 }

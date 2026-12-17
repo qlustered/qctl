@@ -37,6 +37,7 @@ func paginatedCommands() []paginatedCommand {
 		{name: "history", build: NewHistoryCommand},
 		{name: "orgs", build: NewOrgsCommand},
 		{name: "table-kinds", build: NewTableKindsCommand},
+		{name: "business-units", build: NewBusinessUnitsCommand},
 		{name: "standard-fields", build: NewStandardFieldsCommand},
 		{name: "deliverables", build: NewDeliverablesCommand},
 		{name: "deliverable-runs", build: NewDeliverableRunsCommand, args: []string{"monthly-bordereau"}},

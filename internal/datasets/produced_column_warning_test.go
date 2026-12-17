@@ -174,6 +174,8 @@ func TestFormatProducedColumnWarning(t *testing.T) {
 		"409",
 		"moves a pending_validation rule to validation_failed",
 		"does not read args",
+		"a builtin rule is retired (deleted)",
+		"any other rule is disabled with its\n  configuration kept",
 		"`qctl describe table-rule <rule-id> --table-id 7`",
 	} {
 		if !strings.Contains(out, want) {
@@ -182,5 +184,31 @@ func TestFormatProducedColumnWarning(t *testing.T) {
 	}
 	if strings.Contains(out, "\x1b") {
 		t.Errorf("a raw ESC reached the terminal: %q", out)
+	}
+}
+
+// A retype and a delete each get only their own consequences: a delete is no
+// enable-check failure on an enabled rule, and a retype takes no rule out of
+// service.
+func TestFormatProducedColumnWarning_RetypeAndDeleteAreSeparate(t *testing.T) {
+	retype := FormatProducedColumnWarning([]ProducedColumnEdit{{Field: "premium", RuleID: producerID, Props: []string{"type"}}}, nil, 7)
+	deleted := FormatProducedColumnWarning([]ProducedColumnEdit{{Field: "premium", RuleID: producerID, Props: []string{"is_deleted"}}}, nil, 7)
+	const (
+		enableCheck  = "fails the\n  rule's enable check"
+		outOfService = "takes its enabled producing rule out of\n  service"
+	)
+	if !strings.Contains(retype, enableCheck) || strings.Contains(retype, outOfService) {
+		t.Errorf("retype warning:\n%s", retype)
+	}
+	if !strings.Contains(deleted, outOfService) || strings.Contains(deleted, enableCheck) {
+		t.Errorf("delete warning:\n%s", deleted)
+	}
+	for _, want := range []string{"When the migration applies", "enabling it is refused (409) while the column stays deleted", "A pending_validation producing rule moves to validation_failed"} {
+		if !strings.Contains(deleted, want) {
+			t.Errorf("delete warning lacks %q:\n%s", want, deleted)
+		}
+	}
+	if strings.Contains(deleted, "has changes") {
+		t.Errorf("delete warning still says changes are refused rather than the rule taken out of service:\n%s", deleted)
 	}
 }

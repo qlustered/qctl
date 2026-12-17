@@ -96,7 +96,8 @@ func parseManagedList(t *testing.T, long string) (names, aliases []string) {
 	return names, aliases
 }
 
-// The Long must advertise exactly the catalog's apply-managed set. Compared as
+// The Long must advertise exactly the catalog's apply-managed set, less the
+// resources create has a subcommand of its own for. Compared as
 // an exact set, not by substring containment, for the reason
 // TestApplyLongListsValidKinds spells out: `rule` is a substring of
 // `rule-review-policy` and `table` of `table-rule`, so a dropped row would be
@@ -108,7 +109,7 @@ func TestCreateLongListsApplyManagedResources(t *testing.T) {
 	}
 	var want []string
 	for _, r := range all {
-		if r.Class == catalog.ClassApply {
+		if r.Class == catalog.ClassApply && !slices.Contains(r.Verbs, "create") {
 			want = append(want, r.Name)
 		}
 	}
@@ -228,11 +229,25 @@ func TestCreateBareNamesItsSubcommands(t *testing.T) {
 	if got := qerrors.GetExitCode(err); got != qerrors.ExitBadUsage {
 		t.Errorf("exit code = %d, want %d (ExitBadUsage)", got, qerrors.ExitBadUsage)
 	}
-	if want := "qctl create needs a subcommand: composite-dry-run-job, deliverable-run, dry-run-job\n\n" +
+	if want := "qctl create needs a subcommand: business-unit, composite-dry-run-job, deliverable-run, dry-run-job\n\n" +
 		"Most resources are created from a manifest: qctl apply -f <file.yaml> --yes"; err.Error() != want {
 		t.Errorf("message = %q, want %q", err.Error(), want)
 	}
 	if out != "" {
 		t.Errorf("bare qctl create printed:\n%s", out)
+	}
+}
+
+// Arity and the required --name are checked by cobra, which the real root
+// maps to exit 2.
+func TestCreateBusinessUnitArityAndRequiredNameExit2(t *testing.T) {
+	for _, args := range [][]string{
+		{"create", "business-unit", "MAR"},
+		{"create", "business-unit", "MAR", "AVI", "--name", "Marine"},
+	} {
+		_, err := run(t, args...)
+		if got := qerrors.GetExitCode(err); got != qerrors.ExitBadUsage {
+			t.Errorf("%v: exit = %d, want %d (err = %v)", args, got, qerrors.ExitBadUsage, err)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -34,6 +35,26 @@ type EnvelopeMetadata struct {
 	Metadata `yaml:",inline"`
 	// InstanceName is a TableRule's metadata.instance_name.
 	InstanceName *string `yaml:"instance_name,omitempty" json:"instance_name,omitempty"`
+	// Code is a BusinessUnit's metadata.code.
+	Code string `yaml:"code,omitempty" json:"code,omitempty"`
+}
+
+// Ref returns metadata.name, falling back to metadata.id, metadata.slug, then
+// metadata.code.
+func (m EnvelopeMetadata) Ref() string {
+	return cmp.Or(m.Name, m.ID, m.Slug, m.Code)
+}
+
+// instanceNameMetadata is the metadata block of a kind in kindsWithInstanceName.
+type instanceNameMetadata struct {
+	Metadata     `yaml:",inline"`
+	InstanceName *string `yaml:"instance_name,omitempty" json:"instance_name,omitempty"`
+}
+
+// codeMetadata is the metadata block of a kind in kindsWithCodeIdentity.
+type codeMetadata struct {
+	Metadata `yaml:",inline"`
+	Code     string `yaml:"code,omitempty" json:"code,omitempty"`
 }
 
 // Manifest is the universal wrapper for all resources
@@ -348,13 +369,11 @@ func LoadBytes(data []byte) (*Manifest, error) {
 	if err := StrictUnmarshal(data, &manifest); err != nil {
 		return nil, err
 	}
-	// The kind is known only once the document is decoded. Any other kind is
-	// decoded again without instance_name, so it is refused there exactly as
-	// an unknown key is.
-	if !kindsWithInstanceName[manifest.Kind] {
-		if err := StrictUnmarshal(data, &envelope[Metadata]{}); err != nil {
-			return nil, err
-		}
+	// The kind is known only once the document is decoded. The document is
+	// decoded again against that kind's own metadata block, so a key another
+	// kind owns (instance_name, code) is refused exactly as an unknown key is.
+	if err := StrictUnmarshal(data, kindMetadataEnvelope(manifest.Kind)); err != nil {
+		return nil, err
 	}
 
 	// Validate required fields
@@ -392,6 +411,24 @@ var kindsWithSlugIdentity = map[string]bool{
 	"TableKind":     true,
 }
 
+// kindsWithCodeIdentity lists kinds that require metadata.code in place of
+// metadata.name or metadata.id.
+var kindsWithCodeIdentity = map[string]bool{
+	"BusinessUnit": true,
+}
+
+// kindMetadataEnvelope returns an empty envelope whose metadata block holds
+// the keys kind takes.
+func kindMetadataEnvelope(kind string) any {
+	switch {
+	case kindsWithInstanceName[kind]:
+		return &envelope[instanceNameMetadata]{}
+	case kindsWithCodeIdentity[kind]:
+		return &envelope[codeMetadata]{}
+	}
+	return &envelope[Metadata]{}
+}
+
 // kindAliases maps an alternative spelling of a manifest kind to the kind it
 // names. CompositeDataset is the backend's name for a LinkedTable; Concept is
 // StandardField's former name.
@@ -417,6 +454,12 @@ func validateManifest(m *Manifest) error {
 	if kindsWithSlugIdentity[CanonicalKind(m.Kind)] {
 		if m.Metadata.Slug == "" {
 			return &ValidationError{Field: "metadata.slug", Message: "required field is missing"}
+		}
+		return nil
+	}
+	if kindsWithCodeIdentity[m.Kind] {
+		if m.Metadata.Code == "" {
+			return &ValidationError{Field: "metadata.code", Message: "required field is missing"}
 		}
 		return nil
 	}

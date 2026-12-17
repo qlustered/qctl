@@ -27,10 +27,12 @@ const invalidRevision = `{"valid":false,"errors":[` +
 	`"warnings":[{"binding_kind":"revision","binding_id":null,"loc":[],"msg":"Formulas in the data region of sheet Claims."}]}`
 
 // The run lines a move of the fixture's following runs prints: 45 is
-// reissue_as_delivered and 46 is already on the draft, so neither moves.
-const movedRunLines = `  run 41 (new_period): rendered → stale (revision_superseded; re-render required)
+// reissue_as_delivered and 46 is already on the draft, so neither moves. 44's
+// manifest_drift becomes revision_superseded, which 47 already has.
+const movedRunLines = `  run 41 (new_period): rendered → stale (revision_superseded; re-render required, no download until then)
   run 43 (reissue_enabled): open
-  run 44 (new_period): stale
+  run 44 (new_period): stale (manifest_drift) → stale (revision_superseded; re-render required, no download until then)
+  run 47 (reissue_enabled): stale (revision_superseded)
 `
 
 const (
@@ -42,6 +44,17 @@ func enableRun(id int, state, mode, revision string) map[string]any {
 	return map[string]any{"id": id, "deliverable_id": liveDeliverableID, "revision_id": revision,
 		"revision_mode": mode, "state": state, "attempt_id": 1, "sequence": id, "allow_empty": false,
 		"run_params": map[string]any{"period": "2026-09"}}
+}
+
+// renderedEnableRun is enableRun holding a rendered file, with staleReason
+// when it is not empty.
+func renderedEnableRun(id int, state, mode, revision, staleReason string) map[string]any {
+	run := enableRun(id, state, mode, revision)
+	run["rendered_file_key"] = "deliverables/runs/" + state + ".xlsx"
+	if staleReason != "" {
+		run["stale_reason"] = staleReason
+	}
+	return run
 }
 
 func resetEnableDeliverableFlags(t *testing.T) {
@@ -73,9 +86,10 @@ func enableTestServer(t *testing.T, revisions string) *deliverableTestServer {
 	runs := map[string][]map[string]any{
 		"open": {enableRun(43, "open", "reissue_enabled", enabledRevisionID),
 			enableRun(45, "open", "reissue_as_delivered", enabledRevisionID)},
-		"rendered": {enableRun(41, "rendered", "new_period", enabledRevisionID),
-			enableRun(46, "rendered", "new_period", draftRevisionID)},
-		"stale": {enableRun(44, "stale", "new_period", enabledRevisionID)},
+		"rendered": {renderedEnableRun(41, "rendered", "new_period", enabledRevisionID, ""),
+			renderedEnableRun(46, "rendered", "new_period", draftRevisionID, "")},
+		"stale": {renderedEnableRun(44, "stale", "new_period", enabledRevisionID, "manifest_drift"),
+			renderedEnableRun(47, "stale", "reissue_enabled", enabledRevisionID, "revision_superseded")},
 	}
 	for _, id := range []string{liveDeliverableID, trashedDeliverableID} {
 		s.RegisterHandler("GET", deliverableTestPath+"/"+id+"/revisions", func(w http.ResponseWriter, r *http.Request) {

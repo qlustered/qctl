@@ -274,7 +274,7 @@ func TestBuildSchemaOverrides_AnAdditionAndAnEditShareOneBody(t *testing.T) {
 		changes[1].Field != "shipped_at" || !changes[1].Added {
 		t.Fatalf("changes = %+v, want amount (edit) then shipped_at (added)", changes)
 	}
-	raw, err := json.Marshal(SchemaPatchBody(detail, overrides))
+	raw, err := json.Marshal(SchemaPatchBody(detail, overrides, nil))
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -306,7 +306,7 @@ func TestSchemaPatchBody_NeverCarriesGeneratedBy(t *testing.T) {
 		if overrides["amount"] == nil || overrides["shipped_at"] == nil {
 			t.Fatalf("want an edit and an addition in one override set; got %v", overrides)
 		}
-		raw, err := json.Marshal(SchemaPatchBody(detail, overrides))
+		raw, err := json.Marshal(SchemaPatchBody(detail, overrides, nil))
 		if err != nil {
 			t.Fatalf("marshal: %v", err)
 		}
@@ -653,7 +653,7 @@ func TestSchemaPatchBody_DraftVersionID(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			detail := schemaDetailFixture()
 			detail.MigrationState = SchemaRelativeState(tc.state)
-			body := SchemaPatchBody(detail, map[string]any{"currency": nil})
+			body := SchemaPatchBody(detail, map[string]any{"currency": nil}, nil)
 			raw, err := json.Marshal(body)
 			if err != nil {
 				t.Fatalf("marshal: %v", err)
@@ -688,7 +688,7 @@ func TestSchemaPatchBody_AlwaysSendsTheSettingsVersion(t *testing.T) {
 		t.Run(state, func(t *testing.T) {
 			detail := schemaDetailFixture()
 			detail.MigrationState = SchemaRelativeState(state)
-			raw, err := json.Marshal(SchemaPatchBody(detail, map[string]any{"currency": nil}))
+			raw, err := json.Marshal(SchemaPatchBody(detail, map[string]any{"currency": nil}, nil))
 			if err != nil {
 				t.Fatalf("marshal: %v", err)
 			}
@@ -851,7 +851,7 @@ func TestBuildSchemaOverrides_EmptySlicesMarshalAsEmptyNotNull(t *testing.T) {
 			if err != nil {
 				t.Fatalf("translate: %v", err)
 			}
-			raw, err := json.Marshal(SchemaPatchBody(detail, overrides))
+			raw, err := json.Marshal(SchemaPatchBody(detail, overrides, nil))
 			if err != nil {
 				t.Fatalf("marshal: %v", err)
 			}
@@ -1104,7 +1104,7 @@ func TestBuildSchemaOverrides_DisplayDecimalsReset(t *testing.T) {
 		// The key is what the server reads, so pin the bytes rather than the
 		// map: a nil any and an absent key are the same `%v` and different
 		// requests.
-		raw, err := json.Marshal(SchemaPatchBody(schemaDetailFixture(), overrides))
+		raw, err := json.Marshal(SchemaPatchBody(schemaDetailFixture(), overrides, nil))
 		if err != nil {
 			t.Fatalf("marshal: %v", err)
 		}

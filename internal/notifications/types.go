@@ -67,6 +67,10 @@ var Types = []Type{
 	api.NotificationTypeDailySummary,
 	api.NotificationTypeDeliverableAtRisk,
 	api.NotificationTypeIssuesReportCountsChanged,
+	api.NotificationTypeHeldFileReleasedBySender,
+	api.NotificationTypeFileReleaseVetoed,
+	api.NotificationTypeFileReleaseVetoWithdrawn,
+	api.NotificationTypeFileReleaseVetoSenderReplied,
 }
 
 // needsYou mirrors atlas NEEDS_YOU_NOTIFICATION_TYPES (common/common/types.py)

@@ -58,6 +58,8 @@ type RowDisplay struct {
 	Proposals     int    `json:"proposals"`
 	SenderNotes   int    `json:"sender_notes"`
 
+	LoadedFile          string `json:"loaded_file"`
+	LoadedFileID        string `json:"loaded_file_id"`
 	IssuesReportSent    string `json:"issues_report_sent"`
 	IssuesReportWaiting string `json:"issues_report_waiting"`
 	ReportFileID        string `json:"report_file_id"`
@@ -71,10 +73,10 @@ type RowDisplay struct {
 // row's unloaded file while the status is on_hold or received_not_loaded,
 // else the newest counted file; CHANNEL and SENDER are that file's.
 // ALERT-ID, FIX-OWNER, HOLD-REASONS, WAITING-ON and SENDER-ASKED are the
-// unloaded file's. The REPORT-* columns and BROKER-FIXABLE-ROWS are the
-// row's issues report target. PROPOSALS and SENDER-NOTES are the row's
-// change proposals and sender notes awaiting the caller's review. DEFAULT is
-// empty.
+// unloaded file's. LOADED-FILE and LOADED-FILE-ID are the row's loaded file.
+// The REPORT-* columns and BROKER-FIXABLE-ROWS are the row's issues report
+// target. PROPOSALS and SENDER-NOTES are the row's change proposals and
+// sender notes awaiting the caller's review. DEFAULT is empty.
 func Rows(items []Row) []RowDisplay {
 	rows := make([]RowDisplay, 0, len(items))
 	for _, item := range items {
@@ -107,6 +109,8 @@ func Rows(items []Row) []RowDisplay {
 			Proposals:     item.ChangeProposalsAwaitingReview,
 			SenderNotes:   item.SenderNotesAwaitingReview,
 
+			LoadedFile:          none,
+			LoadedFileID:        none,
 			IssuesReportSent:    orNone(timeutil.FormatRelativePtr(item.IssuesReportSentAt)),
 			IssuesReportWaiting: none,
 			ReportFileID:        none,
@@ -121,6 +125,9 @@ func Rows(items []Row) []RowDisplay {
 				row.Channel = string(*f.channel)
 			}
 			row.Sender = userText(f.sender)
+		}
+		if f := item.LoadedFile; f != nil {
+			row.LoadedFile, row.LoadedFileID = f.FileName, strconv.Itoa(f.StoredItemID)
 		}
 		if r := item.IssuesReportWaitingReason; r != nil {
 			row.IssuesReportWaiting = string(*r)
@@ -530,13 +537,14 @@ func ReadyForSignOff(b *Board) *api.SubmissionBoardDeliverableSchema {
 	return nil
 }
 
-// ReportToSend is the issues report target of the first row whose target has
-// rows the broker can fix, no refusal, no report sent and no send waiting for
-// the series rule approval; nil when no row has one.
+// ReportToSend is the issues report target of the first row whose target is
+// its loaded file and has rows the broker can fix, no refusal, no report sent
+// and no send waiting for the series rule approval; nil when no row has one.
 func ReportToSend(items []Row) *api.SubmissionIssuesReportTargetSchema {
 	for _, item := range items {
 		t := item.IssuesReportTarget
-		if t == nil || t.BrokerFixableRowCount <= 0 || t.ReportRefusal != nil || recipientRefusal(t) != "" ||
+		if t == nil || item.LoadedFile == nil || item.LoadedFile.StoredItemID != t.StoredItemID ||
+			t.BrokerFixableRowCount <= 0 || t.ReportRefusal != nil || recipientRefusal(t) != "" ||
 			item.IssuesReportSentAt != nil {
 			continue
 		}

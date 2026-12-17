@@ -78,6 +78,52 @@ func TestCloudSourceSpecMirrorsThePatchSchema(t *testing.T) {
 	checkSortedByKey(t, "SettingsOverrides", keys)
 }
 
+// localSpecTypes is a copy of local in scripts/generate-cloud-source-spec.go:
+// each generated api struct a manifest field holds, and the type of this
+// package the generator renders it as.
+var localSpecTypes = map[reflect.Type]string{
+	reflect.TypeFor[api.HeaderCell](): "HeaderCell",
+}
+
+// ownedSpecTypes is the type of this package each localSpecTypes name names.
+var ownedSpecTypes = map[string]reflect.Type{
+	"HeaderCell": reflect.TypeFor[HeaderCell](),
+}
+
+// TestLocalSpecTypesMirrorTheirAPITypes checks that each localSpecTypes type
+// of this package has the fields of its api struct: the same Go names, types
+// and json keys, each with a yaml tag naming the json key.
+func TestLocalSpecTypesMirrorTheirAPITypes(t *testing.T) {
+	for apiType, name := range localSpecTypes {
+		local, ok := ownedSpecTypes[name]
+		if !ok {
+			t.Errorf("localSpecTypes renders %s as %s, which ownedSpecTypes does not name", apiType, name)
+			continue
+		}
+		if local.NumField() != apiType.NumField() {
+			t.Errorf("%s has %d fields, %s has %d: the manifest would drop or invent a key", name, local.NumField(), apiType, apiType.NumField())
+		}
+		for i := range apiType.NumField() {
+			want := apiType.Field(i)
+			got, ok := local.FieldByName(want.Name)
+			if !ok {
+				t.Errorf("%s lacks %s.%s", name, apiType, want.Name)
+				continue
+			}
+			key := codegen.JSONKey(want)
+			if got.Type != want.Type || codegen.JSONKey(got) != key {
+				t.Errorf("%s.%s is %s json:%q, want %s json:%q as on %s", name, got.Name, got.Type, codegen.JSONKey(got), want.Type, key, apiType)
+			}
+			if yamlKey, _, _ := strings.Cut(got.Tag.Get("yaml"), ","); yamlKey != key {
+				t.Errorf("%s.%s has yaml key %q, want %q: -o yaml and -o json would print different keys", name, got.Name, yamlKey, key)
+			}
+			if got.Tag.Get("json") != want.Tag.Get("json") {
+				t.Errorf("%s.%s has json:%q, want %q as on %s", name, got.Name, got.Tag.Get("json"), want.Tag.Get("json"), apiType)
+			}
+		}
+	}
+}
+
 // checkGeneratedField reports every way f differs from the field the generator
 // emits into owner for the Patch field src under key.
 func checkGeneratedField(t *testing.T, owner string, f reflect.StructField, key string, src reflect.StructField, wantName string) {
@@ -86,13 +132,17 @@ func checkGeneratedField(t *testing.T, owner string, f reflect.StructField, key 
 		t.Errorf("%s is %s.%s, want %s: the generator takes the Go name from api.DataSourceModelPatchRequestSchema.%s, so a different one means the file was edited by hand", key, owner, f.Name, wantName, src.Name)
 	}
 
-	var imports codegen.Imports
+	imports := codegen.Imports{Local: localSpecTypes}
 	want, err := imports.GoType(src.Type)
 	if err != nil {
 		t.Errorf("api.DataSourceModelPatchRequestSchema.%s (%s) does not render: %v; the generator refuses to run, so spec.gen.go cannot be current", src.Name, key, err)
 	} else {
 		want = codegen.PointerTo(want)
-		got, err := imports.GoType(f.Type)
+		ownImports := codegen.Imports{Local: map[reflect.Type]string{}}
+		for name, owned := range ownedSpecTypes {
+			ownImports.Local[owned] = name
+		}
+		got, err := ownImports.GoType(f.Type)
 		if err != nil || got != want {
 			t.Errorf("%s is %s on %s, want %s (api.DataSourceModelPatchRequestSchema.%s is %s): the manifest and the wire disagree on the value's type -- run make generate-client", key, f.Type, owner, want, src.Name, src.Type)
 		}
@@ -447,6 +497,10 @@ func sampleValue(t *testing.T, rt reflect.Type, seed string) reflect.Value {
 	case reflect.Map:
 		v.Set(reflect.MakeMap(rt))
 		v.SetMapIndex(sampleValue(t, rt.Key(), "key_"+seed), sampleValue(t, rt.Elem(), seed))
+	case reflect.Struct:
+		for i := range rt.NumField() {
+			v.Field(i).Set(sampleValue(t, rt.Field(i).Type, seed+"_"+rt.Field(i).Name))
+		}
 	default:
 		t.Fatalf("sampleValue has no value for %s; add its kind", rt)
 	}

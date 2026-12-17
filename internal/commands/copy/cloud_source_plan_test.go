@@ -422,3 +422,40 @@ func TestCopyCloudSourcePlanCredentials(t *testing.T) {
 		})
 	}
 }
+
+// A copy carries the template's header_cells in order, and --set replaces or
+// clears them; an invalid list is refused before any write.
+func TestCopyCloudSourceHeaderCells(t *testing.T) {
+	const stored = `[{"label":"Zone","column":"zone"},{"label":"Amount:","column":"amount"}]`
+	for _, tc := range []struct {
+		name string
+		set  []string
+		want string
+	}{
+		{"template", nil, stored},
+		{"replaced", []string{"--set", "header-cells=[{label: Region, column: region}, {label: Zone, column: zone}]"}, `[{"label":"Region","column":"region"},{"label":"Zone","column":"zone"}]`},
+		{"cleared", []string{"--set", "header_cells=[]"}, `[]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newCloudCopyEnv(t)
+			e.template["header_cells"] = json.RawMessage(stored)
+			args := append([]string{"12", "--set", "s3_prefix=eu/", "--secrets-file", writeCloudSecretsFile(t, cloudCopySecretsFile), "--yes", "-o", "name"}, tc.set...)
+			if _, stderr, err := runCloudCopy(t, args...); err != nil {
+				t.Fatalf("copy: %v; stderr: %s", err, stderr)
+			}
+			if got := cloudCopyPOSTBody(t, e)["header_cells"]; string(got) != tc.want {
+				t.Errorf("POST header_cells = %s, want %s", got, tc.want)
+			}
+		})
+	}
+	t.Run("duplicate label", func(t *testing.T) {
+		e := newCloudCopyEnv(t)
+		_, _, err := runCloudCopy(t, "12", "--set", `header_cells=[{label: Zone, column: a}, {label: "zone:", column: b}]`, "--yes")
+		if qerrors.GetExitCode(err) != qerrors.ExitBadUsage {
+			t.Fatalf("exit = %d, want 2: %v", qerrors.GetExitCode(err), err)
+		}
+		if len(e.postBodies) != 0 {
+			t.Error("an invalid --set sent a POST")
+		}
+	})
+}

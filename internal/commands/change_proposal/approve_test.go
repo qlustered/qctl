@@ -407,9 +407,75 @@ func TestApproveNonDestructiveActionOnAProtectedContextRuns(t *testing.T) {
 	wantExit(t, err, qerrors.ExitSuccess)
 }
 
+// The destructive proposable actions Atlas 2.148.0 added make approve refuse
+// a protected context unless it is named, whatever --yes says.
+func TestApproveNewDestructiveActionsNeedTheContextNamed(t *testing.T) {
+	requireNonTTY(t)
+	for _, action := range []api.AlertAction{api.AlertActionDeleteRow, api.AlertActionVetoHeldFileRelease} {
+		t.Run(string(action), func(t *testing.T) {
+			// approve sends no POST until the gate and the prompt pass.
+			approve := func(protected, named bool) (int, error) {
+				config.SetContextOverride("")
+				mock := newEnv(t)
+				serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending(string(action))))
+				serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, executed())
+				name := markCurrentContext(t, protected)
+				if named {
+					config.SetContextOverride(name)
+				}
+				_, _, err := run(t, "change-proposal", "approve", proposalID.String(), "--yes")
+				return countRequests(mock, "POST"), err
+			}
+
+			posts, err := approve(true, false)
+			wantExit(t, err, qerrors.ExitBadUsage)
+			if posts != 0 {
+				t.Fatalf("protected with --yes: refused approve still sent %d POSTs", posts)
+			}
+			posts, err = approve(true, true)
+			wantExit(t, err, qerrors.ExitSuccess)
+			if posts != 1 {
+				t.Errorf("protected and named with --context: POSTs = %d, want 1", posts)
+			}
+			posts, err = approve(false, false)
+			wantExit(t, err, qerrors.ExitSuccess)
+			if posts != 1 {
+				t.Errorf("allowlisted: POSTs = %d, want 1", posts)
+			}
+		})
+	}
+}
+
+// The proposable actions Atlas 2.148.0 added that IsDestructiveAction leaves
+// out approve on a protected context without --context.
+func TestApproveNewNonDestructiveActionsRunOnAProtectedContext(t *testing.T) {
+	requireNonTTY(t)
+	for _, action := range []api.AlertAction{api.AlertActionWithdrawHeldFileReleaseVeto, api.AlertActionKeepIgnoringColumn} {
+		t.Run(string(action), func(t *testing.T) {
+			mock := newEnv(t)
+			serveJSON(mock, "GET", proposalURL, http.StatusOK, detail(t, pending(string(action))))
+			serveJSON(mock, "POST", proposalURL+approveURL, http.StatusOK, executed())
+			protectCurrentContext(t)
+
+			_, _, err := run(t, "change-proposal", "approve", proposalID.String(), "--yes")
+			wantExit(t, err, qerrors.ExitSuccess)
+			if n := countRequests(mock, "POST"); n != 1 {
+				t.Errorf("POSTs = %d, want 1", n)
+			}
+		})
+	}
+}
+
 // protectCurrentContext marks the stored current context protected and
 // returns its name.
 func protectCurrentContext(t *testing.T) string {
+	t.Helper()
+	return markCurrentContext(t, true)
+}
+
+// markCurrentContext stores protected as the current context's protected
+// key and returns its name.
+func markCurrentContext(t *testing.T, protected bool) string {
 	t.Helper()
 	cfg, err := config.Load()
 	if err != nil {
@@ -419,7 +485,7 @@ func protectCurrentContext(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("GetCurrentContext: %v", err)
 	}
-	ctx.Protected = testutil.BoolPtr(true)
+	ctx.Protected = testutil.BoolPtr(protected)
 	if err := cfg.Save(); err != nil {
 		t.Fatalf("Save: %v", err)
 	}

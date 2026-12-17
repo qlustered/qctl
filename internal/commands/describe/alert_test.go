@@ -1757,3 +1757,35 @@ func TestDescribeAlertSendsNoSeverity(t *testing.T) {
 		}
 	}
 }
+
+// On a column finding the footer relays none of the actions the by-id GET
+// lists, while -o json still carries them as the server sent them.
+func TestDescribeAlertColumnFindingFooterOffersNoAction(t *testing.T) {
+	finding := sampleAlertFull()
+	finding.IssueType = api.AlertTypeSeriesTotalsDiffer
+	actions := []api.AlertAction{api.AlertActionTryAgain}
+	finding.AlertActionsList = &actions
+
+	for _, args := range [][]string{{"describe", "alert", "1"}, {"describe", "alert", "1", "-o", "table"}} {
+		out := runDescribeAlert(t, finding, args...)
+		if !strings.Contains(out, "NEXT ACTIONS") || !strings.Contains(out, "column finding: it changes only with its data") {
+			t.Errorf("%v: footer must say the finding offers no action, got:\n%s", args, out)
+		}
+		if strings.Contains(out, "qctl alert resolve") {
+			t.Errorf("%v: footer relays an action the backend refuses, got:\n%s", args, out)
+		}
+	}
+
+	var doc struct {
+		Spec struct {
+			Actions []string `json:"actions"`
+		} `json:"spec"`
+	}
+	out := runDescribeAlert(t, finding, "describe", "alert", "1", "-o", "json")
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("-o json: %v\n%s", err, out)
+	}
+	if len(doc.Spec.Actions) != 1 || doc.Spec.Actions[0] != string(api.AlertActionTryAgain) {
+		t.Errorf("-o json spec.actions = %v, want the server's [try_again]", doc.Spec.Actions)
+	}
+}

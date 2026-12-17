@@ -271,114 +271,6 @@ func producedFieldShapes(entries []ProducedFieldEntry) map[string]producedFieldS
 	return out
 }
 
-// ReconcileProducedFieldsWithLive decides what a PATCH manifest's resolved
-// spec.produced_fields may actually send, by comparing it against the
-// declarations the rule already carries. It runs after ResolveProducedFields,
-// so both sides are in the manifest's own shape with field_schema filled in.
-//
-// The backend has three answers here and they are not symmetric, so qctl
-// cannot just forward the key:
-//
-//   - EQUAL to the live declarations: the key is dropped from the body.
-//   - ADDS a column the rule does not already write: sent unchanged. What
-//     happens to it then depends on the rule's state, and this function does
-//     not branch on it. On a rule the backend can open a candidate for, the
-//     request becomes a revalidation candidate whose passing dry run
-//     parks the column in a draft migration and raises the review alert. On a
-//     PAUSED one it does not: revalidation_triggers returns nothing for a rule
-//     in NON_PROMOTABLE_RULE_STATES, so the edit lands directly and the
-//     request itself parks the column through ensure_draft and raises the
-//     review alert when the draft differs from the live schema for this rule.
-//     Either way applying that migration is what puts the column
-//     in the schema -- but it enables only a pending_validation rule, never a
-//     paused one (enable_rules_for_applied_produced_fields).
-//   - DROPS or RETYPES a declaration without adding a column: sent unchanged
-//     for a paused rule, whose direct path replaces the row set wholesale and
-//     prunes the draft. _promotion_schema_complaints is never reached there.
-//     Every other patchable state is refused here, exit 2, before the request.
-//     A drop of an active column read by a linked table is refused at PATCH
-//     time. Otherwise the backend can accept the candidate (202) and pass its
-//     dry run, then refuse promotion -- _promotion_schema_complaints reports
-//     "drops the output fields" / "redeclares the output fields" and
-//     complete_revalidation_dry_run leaves it pending. atlas pins the latter
-//     in TestAClearedProducedFieldIsNotPromoted. qctl refuses first.
-//
-// Whether a request needs a schema change is the backend's `absent` test over
-// the TABLE's model_schema, which qctl does not fetch. It is approximated by
-// "names a column this rule does not already write": for the rule's own
-// columns the two agree, because a declaration that landed put its column in
-// the schema. Where the approximation is wrong -- an existing column owned by
-// nobody, or by another rule -- the request is one the backend refuses anyway,
-// with a message of its own.
-func ReconcileProducedFieldsWithLive(manifest *TableRuleApplyManifest, detail *DatasetRuleDetail, source string) error {
-	if manifest.Spec.ProducedFields == nil {
-		return nil
-	}
-	declared := producedFieldShapes(*manifest.Spec.ProducedFields)
-	live := producedFieldShapes(ProducedFieldsFromResponse(detail.ProducedFields))
-
-	var dropped, retyped []string
-	for name, shape := range declared {
-		liveShape, ok := live[name]
-		if !ok || liveShape.datasetFieldName != shape.datasetFieldName {
-			// A new output field, or the same one renamed onto another
-			// column: either way a column the rule does not write today, so
-			// the candidate is staged with a migration and promoted with
-			// schema_change_applied -- which is the arm that tolerates the
-			// drops and retypes riding along with it. A paused rule reaches
-			// the same place by the direct path, where replace_produced_fields
-			// writes the whole set at once. On either path the server refuses
-			// only a drop a linked table reads, with
-			// ERR_FIELD_IN_USE_BY_COMPOSITE. Nothing collected so far
-			// matters once one of these is found, which is why the whole
-			// request is released here rather than at the end.
-			return nil
-		}
-		if liveShape.fieldSchema != shape.fieldSchema {
-			retyped = append(retyped, name)
-		}
-	}
-	for name := range live {
-		if _, ok := declared[name]; !ok {
-			dropped = append(dropped, name)
-		}
-	}
-	if len(dropped) == 0 && len(retyped) == 0 {
-		// An exact restatement. Sending nothing is what makes the documented
-		// round-trip inert; see the EQUAL case above for what sending it costs.
-		manifest.Spec.ProducedFields = nil
-		return nil
-	}
-	if detail.State == api.DatasetRuleStateDisabled {
-		// Atlas cannot open a revalidation candidate for a paused rule. It
-		// takes the direct replacement path instead, where drops, explicit
-		// clears and retypes all land on the live rule without a promotion
-		// gate. Keep the resolved key intact so apply sends it and diff shows
-		// the exact request body apply will send.
-		return nil
-	}
-	return producedFieldDeadEndError(dropped, retyped, source)
-}
-
-// producedFieldDeadEndError explains why a drop or retype without a new column
-// cannot land through the candidate path.
-func producedFieldDeadEndError(dropped, retyped []string, source string) error {
-	var complaints []string
-	for _, group := range []struct {
-		verb  string
-		names []string
-	}{{"drops", dropped}, {"redeclares", retyped}} {
-		if len(group.names) > 0 {
-			sort.Strings(group.names)
-			complaints = append(complaints, fmt.Sprintf("%s %s", group.verb, strings.Join(group.names, ", ")))
-		}
-	}
-	return qerrors.NewBadUsagef("spec.produced_fields in %s %s without adding a column, which the backend cannot land: "+
-		"a drop of an active column read by a linked table is refused at PATCH time; otherwise a candidate can pass its dry run but fail promotion and remain pending. "+
-		"Omit spec.produced_fields to leave the rule's declarations as they are -- clearing or retyping one is not something a manifest can do today",
-		source, strings.Join(complaints, " and "))
-}
-
 // PatchRevisionID names the rule revision that governs a patch manifest's
 // params and produced-field declarations: the rebind target when the manifest
 // rebinds, else the rule's current revision. A manifest that rebinds describes
@@ -395,22 +287,21 @@ func PatchRevisionID(manifest *TableRuleApplyManifest, detail *DatasetRuleDetail
 }
 
 // NeedsProducedFieldRevision reports whether spec.produced_fields has to be
-// resolved against a rule revision. Only a non-empty list does: an absent key
-// and the empty-list clear both name no rule output field, so neither has a
-// field_schema to fill in or a membership to check.
-//
-// It remains narrower than NeedsRuleRevision because an explicit empty-list
-// clear names no output field to resolve, while params still need the
-// revision's schema.
+// resolved against a rule revision: only a non-empty list does.
 func NeedsProducedFieldRevision(manifest *TableRuleApplyManifest) bool {
 	return manifest.Spec.ProducedFields != nil && len(*manifest.Spec.ProducedFields) > 0
 }
 
 // NeedsRuleRevision reports whether a patch manifest has to be judged against
-// a rule revision at all: only spec.params and spec.produced_fields are, and
-// fetching one for a manifest that sets neither is a wasted round trip.
-func NeedsRuleRevision(manifest *TableRuleApplyManifest) bool {
-	return manifest.Spec.Params != nil || NeedsProducedFieldRevision(manifest)
+// a rule revision: when it sets spec.params or declares a produced field, or
+// when it sets `produced_fields: []` and detail is a rule that declares some
+// and is not paused.
+func NeedsRuleRevision(manifest *TableRuleApplyManifest, detail *DatasetRuleDetail) bool {
+	if manifest.Spec.Params != nil || NeedsProducedFieldRevision(manifest) {
+		return true
+	}
+	return manifest.Spec.ProducedFields != nil && detail.State != api.DatasetRuleStateDisabled &&
+		detail.ProducedFields != nil && len(*detail.ProducedFields) > 0
 }
 
 // PreparePatchRevisionFields performs every patch-manifest preparation step
@@ -419,7 +310,7 @@ func NeedsRuleRevision(manifest *TableRuleApplyManifest) bool {
 // cannot accept params the apply path will reject or resolve a produced field
 // differently from the request.
 func PreparePatchRevisionFields(manifest *TableRuleApplyManifest, rev *rule_versions.RuleRevisionFull, source string) error {
-	if NeedsRuleRevision(manifest) && rev == nil {
+	if (manifest.Spec.Params != nil || NeedsProducedFieldRevision(manifest)) && rev == nil {
 		return fmt.Errorf("internal error: revision-dependent fields in %s prepared without a rule revision", source)
 	}
 	if err := ResolveProducedFields(manifest, rev, source); err != nil {

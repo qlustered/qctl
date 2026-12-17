@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/catalog"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	qerrors "github.com/qlustered/qctl/internal/errors"
@@ -44,6 +45,15 @@ for an external caller, or one without source:data:read on the file's table.
 status.waiting_on, from the same read, says who must act next while a step is
 stopped: you, broker (the sender) or qluster. It is left out while nothing
 stops the file, and with status.quarantine when the read fails.
+
+status.routing_remedy, from the same read, says why a file waits for its
+reporting period (reason, period_key) and the step offered to you (action,
+null when none): fix_and_resend, assign_month, unlock_month (dataset_id),
+open_new_month (period_keys) or open_newer_file (stored_item_id). The qctl
+command for that step, when there is one, is printed on stderr; none is run.
+
+'qctl get file-changes <id>' shows what a file of a keyed mirror table changes,
+by key: the preview of a held replacement, or the record of its load.
 
 Example manifest returned by this command:
 
@@ -97,11 +107,17 @@ Example manifest returned by this command:
 			manifest := stored_items.APIResponseToManifest(result)
 			manifest.Status.ReplacementQuestion = replacementQuestion(cmd.ErrOrStderr(), client, ctx.Credential.AccessToken, fileID)
 			manifest.Status.Submission = submissionProgress(cmd.ErrOrStderr(), client, ctx.Credential.AccessToken, fileID)
+			seriesID := ""
 			if progress := readFileProgress(cmd.ErrOrStderr(), client, ctx.Credential.AccessToken, fileID); progress != nil {
 				manifest.Status.Quarantine = stored_items.NewFileQuarantine(progress)
 				manifest.Status.WaitingOn = progress.WaitingOn
+				manifest.Status.RoutingRemedy = stored_items.NewFileRoutingRemedy(progress)
+				if progress.SeriesID != nil {
+					seriesID = progress.SeriesID.String()
+				}
 			}
 			printFileHints(cmd.ErrOrStderr(), fileID, manifest.Status)
+			printRoutingRemedyHint(cmd.ErrOrStderr(), fileID, seriesID, manifest.Status.RoutingRemedy)
 
 			// Determine output format (default to YAML manifest for describe)
 			outputFormat, _ := cmd.Flags().GetString("output")
@@ -214,4 +230,71 @@ func printDroppedLinesHint(out io.Writer, fileID int, count *int) {
 		return
 	}
 	fmt.Fprintf(out, "Next: qctl get dropped-lines %d   # %d line(s) not loaded because an earlier delete excluded them\n", fileID, *count)
+}
+
+// routingReasonText explains each reason a routing remedy is given for.
+var routingReasonText = map[api.SeriesFileRoutingReason]string{
+	api.SeriesFileRoutingReasonFileReadFailed:   "the file could not be read to find its period",
+	api.SeriesFileRoutingReasonNoUnlockedPeriod: "its cloud source had no unlocked period to send it to",
+	api.SeriesFileRoutingReasonDeltaFile:        "a delta file needs its period chosen explicitly",
+	api.SeriesFileRoutingReasonSuperseded:       "a later file of its cloud source has already loaded into its period",
+}
+
+// printRoutingRemedyHint says why file fileID waits for its reporting period,
+// then prints printRoutingActionHint's line for remedy's action. seriesID is
+// the file's table series, empty when not known.
+func printRoutingRemedyHint(out io.Writer, fileID int, seriesID string, remedy *stored_items.FileRoutingRemedy) {
+	if remedy == nil {
+		return
+	}
+	reason := terminal.Sanitize(remedy.Reason)
+	why, ok := routingReasonText[api.SeriesFileRoutingReason(remedy.Reason)]
+	if !ok {
+		why = reason
+	}
+	period := ""
+	if remedy.PeriodKey != nil {
+		period = terminal.Sanitize(*remedy.PeriodKey)
+	}
+	if period != "" {
+		fmt.Fprintf(out, "File %d waits for its reporting period %s: %s (%s).\n", fileID, period, why, reason)
+	} else {
+		fmt.Fprintf(out, "File %d waits for its reporting period: %s (%s).\n", fileID, why, reason)
+	}
+	printRoutingActionHint(out, fileID, seriesID, period, remedy.Action)
+}
+
+// printRoutingActionHint names the qctl command for action a of file fileID,
+// whose remedy names period, if qctl has one.
+func printRoutingActionHint(out io.Writer, fileID int, seriesID, period string, a *stored_items.FileRoutingAction) {
+	if a == nil {
+		fmt.Fprintln(out, "No step for it is offered to you.")
+		return
+	}
+	switch a.Kind {
+	case stored_items.RoutingActionFixAndResend:
+		fmt.Fprintln(out, "Next: ask the sender for a corrected copy of the file; qctl has no command for this step.")
+	case stored_items.RoutingActionAssignMonth:
+		if period != "" {
+			fmt.Fprintf(out, "Next: qctl file set-period %d %s   # period %s is unlocked\n", fileID, period, period)
+		}
+	case stored_items.RoutingActionUnlockMonth:
+		switch {
+		case period != "" && seriesID != "":
+			fmt.Fprintf(out, "Next: qctl table-series unlock %s --period %s   # period %s is locked\n", seriesID, period, period)
+		case a.DatasetID != nil:
+			fmt.Fprintf(out, "Next: qctl describe table %d   # the table holding the locked period\n", *a.DatasetID)
+		}
+	case stored_items.RoutingActionOpenNewMonth:
+		if len(a.PeriodKeys) > 0 {
+			fmt.Fprintln(out, "Next: send the file to a new period with one of:")
+			for _, key := range a.PeriodKeys {
+				fmt.Fprintf(out, "  qctl file set-period %d %s\n", fileID, terminal.Sanitize(key))
+			}
+		}
+	case stored_items.RoutingActionOpenNewerFile:
+		if a.StoredItemID != nil {
+			fmt.Fprintf(out, "Next: qctl describe file %d   # the later file that loaded into its period\n", *a.StoredItemID)
+		}
+	}
 }

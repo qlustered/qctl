@@ -22,6 +22,9 @@ type CloudSourceSpec struct {
 	// State is the state apply creates the source in: draft, or active when
 	// absent. Only draft is valid, and only on a create.
 	State *DataSourceState `yaml:"state,omitempty" json:"state,omitempty"`
+	// BusinessUnit is the code of the source's business unit, the name form
+	// of business_unit_id. No request carries it.
+	BusinessUnit *string `yaml:"business_unit,omitempty" json:"business_unit,omitempty"`
 
 	CloudSourceFields `yaml:",inline"`
 
@@ -109,6 +112,10 @@ func (m *CloudSourceManifest) Validate() []ValidationError {
 	errs = append(errs, validateDataSourceType(m.Spec.DataSourceType)...)
 	errs = append(errs, validateSourceSettings(m.Spec, m.DataSourceTypeValue())...)
 	errs = append(errs, validateState(m.Spec.State)...)
+	errs = append(errs, validateBusinessUnit(m.Spec.BusinessUnit)...)
+	if m.Spec.HeaderCells != nil {
+		errs = append(errs, validateHeaderCells("spec.header_cells", *m.Spec.HeaderCells)...)
+	}
 	return errs
 }
 
@@ -122,6 +129,18 @@ func validateState(state *DataSourceState) []ValidationError {
 		Message: fmt.Sprintf("%q is not accepted: the only value is draft, which creates the source as a draft; "+
 			"leave spec.state out to create an active source, and change an existing source's state with "+
 			"'qctl enable cloud-source <id>' or 'qctl disable cloud-source <id>'", string(*state)),
+	}}
+}
+
+// validateBusinessUnit accepts an absent code and one that is not blank.
+func validateBusinessUnit(code *string) []ValidationError {
+	if code == nil || strings.TrimSpace(*code) != "" {
+		return nil
+	}
+	return []ValidationError{{
+		Field: "spec.business_unit",
+		Message: "must be a business unit's code; leave spec.business_unit and spec.business_unit_id out " +
+			"to clear the source's unit",
 	}}
 }
 

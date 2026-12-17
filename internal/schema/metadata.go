@@ -286,6 +286,7 @@ var SchemaMapping = map[string]string{
 	"table-copy":           "DatasetCopySchema",
 	"rule-merge":           "RuleMergeSchema",
 	"slack-config":         "OrgSlackConfig",
+	"business-unit":        "BusinessUnitSchemaFull",
 }
 
 // extractFieldInfo extracts FieldInfo from an OpenAPI schema reference.

@@ -63,7 +63,6 @@ type SettingsModel struct {
 	LimitFieldsInSignatureCalculationTo          *[]string                                `yaml:"limit_fields_in_signature_calculation_to,omitempty" json:"limit_fields_in_signature_calculation_to,omitempty"`
 	MaxBoundaryElementLength                     *int                                     `yaml:"max_boundary_element_length,omitempty" json:"max_boundary_element_length,omitempty"`
 	MonetaryColumnsOverride                      *map[string]bool                         `yaml:"monetary_columns_override,omitempty" json:"monetary_columns_override,omitempty"`
-	NonStringFieldsAreAllNullable                *bool                                    `yaml:"non_string_fields_are_all_nullable,omitempty" json:"non_string_fields_are_all_nullable,omitempty"`
 	NullValues                                   *[]string                                `yaml:"null_values,omitempty" json:"null_values,omitempty"`
 	NullValuesPerColumn                          *map[string][]string                     `yaml:"null_values_per_column,omitempty" json:"null_values_per_column,omitempty"`
 	PercentToDecimal                             *bool                                    `yaml:"percent_to_decimal,omitempty" json:"percent_to_decimal,omitempty"`

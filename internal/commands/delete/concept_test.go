@@ -91,7 +91,9 @@ func TestDeleteStandardFieldConflictCodes(t *testing.T) {
 		name, body string
 		want       []string
 	}{
-		{"still referenced", `{"detail":{"msg":"still referenced","error_code":"ERR_STILL_REFERENCED","context":{"usage":{"problem_domains":1,"dataset_columns":2,"rule_revisions":3}}}}`, []string{"table kinds: 1", "table columns: 2", "rule revisions: 3", "kind: TableKind", "spec.column_standard_fields", "dropped columns on active or disabled tables still count", "usually cannot be cleared"}},
+		{"still referenced", `{"detail":{"msg":"still referenced","error_code":"ERR_STILL_REFERENCED","context":{"usage":{"problem_domains":1,"problem_domain_measures":4,"problem_domain_dimensions":5,"dataset_columns":2,"rule_revisions":3}}}}`, []string{"table kinds: 1", "report measures: 4", "report grouping dimensions: 5", "table columns: 2", "rule revisions: 3", "kind: TableKind", "spec.column_standard_fields", "dropped columns on active or disabled tables still count", "usually cannot be cleared"}},
+		{"referenced only by a built-in table kind's report", `{"detail":{"msg":"still referenced","error_code":"ERR_STILL_REFERENCED","context":{"usage":{"problem_domains":0,"problem_domain_measures":2,"problem_domain_dimensions":1,"dataset_columns":0,"rule_revisions":0}}}}`, []string{"table kinds: 0", "report measures: 2 (written only by the server's built-in table kind seed", "report grouping dimensions: 1 (written only by the server's built-in table kind seed", "the seed defines a standard field with the same slug; no qctl command clears them", "table columns: 0", "rule revisions: 0"}},
+		{"usage without the report counts", `{"detail":{"msg":"still referenced","error_code":"ERR_STILL_REFERENCED","context":{"usage":{"problem_domains":1,"dataset_columns":0,"rule_revisions":0}}}}`, []string{"table kinds: 1", "report measures: unknown", "report grouping dimensions: unknown"}},
 		{"dependency race", `{"detail":{"msg":"dependency","error_code":"ERR_DB_DEPENDENCY_VIOLATION"}}`, []string{"nothing was deleted; retry"}},
 	}
 	for _, tt := range tests {

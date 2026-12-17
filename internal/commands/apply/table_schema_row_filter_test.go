@@ -150,14 +150,15 @@ func TestApplyTableSchema_RowFilterColumnWarning(t *testing.T) {
 			for _, want := range []string{
 				"Warning: this migration deletes column(s) a row filter reads, and the schema route does not check that:\n",
 				"  caf_check (" + builtinFilterRuleID + "): enabled builtin rule; its row filter reads amount\n" +
-					"    The stale-column retirement pass retires (deletes) this enabled builtin rule.\n",
+					"    Applying the migration retires (deletes) this enabled builtin rule.\n",
 				"  totals_check\\x1b[31m (" + customFilterRuleID + "): enabled custom rule; its row filter reads amount\n" +
-					"    The stale-column retirement pass leaves custom rules alone. If this rule stays enabled\n" +
-					"    with this filter, every row it meets gets a validation_problem blocker.\n",
+					"    Applying the migration disables this custom rule and reprocesses the rows it\n" +
+					"    quarantined; its filter and mapping are kept. Enabling it is refused (422) until its\n" +
+					"    filter no longer reads a deleted column.\n",
 				"  " + unreadFilterRuleID + ": enabled rule; its row filter reads amount\n" +
 					"    Whether the rule is builtin could not be read.",
 				"  paused_check (" + disabledFilterRuleID + "): disabled rule; its row filter reads amount\n" +
-					"    The rule is not enabled, so the stale-column retirement pass leaves it alone.\n",
+					"    The rule is not enabled, so the migration leaves it alone.\n",
 			} {
 				if !strings.Contains(out, want) {
 					t.Errorf("--yes=%v: the warning is missing %q; got:\n%s", yes, want, out)
@@ -282,6 +283,8 @@ spec:
   fields:
     amount: {type: String, is_deleted: true}
     currency: {type: Text}
+  column_deletions:
+    amount: {reason: sender stopped sending it, future_files_policy: keep_out}
 `), "--yes")
 	if qerrors.GetExitCode(err) != 0 {
 		t.Fatal(err)

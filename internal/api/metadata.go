@@ -1,6 +1,9 @@
 package api
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // ActionFields describes the request fields the backend expects alongside a
 // resolve action for a blocker or a warning. It is the Go form of the spec's
@@ -204,10 +207,31 @@ func IssueTypeActionsFor(severity IssueSeverity) map[string][]string {
 }
 
 // ActionFieldsFor returns the request fields action expects when it resolves
-// an issue of severity.
+// an issue of severity, with ColumnMapFields applied.
 func ActionFieldsFor(severity IssueSeverity, action string) ActionFields {
 	if severity == IssueSeverityWarning {
-		return WarningActionFields[action]
+		return ColumnMapFields(action, WarningActionFields[action])
 	}
-	return AlertActionFields[action]
+	return ColumnMapFields(action, AlertActionFields[action])
+}
+
+// ValueGroup is the OneOf group ColumnMapFields adds: a new value for the
+// issue's column, or a map of columns to new values.
+var ValueGroup = []string{"new_value", "field_name_to_value"}
+
+// ColumnMapFields returns fields with field_name_to_value accepted in place of
+// new_value when action is overwrite_value, fields require new_value and
+// fields list field_name_to_value as optional: both leave Required and
+// Optional and become the OneOf group ValueGroup. Otherwise it returns fields
+// unchanged.
+func ColumnMapFields(action string, fields ActionFields) ActionFields {
+	if action != string(AlertActionOverwriteValue) ||
+		!slices.Contains(fields.Required, "new_value") || !slices.Contains(fields.Optional, "field_name_to_value") {
+		return fields
+	}
+	inGroup := func(name string) bool { return slices.Contains(ValueGroup, name) }
+	fields.Required = slices.DeleteFunc(slices.Clone(fields.Required), inGroup)
+	fields.Optional = slices.DeleteFunc(slices.Clone(fields.Optional), inGroup)
+	fields.OneOf = append(slices.Clone(fields.OneOf), slices.Clone(ValueGroup))
+	return fields
 }

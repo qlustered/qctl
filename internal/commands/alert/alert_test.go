@@ -781,8 +781,9 @@ func TestResolveRerunTrainingRefusedWithoutTrainingFiles(t *testing.T) {
 }
 
 // severeRuleBugAlert is an unresolved severe_rule_bug alert on table 42
-// offering the four parameterless actions metadata.gen.go records, in the
-// order the backend sends them.
+// offering what the backend lists on an open one, in the order it sends them:
+// the type's actions metadata.gen.go records, less retry_requeue, which
+// filter_retry_requeue lists only on a resolved alert.
 func severeRuleBugAlert() alerts.AlertFull {
 	createdAt := time.Date(2026, 8, 20, 9, 0, 0, 0, time.UTC)
 	resolvableByUser := true
@@ -793,7 +794,6 @@ func severeRuleBugAlert() alerts.AlertFull {
 		api.AlertActionNotifyRuleAuthor,
 		api.AlertActionDisableRule,
 		api.AlertActionUpgradeRuleRevision,
-		api.AlertActionRetryRequeue,
 	}
 	return alerts.AlertFull{
 		ID:               9,
@@ -869,6 +869,9 @@ func registerRuleDetail(mock *testutil.MockAPIServer, producedFields int) *int {
 // why the arm is kept as correct guidance if the guard ever fires.
 //
 // Do not read a green test here as evidence that a qctl user can reach this.
+// The first test sends disable_rule, the one offered action whose resolve
+// reaches the guard's call in AlertController.__call__; it passes there only
+// because its handler disabled the rule first.
 //
 // Exit 2, not 1: the 409 rides an unbroken Unwrap chain through
 // *alerts.APIError, and a %v anywhere on that path would silently downgrade it
@@ -879,7 +882,7 @@ func TestResolveRewrites409SevereRuleBugStillActive(t *testing.T) {
 	register409(mock, "SEVERE_RULE_BUG_RULE_STILL_ACTIVE",
 		"This alert cannot be resolved while the rule it names is still in place.")
 
-	_, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "retry_requeue")
+	_, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "disable_rule")
 	if err == nil {
 		t.Fatal("expected the 409 to surface as an error")
 	}
@@ -906,16 +909,18 @@ func TestResolveRewrites409SevereRuleBugStillActive(t *testing.T) {
 // The backend filters spec.actions by role, so disable_rule may not be on
 // offer. Suggesting it then would produce a command ValidateAction rejects —
 // the same guard TestResolveNoTrainingJobOnlySuggestsAnOfferedAction pins.
+// Without disable_rule no offered action reaches the guard at all, so this
+// sends notify_rule_author only to pin the mapping.
 func TestResolveSevereRuleBugOnlySuggestsAnOfferedAction(t *testing.T) {
 	mock := newAlertTestEnv(t)
 	alert := severeRuleBugAlert()
-	onlyRequeue := []api.AlertAction{api.AlertActionRetryRequeue}
-	alert.AlertActionsList = &onlyRequeue
+	withoutDisable := []api.AlertAction{api.AlertActionNotifyRuleAuthor, api.AlertActionUpgradeRuleRevision}
+	alert.AlertActionsList = &withoutDisable
 	registerGetAlert(mock, alert)
 	register409(mock, "SEVERE_RULE_BUG_RULE_STILL_ACTIVE",
 		"This alert cannot be resolved while the rule it names is still in place.")
 
-	_, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "retry_requeue")
+	_, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "notify_rule_author")
 	if err == nil {
 		t.Fatal("expected the 409 to surface as an error")
 	}
@@ -1324,5 +1329,126 @@ func TestResolveTouchesSchemaDiagnosisCoversBothDoors(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("diagnosis must name %q, got: %v", want, err)
 		}
+	}
+}
+
+// columnFindingAlert is an open series_totals_differ finding 9 whose list
+// offers try_again, as the by-id GET can.
+func columnFindingAlert() alerts.AlertFull {
+	resolved := false
+	actions := []api.AlertAction{api.AlertActionTryAgain}
+	return alerts.AlertFull{
+		ID:               9,
+		DatasetID:        42,
+		IssueType:        api.AlertTypeSeriesTotalsDiffer,
+		Msg:              "The amount total differs from the other series' total.",
+		Count:            1,
+		Resolved:         &resolved,
+		AlertActionsList: &actions,
+	}
+}
+
+// The backend refuses every action on a column finding, so resolve refuses one
+// after its read and before any POST, on --action, --dry-run and -f alike.
+func TestResolveRefusesAColumnFindingBeforeSending(t *testing.T) {
+	manifest := "apiVersion: qluster.ai/v1\nkind: AlertResolution\nmetadata:\n  id: 9\nspec:\n  action: try_again\n"
+	for name, args := range map[string]func(t *testing.T) []string{
+		"--action": func(*testing.T) []string { return []string{"alert", "resolve", "9", "--action", "try_again", "--yes"} },
+		"--dry-run": func(*testing.T) []string {
+			return []string{"alert", "resolve", "9", "--action", "try_again", "--dry-run"}
+		},
+		"-f": func(t *testing.T) []string {
+			return []string{"alert", "resolve", "-f", writeManifest(t, manifest), "--yes"}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			mock := newAlertTestEnv(t)
+			registerGetAlert(mock, columnFindingAlert())
+			posted := false
+			mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9",
+				func(w http.ResponseWriter, _ *http.Request) {
+					posted = true
+					testutil.RespondJSON(w, http.StatusOK, api.AlertResolveResponseSchema{})
+				})
+			out, err := runAlertCommand(t, args(t)...)
+			if err == nil {
+				t.Fatalf("want a refusal of the column finding\n%s", out)
+			}
+			if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+				t.Errorf("exit code = %d, want %d (%v)", code, qerrors.ExitBadUsage, err)
+			}
+			if !strings.Contains(err.Error()+out, "column finding") {
+				t.Errorf("the refusal must name the column finding, got: %v\n%s", err, out)
+			}
+			if posted {
+				t.Error("must not send a resolve for a column finding")
+			}
+		})
+	}
+}
+
+// alert propose refuses a column finding as resolve does, after its read of the
+// alert and before any proposal is sent: the backend refuses a change proposal
+// targeting one.
+func TestProposeRefusesAColumnFindingBeforeSending(t *testing.T) {
+	manifest := "apiVersion: qluster.ai/v1\nkind: AlertResolution\nmetadata:\n  id: 9\nspec:\n  action: try_again\n"
+	for name, args := range map[string]func(t *testing.T) []string{
+		"--action": func(*testing.T) []string { return []string{"alert", "propose", "9", "--action", "try_again"} },
+		"--dry-run": func(*testing.T) []string {
+			return []string{"alert", "propose", "9", "--action", "try_again", "--dry-run"}
+		},
+		"-f": func(t *testing.T) []string { return []string{"alert", "propose", "-f", writeManifest(t, manifest)} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			mock := newAlertTestEnv(t)
+			registerGetAlert(mock, columnFindingAlert())
+			posted := false
+			mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/change-proposals",
+				func(w http.ResponseWriter, _ *http.Request) {
+					posted = true
+					w.WriteHeader(http.StatusCreated)
+				})
+			out, err := runAlertCommand(t, args(t)...)
+			if err == nil {
+				t.Fatalf("want a refusal of the column finding\n%s", out)
+			}
+			if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+				t.Errorf("exit code = %d, want %d (%v)", code, qerrors.ExitBadUsage, err)
+			}
+			if !strings.Contains(err.Error()+out, "column finding") {
+				t.Errorf("the refusal must name the column finding, got: %v\n%s", err, out)
+			}
+			if strings.Contains(out, "kind: AlertResolution") {
+				t.Errorf("--dry-run wrote a manifest for a column finding\n%s", out)
+			}
+			if posted {
+				t.Error("must not send a proposal for a column finding")
+			}
+		})
+	}
+}
+
+// A finding type this client does not know is no finding to it, so resolve
+// sends; the server's 422, which carries no error_code, passes through with
+// its message and exit 2.
+func TestResolvePassesTheServersColumnFindingRefusalThrough(t *testing.T) {
+	const refused = "A column finding can not be resolved, unresolved or acted on."
+	mock := newAlertTestEnv(t)
+	newer := columnFindingAlert()
+	newer.IssueType = "a_finding_from_a_newer_server"
+	registerGetAlert(mock, newer)
+	mock.RegisterHandler("POST", "/api/orgs/"+testOrgID+"/alerts/resolve/9",
+		func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusUnprocessableEntity, map[string]any{"detail": map[string]any{"msg": refused}})
+		})
+	out, err := runAlertCommand(t, "alert", "resolve", "9", "--action", "try_again", "--yes")
+	if err == nil {
+		t.Fatalf("want the server's 422\n%s", out)
+	}
+	if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+		t.Errorf("exit code = %d, want %d (%v)", code, qerrors.ExitBadUsage, err)
+	}
+	if !strings.Contains(err.Error(), refused) {
+		t.Errorf("error must carry the server's message, got: %v", err)
 	}
 }

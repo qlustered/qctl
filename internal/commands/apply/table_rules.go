@@ -10,6 +10,7 @@ import (
 	"github.com/qlustered/qctl/internal/api"
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/dataset_rules"
+	"github.com/qlustered/qctl/internal/datasets"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/pkg/jsonschemautil"
 	"github.com/qlustered/qctl/internal/row_filters"
@@ -137,7 +138,7 @@ func formatColumnMapping(mapping map[string]string) string {
 // TO, so the target's param_schema wins over the live rule's, and so does its
 // enriched_field_schemas for a produced field the target declares.
 func patchRuleRevision(rvClient *rule_versions.Client, token string, manifest *dataset_rules.TableRuleApplyManifest, detail *dataset_rules.DatasetRuleDetail) (*rule_versions.RuleRevisionFull, error) {
-	if !dataset_rules.NeedsRuleRevision(manifest) {
+	if !dataset_rules.NeedsRuleRevision(manifest, detail) {
 		return nil, nil
 	}
 	revID := dataset_rules.PatchRevisionID(manifest, detail)
@@ -250,7 +251,7 @@ func loadTableRuleManifest(doc manifestDoc) (*dataset_rules.TableRuleApplyManife
 // warnings and --wait progress.
 func applyTableRuleManifest(out, promptOut io.Writer, client *dataset_rules.Client, rvClient *rule_versions.Client, token string, doc manifestDoc, manifest *dataset_rules.TableRuleApplyManifest, orgID, orgName, serverURL string, opts tableRuleApplyOptions) (any, error) {
 	if manifest.IsPatch() {
-		result, err := applyTableRulePatch(out, promptOut, client, rvClient, token, doc, orgID, orgName, manifest, opts.yes)
+		result, err := applyTableRulePatch(out, promptOut, client, rvClient, token, doc, orgID, orgName, manifest, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -263,17 +264,29 @@ func applyTableRuleManifest(out, promptOut io.Writer, client *dataset_rules.Clie
 	return applyTableRuleInstantiate(out, promptOut, client, rvClient, token, doc, orgID, orgName, serverURL, manifest, opts)
 }
 
+// preparedPatch is a patch manifest ready to send.
+type preparedPatch struct {
+	// detail is the live rule.
+	detail *dataset_rules.DatasetRuleDetail
+	// body is the merge-patch body.
+	body map[string]interface{}
+	// restated names the fields the reconcile dropped as restatements of the
+	// live rule.
+	restated []string
+	// produced is what the body's produced_fields does to the rule's
+	// declarations, or nil.
+	produced *dataset_rules.ProducedFieldEffects
+}
+
 // preparePatchBody turns a resolved patch manifest into the merge-patch body,
-// doing every check that has to happen before the request and returning the
-// live rule alongside, which the confirmation block renders old -> new against.
+// doing every check that has to happen before the request.
 //
 // The manifest-sets-nothing rejection stays first, so it is still reached
-// before any request. What it cannot speak for is the body AFTER the reconcile
-// below, which may drop a key: that emptiness means "unchanged", and belongs to
-// the caller, to which the third result names the fields the reconcile dropped.
-func preparePatchBody(client *dataset_rules.Client, rvClient *rule_versions.Client, token string, doc manifestDoc, manifest *dataset_rules.TableRuleApplyManifest) (*dataset_rules.DatasetRuleDetail, map[string]interface{}, []string, error) {
+// before any request. An empty body after the reconcile means "unchanged",
+// and is the caller's to report.
+func preparePatchBody(client *dataset_rules.Client, rvClient *rule_versions.Client, schemas *datasets.Client, token string, doc manifestDoc, manifest *dataset_rules.TableRuleApplyManifest) (*preparedPatch, error) {
 	if len(dataset_rules.BuildPatchMap(manifest)) == 0 {
-		return nil, nil, nil, dataset_rules.NoPatchableFieldsError(doc.Source)
+		return nil, dataset_rules.NoPatchableFieldsError(doc.Source)
 	}
 
 	// Fetch the current rule unconditionally, though what it powers is
@@ -283,7 +296,7 @@ func preparePatchBody(client *dataset_rules.Client, rvClient *rule_versions.Clie
 	// wasted GET per document in a batch.
 	detail, err := client.GetDatasetRuleDetail(token, manifest.Metadata.ID)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("failed to fetch existing table rule: %w", err)
+		return nil, fmt.Errorf("failed to fetch existing table rule: %w", err)
 	}
 
 	// One revision fetch serves both checks below, and only happens when the
@@ -291,24 +304,25 @@ func preparePatchBody(client *dataset_rules.Client, rvClient *rule_versions.Clie
 	// spec.rule_revision_id is a full UUID here.
 	revDetail, err := patchRuleRevision(rvClient, token, manifest, detail)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 
 	// Revision-dependent fields are prepared BEFORE the patch body is built:
 	// produced fields may need a schema filled in, and params must satisfy the
 	// governing revision's param_schema. The reconcile then compares the
-	// resolved declarations against the live ones, which is what refuses a drop
-	// the backend would accept and fail to promote, and drops a pure
-	// restatement -- of the declarations or of the rule's name -- from the body.
+	// resolved declarations against the live ones, drops a pure restatement --
+	// of the declarations or of the rule's name -- from the body, and reports
+	// what a drop or retype does.
 	if err := dataset_rules.PreparePatchRevisionFields(manifest, revDetail, doc.Source); err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	restated, err := dataset_rules.ReconcilePatchWithLive(manifest, detail, doc.Source)
+	applied := dataset_rules.AppliedColumnsLoader(schemas, token, detail.DatasetID)
+	restated, produced, err := dataset_rules.ReconcilePatchWithLive(manifest, detail, revDetail, applied, doc.Source)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 
-	return detail, dataset_rules.BuildPatchMap(manifest), restated, nil
+	return &preparedPatch{detail: detail, body: dataset_rules.BuildPatchMap(manifest), restated: restated, produced: produced}, nil
 }
 
 // confirmTableRulePatch prints the pre-flight block and asks. It returns
@@ -317,7 +331,7 @@ func preparePatchBody(client *dataset_rules.Client, rvClient *rule_versions.Clie
 // The pre-flight block is the prompt's context, not a result: with --yes there
 // is no question, and every value in it is something the caller just wrote in
 // the manifest.
-func confirmTableRulePatch(out, promptOut io.Writer, doc manifestDoc, orgID, orgName string, manifest *dataset_rules.TableRuleApplyManifest, detail *dataset_rules.DatasetRuleDetail, patch map[string]interface{}, resolvedFrom string, yes bool) error {
+func confirmTableRulePatch(out, promptOut io.Writer, doc manifestDoc, orgID, orgName string, manifest *dataset_rules.TableRuleApplyManifest, prepared *preparedPatch, resolvedFrom string, yes bool) error {
 	if yes {
 		return nil
 	}
@@ -327,7 +341,7 @@ func confirmTableRulePatch(out, promptOut io.Writer, doc manifestDoc, orgID, org
 	fmt.Fprintf(out, "File         : %s\n", doc.Source)
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, "Changes to apply:")
-	changes := dataset_rules.PatchFieldChanges(detail, patch)
+	changes := dataset_rules.PatchFieldChanges(prepared.detail, prepared.body)
 	if resolvedFrom != "" {
 		for i := range changes {
 			if changes[i].Field == "rule_revision_id" {
@@ -338,6 +352,10 @@ func confirmTableRulePatch(out, promptOut io.Writer, doc manifestDoc, orgID, org
 	}
 	fmt.Fprint(out, dataset_rules.FormatFieldChanges(changes, "  "))
 	fmt.Fprintln(out)
+	if effects := dataset_rules.FormatProducedFieldEffects(prepared.produced); effects != "" {
+		fmt.Fprint(out, effects)
+		fmt.Fprintln(out)
+	}
 
 	if !cmdutil.CanPrompt() {
 		return qerrors.NewBadUsagef("confirmation required for %s: re-run with --yes (-y) to apply without prompting", doc.Source)
@@ -358,8 +376,9 @@ func confirmTableRulePatch(out, promptOut io.Writer, doc manifestDoc, orgID, org
 
 // applyTableRulePatch patches an existing table rule and returns the rule as
 // the 200 answered it, the live rule when nothing was sent, or the staged
-// suggestion of a 202.
-func applyTableRulePatch(out, promptOut io.Writer, client *dataset_rules.Client, rvClient *rule_versions.Client, token string, doc manifestDoc, orgID, orgName string, manifest *dataset_rules.TableRuleApplyManifest, yes bool) (any, error) {
+// suggestion of a 202. Under --yes the produced-field effects the
+// confirmation would have shown follow the outcome.
+func applyTableRulePatch(out, promptOut io.Writer, client *dataset_rules.Client, rvClient *rule_versions.Client, token string, doc manifestDoc, orgID, orgName string, manifest *dataset_rules.TableRuleApplyManifest, opts tableRuleApplyOptions) (any, error) {
 	// The rebind. dataset_rules.ResolvePatchRebind is a no-op when the manifest
 	// names no rule, and otherwise enforces the spec.rule /
 	// spec.rule_revision_id exclusion and the release-needs-rule pairing and
@@ -373,10 +392,11 @@ func applyTableRulePatch(out, promptOut io.Writer, client *dataset_rules.Client,
 		return nil, err
 	}
 
-	detail, patch, restated, err := preparePatchBody(client, rvClient, token, doc, manifest)
+	prepared, err := preparePatchBody(client, rvClient, opts.schemas, token, doc, manifest)
 	if err != nil {
 		return nil, err
 	}
+	detail, patch, restated := prepared.detail, prepared.body, prepared.restated
 
 	// An empty body here is not the "manifest sets nothing" case -- that one is
 	// rejected inside preparePatchBody, before any request. It is a manifest
@@ -392,8 +412,14 @@ func applyTableRulePatch(out, promptOut io.Writer, client *dataset_rules.Client,
 		return detail, nil
 	}
 
-	if err := confirmTableRulePatch(out, promptOut, doc, orgID, orgName, manifest, detail, patch, resolvedFrom, yes); err != nil {
+	if err := confirmTableRulePatch(out, promptOut, doc, orgID, orgName, manifest, prepared, resolvedFrom, opts.yes); err != nil {
 		return nil, err
+	}
+	reportEffects := func() {
+		if effects := dataset_rules.FormatProducedFieldEffects(prepared.produced); opts.yes && effects != "" {
+			fmt.Fprint(out, effects)
+			fmt.Fprintln(out)
+		}
 	}
 
 	// Patch rule
@@ -415,11 +441,13 @@ func applyTableRulePatch(out, promptOut io.Writer, client *dataset_rules.Client,
 				fmt.Fprintf(out, "After the filter is applied and the rule enabled: qctl table-rule recheck-clean-rows %s --table-id %d --dry-run\n", detail.ID.String(), detail.DatasetID)
 			}
 		}
+		reportEffects()
 		return outcome.Staged, nil
 	}
 
 	renderUpdatedOutcome(out, outcome.Applied, outcome.SeverityReroute)
 	offerCleanRowRecheck(out, client, token, detail, outcome.Applied, patch)
+	reportEffects()
 	return outcome.Applied, nil
 }
 

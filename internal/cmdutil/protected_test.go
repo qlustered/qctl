@@ -93,6 +93,30 @@ func TestIsDestructiveAction(t *testing.T) {
 		"apply_migration":              false,
 		"mark_file_unavailable":        false,
 		"ignore_issue_for_value":       false,
+		// Deletes the named quarantine rows and the live ones sharing their
+		// initial signature (atlas AlertController._handle_delete_row).
+		"delete_row": true,
+		// Trashes the file, deleting its loaded rows (atlas
+		// held_file_controller.py veto_held_file_release).
+		"veto_held_file_release": true,
+		// Un-trashes the file and requeues it (atlas held_file_controller.py
+		// withdraw_held_file_release_veto).
+		"withdraw_held_file_release_veto": false,
+		// Marks the columns deleted and disables the rules reading them (atlas
+		// columns_no_longer_sent.py drop_columns_no_longer_sent).
+		"drop_columns_no_longer_sent": true,
+		// Removes an ignore entry, so later files load the column (atlas
+		// dropped_column_alerts.py stop_ignoring_dropped_column).
+		"stop_ignoring_column": false,
+		// Records an acknowledgement on the alert body and nothing else (atlas
+		// dropped_column_alerts.py keep_ignoring_dropped_column).
+		"keep_ignoring_column": false,
+		// Adds the deleted column back, nullable and empty (atlas
+		// dropped_column_handlers.py handle_restore_deleted_column).
+		"restore_deleted_column": false,
+		// Sets is_deleted false on the column (atlas dropped_column_handlers.py
+		// handle_unhide_column).
+		"unhide_column": false,
 	} {
 		if got := IsDestructiveAction(action); got != want {
 			t.Errorf("IsDestructiveAction(%q) = %v, want %v", action, got, want)
@@ -100,26 +124,75 @@ func TestIsDestructiveAction(t *testing.T) {
 	}
 }
 
-// An action whose name says it removes something, or that ignores files, has
-// to be classified: a spec regen that adds one fails here until it is.
-func TestEveryActionThatLooksDestructiveIsClassified(t *testing.T) {
-	looksDestructive := func(a string) bool {
-		for _, word := range []string{"delete", "discard", "drop", "purge", "remove", "retire", "kill", "reject"} {
-			if strings.Contains(a, word) {
-				return true
-			}
+// destructiveActionWords mark an action that probably removes something, as
+// substrings of its name.
+var destructiveActionWords = []string{
+	"delete", "discard", "drop", "purge", "remove", "retire", "kill", "reject",
+	"trash", "veto", "destroy", "wipe", "truncate",
+}
+
+// notDestructiveActions are the actions whose name says otherwise, each with
+// why.
+var notDestructiveActions = map[string]string{
+	"restore_deleted_column":          "adds a deleted column back to the table, nullable and empty; it removes nothing",
+	"withdraw_held_file_release_veto": "ends a veto: un-trashes the file and requeues it, restoring its sender's release",
+}
+
+func looksLikeADestructiveAction(a string) bool {
+	for _, word := range destructiveActionWords {
+		if strings.Contains(a, word) {
+			return true
 		}
-		return strings.HasPrefix(a, "ignore_") && strings.Contains(a, "file")
 	}
+	return strings.HasPrefix(a, "ignore_") && strings.Contains(a, "file")
+}
+
+// An action whose name says it removes something, or that ignores files, has
+// to be classified: a spec regen that adds one fails here until it is, either
+// in IsDestructiveAction or in notDestructiveActions with the reason.
+func TestEveryActionThatLooksDestructiveIsClassified(t *testing.T) {
 	for _, enum := range []string{"AlertAction"} {
 		actions := api.StringEnumValues[enum]
 		if len(actions) == 0 {
 			t.Fatalf("api.StringEnumValues[%q] is empty; the enum moved", enum)
 		}
 		for _, a := range actions {
-			if looksDestructive(a) && !IsDestructiveAction(a) {
+			if looksLikeADestructiveAction(a) && !IsDestructiveAction(a) && notDestructiveActions[a] == "" {
 				t.Errorf("%s %s looks destructive but IsDestructiveAction does not classify it", enum, a)
 			}
+		}
+	}
+}
+
+// An exception that no longer names an action, no longer needs excusing, or
+// that IsDestructiveAction now classifies, is stale and must go.
+func TestNotDestructiveActionsAreStillExceptions(t *testing.T) {
+	enum := map[string]bool{}
+	for _, a := range api.StringEnumValues["AlertAction"] {
+		enum[a] = true
+	}
+	for a := range notDestructiveActions {
+		switch {
+		case !enum[a]:
+			t.Errorf("notDestructiveActions lists %s, which is not an AlertAction", a)
+		case !looksLikeADestructiveAction(a):
+			t.Errorf("notDestructiveActions lists %s, whose name no longer looks destructive", a)
+		case IsDestructiveAction(a):
+			t.Errorf("notDestructiveActions lists %s, which IsDestructiveAction classifies as destructive", a)
+		}
+	}
+}
+
+// An entry of destructiveActions that names no action leaves its renamed
+// replacement ungated.
+func TestDestructiveActionsExist(t *testing.T) {
+	enum := map[string]bool{}
+	for _, a := range api.StringEnumValues["AlertAction"] {
+		enum[a] = true
+	}
+	for a := range destructiveActions {
+		if !enum[a] {
+			t.Errorf("destructiveActions lists %s, which is not an AlertAction", a)
 		}
 	}
 }

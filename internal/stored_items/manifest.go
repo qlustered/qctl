@@ -81,6 +81,9 @@ type FileStatus struct {
 	// WaitingOn is who must act next on the file's stopped step; nil while
 	// no step is stopped or when the progress was not read.
 	WaitingOn *api.WaitingOn `yaml:"waiting_on,omitempty" json:"waiting_on,omitempty"`
+	// RoutingRemedy is why the file waits for its reporting period and the
+	// caller's next step; nil when the progress has none or was not read.
+	RoutingRemedy *FileRoutingRemedy `yaml:"routing_remedy,omitempty" json:"routing_remedy,omitempty"`
 }
 
 // FileHold is the recorded hold decision for a file.

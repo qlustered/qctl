@@ -389,6 +389,31 @@ spec:
 	}
 }
 
+// TestSettingsModelRetiredNonStringNullableKey covers a manifest that still
+// sets the setting the server removed: it exits 2 telling the user to delete
+// the key, not with a "possible typo".
+func TestSettingsModelRetiredNonStringNullableKey(t *testing.T) {
+	_, err := ParseTableManifest([]byte(`
+apiVersion: qluster.ai/v1
+kind: Table
+metadata:
+  name: orders
+spec:
+  destination_id: 1
+  database_name: analytics
+  table_name: orders
+  backup_settings_id: 1
+  settings_model:
+    non_string_fields_are_all_nullable: false
+`))
+	if code := qerrors.GetExitCode(err); code != qerrors.ExitBadUsage {
+		t.Fatalf("exit code = %d, want %d (err: %v)", code, qerrors.ExitBadUsage, err)
+	}
+	if !strings.Contains(err.Error(), "delete the key") || strings.Contains(err.Error(), "typo") {
+		t.Errorf("error = %v, want it to say the key is retired and to delete it", err)
+	}
+}
+
 func TestMarkedValidValuesDecodeHint(t *testing.T) {
 	const yamlHeader = `apiVersion: qluster.ai/v1
 kind: Table

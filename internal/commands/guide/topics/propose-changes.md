@@ -20,6 +20,7 @@ Proposal ids are full UUIDs: copy them from command output.
 ```bash
 qctl alert propose 9 --action ignore_issue_for_value   # a blocker or a warning alike
 qctl alert propose 9 --action map_value --dry-run      # an action that needs input: write the manifest first
+qctl alert propose 9 --action delete_row --dry-run     # a blocker's delete_row: name the rows in spec.ids
 qctl alert propose -f fix.yaml --also-alert 10         # the filled-in manifest, also resolving alert 10
 ```
 
@@ -27,9 +28,10 @@ qctl alert propose -f fix.yaml --also-alert 10         # the filled-in manifest,
 way first. The proposal goes straight to review (`pending_review`) and holds
 its alert, and every one it also resolves, until it is decided;
 `--draft` keeps it a draft that holds nothing until you submit it. A
-row-scoped payload (`ignore_rule_for_row` or `overwrite_value`, and on a
-warning `overwrite_rule_outputs`, naming `ids`) holds only those rows of its
-target, so another row of the same issue can take a proposal of its own.
+row-scoped payload (`ignore_rule_for_row`, `overwrite_value` or `delete_row`,
+and on a warning `overwrite_rule_outputs`, naming `ids`) holds only those
+rows of its target, so another row of the same issue can take a proposal of
+its own.
 Another proposal that names a held issue or row is refused with 409
 `CHANGE_PROPOSAL_ACTIVE`, and qctl names the holder.
 

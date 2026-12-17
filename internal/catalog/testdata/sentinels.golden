@@ -1,6 +1,7 @@
 qctl
 qctl alert
 qctl auth
+qctl business-unit
 qctl cache
 qctl cache aliases
 qctl cache releases
@@ -13,6 +14,7 @@ qctl create
 qctl data-review
 qctl data-review-group
 qctl delete
+qctl deleted-column
 qctl deliverable
 qctl deliverable-run
 qctl describe

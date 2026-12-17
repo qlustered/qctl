@@ -6,6 +6,7 @@ import (
 
 	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/dataset_rules"
+	"github.com/qlustered/qctl/internal/datasets"
 	qerrors "github.com/qlustered/qctl/internal/errors"
 	"github.com/qlustered/qctl/internal/rule_versions"
 	"github.com/qlustered/qctl/internal/terminal"
@@ -49,31 +50,31 @@ func loadPatchManifest(data []byte, filePath string) (dataset_rules.TableRuleApp
 // and an omitted produced-field schema depend on it. A preview judged against
 // a different revision could reject a valid request or bless an invalid one.
 //
-// The reconcile then runs unconditionally, unlike the resolve: `produced_fields:
-// []` needs no revision to resolve against but is exactly the value the
-// reconcile has to judge, since clearing a rule's declarations is the change the
-// backend accepts and then refuses to promote.
-func prepareDiffRevisionFields(token string, rvClient *rule_versions.Client, manifest *dataset_rules.TableRuleApplyManifest, detail *dataset_rules.DatasetRuleDetail, filePath string) error {
+// It returns what the previewed produced_fields does to the rule's
+// declarations, or nil.
+func prepareDiffRevisionFields(token string, rvClient *rule_versions.Client, schemas *datasets.Client, manifest *dataset_rules.TableRuleApplyManifest, detail *dataset_rules.DatasetRuleDetail, filePath string) (*dataset_rules.ProducedFieldEffects, error) {
 	var revDetail *rule_versions.RuleRevisionFull
-	if dataset_rules.NeedsRuleRevision(manifest) {
+	if dataset_rules.NeedsRuleRevision(manifest, detail) {
 		revID := dataset_rules.PatchRevisionID(manifest, detail)
 		var err error
 		revDetail, err = rvClient.GetRuleRevisionDetails(token, revID)
 		if err != nil {
-			return fmt.Errorf("failed to fetch rule revision %s: %w", revID, err)
+			return nil, fmt.Errorf("failed to fetch rule revision %s: %w", revID, err)
 		}
 	}
 	if err := dataset_rules.PreparePatchRevisionFields(manifest, revDetail, filePath); err != nil {
-		return err
+		return nil, err
 	}
-	_, err := dataset_rules.ReconcilePatchWithLive(manifest, detail, filePath)
-	return err
+	applied := dataset_rules.AppliedColumnsLoader(schemas, token, detail.DatasetID)
+	_, effects, err := dataset_rules.ReconcilePatchWithLive(manifest, detail, revDetail, applied, filePath)
+	return effects, err
 }
 
-// diffTableRule previews a TableRule patch: one "field : old -> new" line
-// per changed key the manifest sets, then the exact merge-patch body apply
-// would send. Returns ErrDiffDifferences (silent exit 1) when differences
-// exist, nil (exit 0, no output) when there are none.
+// diffTableRule previews a TableRule patch: one "field : old -> new" line per
+// changed key the manifest sets, the "Produced columns:" block of a
+// produced_fields value that drops or retypes a declaration, then the exact
+// merge-patch body apply would send. Returns ErrDiffDifferences (silent exit
+// 1) when differences exist, nil (exit 0, no output) when there are none.
 func diffTableRule(cmd *cobra.Command, doc document) error {
 	filePath := doc.Source
 	manifest, err := loadPatchManifest(doc.Data, filePath)
@@ -114,7 +115,9 @@ func diffTableRule(cmd *cobra.Command, doc document) error {
 		return fmt.Errorf("failed to fetch table rule %s: %w", manifest.Metadata.ID, err)
 	}
 
-	if err := prepareDiffRevisionFields(ctx.Credential.AccessToken, rvClient, &manifest, detail, filePath); err != nil {
+	schemas := datasets.NewClient(ctx.ServerURL, ctx.OrganizationID, ctx.Verbosity)
+	produced, err := prepareDiffRevisionFields(ctx.Credential.AccessToken, rvClient, schemas, &manifest, detail, filePath)
+	if err != nil {
 		return err
 	}
 
@@ -132,6 +135,9 @@ func diffTableRule(cmd *cobra.Command, doc document) error {
 
 	out := cmd.OutOrStdout()
 	fmt.Fprint(out, dataset_rules.FormatFieldChanges(changed, ""))
+	if effects := dataset_rules.FormatProducedFieldEffects(produced); effects != "" {
+		fmt.Fprintf(out, "\n%s", effects)
+	}
 	body, err := json.Marshal(patch)
 	if err != nil {
 		return fmt.Errorf("failed to encode patch body: %w", err)

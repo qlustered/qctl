@@ -94,7 +94,7 @@ func wrapList(label string, items []string, width int, indent string) string {
 // and reach the empty-names branch that no live path can produce.
 func buildLong(names []string) string {
 	header := `Create a resource imperatively. Valid resource types: dry-run-job,
-composite-dry-run-job, deliverable-run
+composite-dry-run-job, deliverable-run, business-unit
 
 Most other resources are managed declaratively from a YAML manifest with
 'qctl apply', which reads the kind from the file:
@@ -116,9 +116,10 @@ New to tables? Run: qctl guide onboard-table`
 	return header + list + footer
 }
 
-// applyManagedNames returns the resources `qctl apply -f` manages: every
-// embedded page declaring a manifest kind, each followed by its aliases in
-// parentheses. Sorted, because resources.Pages() already is.
+// applyManagedNames returns the resources `qctl apply -f` manages and create
+// has no subcommand for: every embedded page declaring a manifest kind whose
+// name is not in creatable, each followed by its aliases in parentheses.
+// Sorted, because resources.Pages() already is.
 //
 // It reads the pages rather than the catalog because catalog.classify keys the
 // apply class off page.Kind alone, so no cobra tree is required — and
@@ -127,7 +128,7 @@ New to tables? Run: qctl guide onboard-table`
 // (internal/commands/apply/apply.go): generate the help text from the same
 // fact the behavior reads, so --help can never advertise a set the create
 // redirect does not recognise.
-func applyManagedNames() []string {
+func applyManagedNames(creatable map[string]bool) []string {
 	pages, err := resources.Pages()
 	if err != nil {
 		// Unreachable in a shipped binary: the pages are a compiled embed that
@@ -137,7 +138,7 @@ func applyManagedNames() []string {
 	}
 	var out []string
 	for _, p := range pages {
-		if p.Kind == "" {
+		if p.Kind == "" || creatable[p.Name] {
 			continue
 		}
 		name := p.Name
@@ -171,7 +172,6 @@ func NewCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "create",
 		Short:       "Create a resource",
-		Long:        buildLong(applyManagedNames()),
 		Annotations: catalog.Parent(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -193,6 +193,13 @@ func NewCommand() *cobra.Command {
 	cmd.AddCommand(NewDryRunJobCommand())
 	cmd.AddCommand(NewCompositeDryRunJobCommand())
 	cmd.AddCommand(NewDeliverableRunCommand())
+	cmd.AddCommand(NewBusinessUnitCommand())
+
+	creatable := map[string]bool{}
+	for _, sub := range cmd.Commands() {
+		creatable[sub.Name()] = true
+	}
+	cmd.Long = buildLong(applyManagedNames(creatable))
 
 	return cmd
 }

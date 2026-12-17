@@ -15,9 +15,10 @@ import (
 // diffTableSchema previews a TableSchema apply: one "property: old → new" line
 // per changed field, then the exact request body apply would send.
 //
-// It shares datasets.BuildSchemaOverrides and datasets.SchemaPatchBody with
-// apply — not a parallel implementation — so the preview of a document cannot
-// drift from the request apply would send for that document.
+// It shares datasets.BuildSchemaOverrides, the client's
+// PlanSchemaColumnDeletions and datasets.SchemaPatchBody with apply — not a
+// parallel implementation — so the preview of a document cannot drift from
+// the request apply would send for that document.
 //
 // Returns ErrDiffDifferences (silent exit 1) when the override set is
 // non-empty, nil (exit 0, no output) when it is empty.
@@ -47,11 +48,19 @@ func diffTableSchema(cmd *cobra.Command, doc document) error {
 	if err != nil {
 		return err
 	}
+	deletions, notes, err := client.PlanSchemaColumnDeletions(ctx.Credential.AccessToken, datasetID, changes,
+		manifest.Spec.ColumnDeletions, doc.Source)
+	if err != nil {
+		return err
+	}
 	if len(overrides) == 0 {
 		return nil
 	}
 
 	out := cmd.OutOrStdout()
+	for _, note := range notes {
+		fmt.Fprintln(out, note)
+	}
 	fmt.Fprint(out, datasets.FormatSchemaFieldChanges(changes, ""))
 	// The warnings go to stdout with the rest of the diff -- stderr is
 	// contractually empty here, and callers gate on the exit code, not on the
@@ -64,7 +73,7 @@ func diffTableSchema(cmd *cobra.Command, doc document) error {
 			fmt.Fprintf(out, "\n%s", strings.TrimSuffix(warn, "\n"))
 		}
 	}
-	body, err := json.Marshal(datasets.SchemaPatchBody(detail, overrides))
+	body, err := json.Marshal(datasets.SchemaPatchBody(detail, overrides, deletions))
 	if err != nil {
 		return fmt.Errorf("failed to encode request body: %w", err)
 	}

@@ -3,6 +3,38 @@
 User-facing changes in each qctl release. A release `X.Y.Z` supports the
 Qluster server minor `X.Y`.
 
+## 2.149.0
+
+For Qluster server 2.149.
+
+- Atlas 520435a58: signatures-only overwrite_value map, SQL log erasure, held-file re-check
+- sender notes: print the overwrite_value fix as alert resolve flags
+- describe alert: NEXT ACTIONS on every resolved alert whose live list offers actions
+- release_held_file: ship atlas's corrected description and drop the alert page's caveat; clear the gotchas sweep
+- enable deliverable: a moved stale run shows its reason and its loss of download
+- Change review policy help: an unlisted delete_row alert key follows the rows_delete entry
+- delete standard-field: print the report measure and grouping dimension counts of a still-referenced refusal
+- Business units: list, create, rename, apply; a cloud source's unit by code
+- apply/diff -f table-rule: send a produced_fields drop or retype and say what the draft migration does to the column and the rule
+- deleted-column records: get deleted-columns, describe deleted-column, deleted-column edit
+- Table-schema delete warnings and composite 409 guidance: describe rule fates after atlas 82ce486fe
+- get sql-statements: read the SQL statement log by answer and page through it
+- Allow overwrite_value with a column map in place of new_value
+- add the four release-veto notification types
+- cloud_sources tests: classify the regenerated business_unit_id field
+- Support delete_row in alert resolve and propose
+- describe file: show the caller's routing remedy
+- get file-changes: show a keyed mirror file's change preview or recorded load
+- CloudSource header_cells round trip and header cell alert detail
+- Send column_deletions decisions on a TableSchema apply that deletes a column
+- Send a reason when dropping a column; show the dropped_column_data alert; list a file's dropped columns and a table's ignore entries
+- Remove the retired non_string_fields_are_all_nullable setting from the settings tests
+- Resolve drop_columns_no_longer_sent with columns, a reason and a future-files policy
+- Re-verify the backend gotchas against Atlas 2.148.0 and refresh the baseline
+- get submission-statuses: show the loaded file behind each issues report
+- Handle Atlas 2.148.0 column findings separately from actionable alerts
+- Classify the eight Atlas 2.148.0 error codes and require --context for veto_held_file_release and drop_columns_no_longer_sent on a protected context
+
 ## 2.145.0
 
 For Qluster server 2.145.

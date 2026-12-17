@@ -25,10 +25,16 @@ const diffSchemaDetailJSON = `{
   "migration_state": "draft_with_current", "state": "draft"
 }`
 
+// registerSchemaDetail answers the schema read with diffSchemaDetailJSON and
+// the table read with no stored schema overrides.
 func registerSchemaDetail(mock *testutil.MockAPIServer) {
 	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42/migration-details",
 		func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, json.RawMessage(diffSchemaDetailJSON))
+		})
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42",
+		func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, json.RawMessage(`{"id": 42, "name": "orders", "settings_model": {"schema_overrides": {}}}`))
 		})
 }
 

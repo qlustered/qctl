@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/qlustered/qctl/internal/api"
+	"github.com/qlustered/qctl/internal/cmdutil"
 	"github.com/qlustered/qctl/internal/pkg/timeutil"
 	"github.com/qlustered/qctl/internal/terminal"
 )
@@ -106,11 +107,8 @@ func answerLine(item api.WalkthroughItemSchema, kind api.WalkthroughAnswerKind, 
 	if kind == api.WalkthroughAnswerKindFixValue {
 		what = "fix the value as the note asks"
 	}
-	if offered.Mode == api.ActionModeResolve && action == string(api.AlertActionIgnoreRuleForRow) {
-		line := fmt.Sprintf("qctl alert resolve %d --action %s --row-id %d", item.AlertItemID, action, item.RowID)
-		if offered.ReasonRequired {
-			line += ` --reason "<text>"`
-		}
+	if args, ok := flagArgs(item, offered, action); ok {
+		line := fmt.Sprintf("qctl alert resolve %d --action %s --row-id %d%s", item.AlertItemID, action, item.RowID, args)
 		if thread != "" {
 			line += " --comment-thread-id " + thread
 		}
@@ -126,6 +124,29 @@ func answerLine(item api.WalkthroughItemSchema, kind api.WalkthroughAnswerKind, 
 		fill += ", comment_thread_id: " + thread
 	}
 	return fmt.Sprintf("qctl alert %s %d --action %s --dry-run   # %s; the manifest takes %s", verb, item.AlertItemID, action, what, fill)
+}
+
+// flagArgs are the `alert resolve` flags after --row-id that give offered on
+// item, and false when only a manifest can give it. Flags give a resolve with
+// ignore_rule_for_row, and one with overwrite_value on an item with fields.
+func flagArgs(item api.WalkthroughItemSchema, offered *api.WalkthroughActionSchema, action string) (string, bool) {
+	if offered.Mode != api.ActionModeResolve {
+		return "", false
+	}
+	switch {
+	case action == string(api.AlertActionIgnoreRuleForRow):
+		if offered.ReasonRequired {
+			return ` --reason "<text>"`, true
+		}
+		return "", true
+	case action == string(api.AlertActionOverwriteValue) && len(item.Fields) > 0:
+		var b strings.Builder
+		for _, f := range item.Fields {
+			b.WriteString(" --set " + cmdutil.ShellArg(terminal.Sanitize(f.FieldName)) + "=<value>")
+		}
+		return b.String(), true
+	}
+	return "", false
 }
 
 // offered is item's action for answer kind, nil when it has none.

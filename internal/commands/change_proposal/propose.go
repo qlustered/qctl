@@ -143,8 +143,8 @@ func ActionDocument(targetID int, action string) (*change_proposals.Document, er
 }
 
 // CheckTarget reads the document's target alert and checks that it offers
-// the document's action (for column mappings, that it awaits them) and the
-// spec against the alert's severity (alerts.CheckFlagAction when fromFlag,
+// the document's action (for column mappings, that it awaits them), that the
+// action can be proposed (alerts.CheckProposable), and the spec against the alert's severity (alerts.CheckFlagAction when fromFlag,
 // the action having come from --action; AlertResolutionSpec.ValidateFor
 // otherwise), then an apply_migration's key choice against the table's key
 // step (alerts.KeyChoicePreflight, warning on warn and naming the key fields
@@ -158,6 +158,9 @@ func CheckTarget(ctx *cmdutil.CommandContext, warn io.Writer, doc *change_propos
 		return fmt.Errorf("failed to get alert %d: %w", doc.TargetID, err)
 	}
 	if err := doc.Alert.ValidateAlert(alert); err != nil {
+		return err
+	}
+	if err := alerts.CheckProposable(alert, doc.Alert.Action); err != nil {
 		return err
 	}
 	if fromFlag {

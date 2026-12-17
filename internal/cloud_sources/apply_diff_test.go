@@ -513,8 +513,8 @@ func TestDiffSideEffects(t *testing.T) {
 // The top-level keys an update clears when the manifest leaves them out.
 func TestDiffClearedWhenOmittedKeys(t *testing.T) {
 	want := []string{
-		"broker_due_days", "csv_delimiter", "csv_escapechar", "csv_quotechar", "end_period_key",
-		"export_request_days", "routing_column", "routing_pattern", "start_period_key",
+		"broker_due_days", "business_unit_id", "csv_delimiter", "csv_escapechar", "csv_quotechar",
+		"end_period_key", "export_request_days", "routing_column", "routing_pattern", "start_period_key",
 	}
 	if got := ClearedWhenOmittedKeys(); !slices.Equal(got, want) {
 		t.Errorf("ClearedWhenOmittedKeys() = %v, want %v.\n"+

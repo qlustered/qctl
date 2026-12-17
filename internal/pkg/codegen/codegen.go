@@ -14,6 +14,10 @@ import (
 // Imports gives each package a rendered type names one qualifier, and renders
 // the import declaration for them. The zero value is ready to use.
 type Imports struct {
+	// Local maps a type to the unqualified name GoType renders it as, with no
+	// import recorded.
+	Local map[reflect.Type]string
+
 	qualifiers map[string]string // import path -> qualifier
 	paths      map[string]string // qualifier -> import path
 }
@@ -23,6 +27,9 @@ type Imports struct {
 // for a type the generated file could not name and for a kind a manifest field
 // cannot hold.
 func (im *Imports) GoType(t reflect.Type) (string, error) {
+	if local, ok := im.Local[t]; ok {
+		return local, nil
+	}
 	if name := t.Name(); name != "" && t.PkgPath() != "" {
 		q, err := im.qualifier(t)
 		if err != nil {

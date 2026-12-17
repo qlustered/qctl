@@ -113,3 +113,61 @@ spec:
 		t.Errorf("payload = %v, want %v", (*got)["payload"], want)
 	}
 }
+
+// deleteRowDoc proposes deleting rows 1042 and 7 of alert 9 with a reason and
+// the sender's note it follows.
+const deleteRowDoc = `apiVersion: qluster.ai/v1
+kind: AlertResolution
+metadata:
+  id: "9"
+spec:
+  action: delete_row
+  ids: [1042, 7]
+  reason: sent twice
+  comment_thread_id: 0190bbbb-1111-2222-3333-444444444444
+`
+
+// A delete_row proposal stores the resolve body, ids, reason and thread
+// included, and proposing it runs on a protected context without --context:
+// nothing is deleted until an approver approves it.
+func TestAlertProposeFileCarriesDeleteRowFields(t *testing.T) {
+	requireNonTTY(t)
+	manifest := writeFile(t, deleteRowDoc)
+	mock := newEnv(t)
+	serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionDeleteRow))
+	p := proposal(api.ChangeProposalStatePendingReview, 1)
+	action := api.AlertActionDeleteRow
+	ids := []int{1042, 7}
+	reason := "sent twice"
+	thread := uuid.MustParse("0190bbbb-1111-2222-3333-444444444444")
+	want := asJSON(t, api.AlertResolveSchema{Action: &action, Ids: &ids, Reason: &reason, CommentThreadID: &thread})
+	p.Payload = want
+	got := captureJSON(mock, "POST", proposalsURL, http.StatusCreated, p)
+	protectCurrentContext(t)
+
+	if _, _, err := run(t, "alert", "propose", "-f", manifest); err != nil {
+		t.Fatalf("propose on a protected context: %v", err)
+	}
+	if !reflect.DeepEqual((*got)["payload"], interface{}(want)) {
+		t.Errorf("payload = %v, want %v", (*got)["payload"], want)
+	}
+	if n := countRequests(mock, "POST"); n != 1 {
+		t.Errorf("%d POSTs, want only the proposal create", n)
+	}
+}
+
+// A row-scoped 409 CHANGE_PROPOSAL_ACTIVE answering a delete_row proposal
+// exits 2 naming the holder and the held rows.
+func TestAlertProposeDeleteRowAgainstHeldRows(t *testing.T) {
+	mock := newEnv(t)
+	serveJSON(mock, "GET", alertURL, http.StatusOK, issueAlert(api.AlertActionDeleteRow))
+	serveJSON(mock, "POST", proposalsURL, http.StatusConflict, apiError("CHANGE_PROPOSAL_ACTIVE", "These rows are held.",
+		map[string]interface{}{"active_change_proposal_ids": []string{holderID}, "alert_item_ids": []int{9}, "row_ids": []int{7}}))
+	_, _, err := run(t, "alert", "propose", "-f", writeFile(t, deleteRowDoc))
+	wantExit(t, err, qerrors.ExitBadUsage)
+	for _, want := range []string{"qctl describe change-proposal " + holderID, "or its rows 7"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q missing %q", err, want)
+		}
+	}
+}

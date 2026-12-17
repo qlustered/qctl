@@ -415,6 +415,7 @@ func TestGetNotificationsDefaultColumnsOmitTheContextColumns(t *testing.T) {
 func TestGetNotificationsNextStepHints(t *testing.T) {
 	threadID := uuid.MustParse("0190eeee-1111-2222-3333-444444444444")
 	ingestion, training := api.IngestionJob, api.TrainingJob
+	pass2, analyticsView := api.Pass2RunJob, api.AnalyticsViewRunJob
 	seriesID := uuid.MustParse("0190abab-1111-2222-3333-444444444444")
 	escalation := func(sourceID int, series *uuid.UUID, period string, datasetID *int) api.NotificationSchema {
 		return api.NotificationSchema{ID: notifTestUUID, NotificationType: api.NotificationTypeSeriesEscalation, DatasetID: datasetID,
@@ -462,6 +463,8 @@ func TestGetNotificationsNextStepHints(t *testing.T) {
 		}, []string{"Inspect ingestion job: qctl describe ingestion-job 123"}},
 		{"problem on our side naming another job type", []api.NotificationSchema{
 			{NotificationType: api.NotificationTypeProblemOnOurSide, JobID: testutil.IntPtr(123), JobType: &training},
+			{NotificationType: api.NotificationTypeProblemOnOurSide, JobID: testutil.IntPtr(124), JobType: &pass2},
+			{NotificationType: api.NotificationTypeProblemOnOurSide, JobID: testutil.IntPtr(125), JobType: &analyticsView},
 		}, nil},
 		{"comment reply", []api.NotificationSchema{
 			{NotificationType: api.NotificationTypeCommentReply, ThreadID: &threadID, DatasetID: testutil.IntPtr(7)},

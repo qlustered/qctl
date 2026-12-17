@@ -204,6 +204,8 @@ var tableScopedCommands = map[string]tableSelectorMode{
 	"qctl get value-recommendations": selectorPositional,
 	"qctl get rule-ignores":          selectorPositional,
 	"qctl get deleted-rows":          selectorPositional,
+	"qctl get ignore-entries":        selectorPositional,
+	"qctl get deleted-columns":       selectorPositional,
 	"qctl get rule-runs":             selectorPositional,
 	"qctl get data":                  selectorPositional,
 	"qctl describe table":            selectorPositional,
@@ -259,6 +261,7 @@ var tableScopedCommands = map[string]tableSelectorMode{
 	"qctl describe comment-thread":         selectorFlagsOnly, // <thread uuid>
 	"qctl describe duplicate-group":        selectorFlagsOnly, // <group uuid>
 	"qctl describe row":                    selectorFlagsOnly, // <row id>
+	"qctl describe deleted-column":         selectorFlagsOnly, // <record id>
 	"qctl describe rule-merge":             selectorFlagsOnly, // <merge id>
 	"qctl describe rule":                   selectorFlagsOnly, // <rule name or id>
 	"qctl get table-rule":                  selectorFlagsOnly, // <rule name or r-* alias>
@@ -275,6 +278,7 @@ var tableScopedCommands = map[string]tableSelectorMode{
 	"qctl suggestion accept":               selectorFlagsOnly, // <suggestion uuid>
 	"qctl suggestion dismiss":              selectorFlagsOnly, // <suggestion uuid>
 	"qctl suggestion edit":                 selectorFlagsOnly, // <suggestion uuid>
+	"qctl deleted-column edit":             selectorFlagsOnly, // <record id>
 	"qctl review request":                  selectorFlagsOnly, // <rule name>
 	"qctl upload file":                     selectorFlagsOnly, // <path>
 	"qctl create dry-run-job":              selectorFlagsOnly, // -f manifest
@@ -587,7 +591,7 @@ func prepareTableSelectorProbe(t *testing.T, n catalog.Node, probeFile, manifest
 	case "qctl comment-thread resolve", "qctl comment-thread unresolve",
 		"qctl describe comment-thread", "qctl get comment-threads":
 		args = []string{tableProbeUUID}
-	case "qctl describe row", "qctl describe rule-merge", "qctl pii-grant revoke",
+	case "qctl describe row", "qctl describe deleted-column", "qctl describe rule-merge", "qctl pii-grant revoke",
 		"qctl reveal alert", "qctl pii-access-request withdraw",
 		"qctl pii-access-request approve":
 		args = []string{"1"}
@@ -638,6 +642,9 @@ func prepareTableSelectorProbe(t *testing.T, n catalog.Node, probeFile, manifest
 	case "qctl suggestion edit":
 		args = []string{tableProbeUUID}
 		setTableProbeFlag(t, n.Cmd, "severity", "warning")
+	case "qctl deleted-column edit":
+		args = []string{"1"}
+		setTableProbeFlag(t, n.Cmd, "reason", "probe")
 	case "qctl review request":
 		args = []string{"rule-name"}
 	case "qctl upload file":

@@ -61,6 +61,15 @@ func rtOverrides() map[string]any {
 	}
 }
 
+// rtHeaderCells is a read's header_cells: labels with a trailing ':', a
+// whitespace run and a non-ASCII letter, in an order neither key sorts in.
+func rtHeaderCells() []any {
+	return []any{
+		map[string]any{"label": "Währung:", "column": "Währung"},
+		map[string]any{"label": "Report  date", "column": "Report Date"},
+	}
+}
+
 // rtLiveBody is a read of a cloud source of sourceType: every member the
 // server sends for any type, and rtOverrides. Every encrypted credential reads
 // as secretMask, except gpg_private_key, which was never set, and a qluster_ui
@@ -101,6 +110,7 @@ func rtLiveBody(sourceType DataSourceType) map[string]any {
 		"sftp_port":                       22,
 		"delete_source_file_after_backup": false,
 		"identify_header_by_column_names": []string{"Name", "Straße"},
+		"header_cells":                    rtHeaderCells(),
 		"ignore_column_ids":               []string{"1", "B"},
 		"raw_headers":                     []string{},
 		"csv_delimiter":                   "",
@@ -108,6 +118,7 @@ func rtLiveBody(sourceType DataSourceType) map[string]any {
 		"csv_escapechar":                  nil,
 		"schedule":                        "",
 		"table_series_id":                 nil,
+		"business_unit_id":                nil,
 		"routing_mode":                    nil,
 		"routing_pattern":                 nil,
 		"routing_column":                  nil,
@@ -199,6 +210,7 @@ func rtCases() []rtCase {
 	series := rtLiveBody(DataSourceTypeS3)
 	series["table_series_id"] = "5f0c7d1e-9a43-4b8e-8d2a-3c6f1e2b7a90"
 	series["routing_mode"] = "file_name"
+	series["business_unit_id"] = "9d3e1c7a-2b4f-4a6e-8c1d-5f7a9b3e2d10"
 	series["routing_pattern"] = "orders_{period}.csv"
 	series["export_request_days"] = 0
 	series["period_delta_cursors"] = []map[string]any{

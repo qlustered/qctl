@@ -14,7 +14,7 @@ func TestDiffKindsAnnotation(t *testing.T) {
 		t.Errorf("diff resource annotation = %q, want %q",
 			cmd.Annotations[catalog.AnnotationResource], catalog.Generic)
 	}
-	if got := cmd.Annotations[catalog.AnnotationKinds]; got != "CloudSource,Deliverable,LinkedTable,StandardField,Table,TableKind,TableRule,TableRuleTemplate,TableSchema,TableSeries" {
-		t.Errorf("diff kinds annotation = %q, want %q", got, "CloudSource,Deliverable,LinkedTable,StandardField,Table,TableKind,TableRule,TableRuleTemplate,TableSchema,TableSeries")
+	if got := cmd.Annotations[catalog.AnnotationKinds]; got != "BusinessUnit,CloudSource,Deliverable,LinkedTable,StandardField,Table,TableKind,TableRule,TableRuleTemplate,TableSchema,TableSeries" {
+		t.Errorf("diff kinds annotation = %q, want %q", got, "BusinessUnit,CloudSource,Deliverable,LinkedTable,StandardField,Table,TableKind,TableRule,TableRuleTemplate,TableSchema,TableSeries")
 	}
 }

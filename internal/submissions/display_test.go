@@ -264,6 +264,24 @@ func TestRowsWaitingOnSenderAndReport(t *testing.T) {
 	}
 }
 
+// LOADED-FILE and LOADED-FILE-ID come from the row's loaded file whatever
+// FILE names, and are "-" while it is null.
+func TestRowsLoadedFile(t *testing.T) {
+	held := &api.SubmissionBoardNotLoadedFileSchema{StoredItemID: 2, FileName: "held.csv"}
+	rows := Rows([]Row{
+		{BoardStatus: api.SubmissionBoardStatusReceived, PendingFile: held,
+			LatestFile: &api.SubmissionBoardFileSchema{StoredItemID: 2, FileName: "held.csv"},
+			LoadedFile: &api.SubmissionBoardFileSchema{StoredItemID: 1, FileName: "loaded.csv"}},
+		{BoardStatus: api.SubmissionBoardStatusOnHold, NotLoadedFile: held,
+			LatestFile: &api.SubmissionBoardFileSchema{StoredItemID: 2, FileName: "held.csv"}},
+	})
+	for i, want := range [][]string{{"held.csv", "2", "loaded.csv", "1"}, {"held.csv", "2", none, none}} {
+		if got := []string{rows[i].File, rows[i].FileID, rows[i].LoadedFile, rows[i].LoadedFileID}; !reflect.DeepEqual(got, want) {
+			t.Errorf("row %d file, id, loaded file, id = %v, want %v", i, got, want)
+		}
+	}
+}
+
 // A target whose recipient refusal is null leaves RECIPIENT-REFUSAL "-".
 func TestRowsNullRecipientRefusal(t *testing.T) {
 	var target api.SubmissionIssuesReportTargetSchema
@@ -403,8 +421,9 @@ func TestAwaitingReviewCommand(t *testing.T) {
 	}
 }
 
-// ReportToSend skips a row with no target, no rows the broker can fix, a
-// refusal, a report already sent, or a send waiting for the rule approval.
+// ReportToSend skips a row with no target, a target that is not its loaded
+// file, no rows the broker can fix, a refusal, a report already sent, or a
+// send waiting for the rule approval.
 func TestReportToSend(t *testing.T) {
 	sent := time.Now()
 	refused := api.BrokerReportRefusalNothingNew
@@ -421,20 +440,25 @@ func TestReportToSend(t *testing.T) {
 	withRefusal.ReportRefusal = &refused
 	withRecipientRefusal := target(4, 2)
 	withRecipientRefusal.RecipientRefusal = unsendable
+	loaded := func(id int) *api.SubmissionBoardFileSchema {
+		return &api.SubmissionBoardFileSchema{StoredItemID: id}
+	}
 	rows := []Row{
 		{},
-		{IssuesReportTarget: target(2, 0)},
-		{IssuesReportTarget: withRefusal},
-		{IssuesReportTarget: withRecipientRefusal},
-		{IssuesReportTarget: target(5, 2), IssuesReportSentAt: &sent},
-		{IssuesReportTarget: target(6, 2), IssuesReportWaitingReason: &approval},
-		{IssuesReportTarget: target(7, 2), IssuesReportWaitingReason: &other},
-		{IssuesReportTarget: target(8, 2)},
+		{IssuesReportTarget: target(9, 2)},
+		{IssuesReportTarget: target(10, 2), LoadedFile: loaded(11)},
+		{IssuesReportTarget: target(2, 0), LoadedFile: loaded(2)},
+		{IssuesReportTarget: withRefusal, LoadedFile: loaded(3)},
+		{IssuesReportTarget: withRecipientRefusal, LoadedFile: loaded(4)},
+		{IssuesReportTarget: target(5, 2), LoadedFile: loaded(5), IssuesReportSentAt: &sent},
+		{IssuesReportTarget: target(6, 2), LoadedFile: loaded(6), IssuesReportWaitingReason: &approval},
+		{IssuesReportTarget: target(7, 2), LoadedFile: loaded(7), IssuesReportWaitingReason: &other},
+		{IssuesReportTarget: target(8, 2), LoadedFile: loaded(8)},
 	}
 	if got := ReportToSend(rows); got == nil || got.StoredItemID != 7 {
 		t.Errorf("ReportToSend = %+v, want target 7", got)
 	}
-	if got := ReportToSend(rows[:6]); got != nil {
+	if got := ReportToSend(rows[:8]); got != nil {
 		t.Errorf("ReportToSend = %+v, want nil", got)
 	}
 }

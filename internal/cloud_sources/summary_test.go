@@ -370,3 +370,45 @@ func TestSummaryEmailIntakeOnlyForPortalSeriesSources(t *testing.T) {
 		})
 	}
 }
+
+// The summary carries the source's business unit id, null when it has none,
+// and prints the unit as CODE (NAME), as its id when the code was not read,
+// or as (none).
+func TestSummaryBusinessUnit(t *testing.T) {
+	id := uuid.MustParse("0193c0de-0000-7000-8000-000000000004")
+	for _, tc := range []struct {
+		name       string
+		unitID     *uuid.UUID
+		code, unit string
+		wantLine   string
+		wantJSON   string
+	}{
+		{"no unit", nil, "", "", "Business unit: (none)\n", `"business_unit":null`},
+		{"code read", &id, "MAR", "Marine", "Business unit: MAR (Marine)\n",
+			`"business_unit":{"id":"` + id.String() + `","code":"MAR","name":"Marine"}`},
+		{"code not read", &id, "", "", "Business unit: " + id.String() + "\n",
+			`"business_unit":{"id":"` + id.String() + `"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := NewSummary(&CloudSourceFull{BusinessUnitID: tc.unitID}, []byte(`{}`), &CloudSourceTiny{})
+			if err != nil {
+				t.Fatalf("NewSummary: %v", err)
+			}
+			if s.BusinessUnit != nil {
+				s.BusinessUnit.Code, s.BusinessUnit.Name = tc.code, tc.unit
+			}
+			var out bytes.Buffer
+			RenderSummary(&out, s)
+			if !strings.Contains(out.String(), tc.wantLine) {
+				t.Errorf("summary lacks %q:\n%s", tc.wantLine, out.String())
+			}
+			raw, err := json.Marshal(s)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if !strings.Contains(string(raw), tc.wantJSON) {
+				t.Errorf("summary JSON lacks %s: %s", tc.wantJSON, raw)
+			}
+		})
+	}
+}

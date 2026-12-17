@@ -43,10 +43,12 @@ series's individual periods and then one table's blockers:
    `qctl suggestion accept`, or wait for a revalidation candidate's run — then
    re-read the alert once the keyword is live. Applying the suggestion
    resolves the alert when the keyword is the alert's own value; if it is
-   still open, re-run the same resolve. Stage one keyword at a time: two
-   keywords staged on one rule overwrite each other, whatever their severity, and a
-   compound `validation_add_a_new_keyword__*` action is refused with a 409
-   instead; its error names the plain keyword action to send first.
+   still open, re-run the same resolve. A second keyword staged on the same
+   rule joins that suggestion and reports the same id, unless the
+   suggestion is a draft-staged update that an approved change proposal is
+   still waiting to apply: then the keyword is refused with a 409. A compound
+   `validation_add_a_new_keyword__*` action is refused with a 409 instead of
+   being staged; its error names the plain keyword action to send first.
 
 ## Read the NEXT ACTIONS footer
 
@@ -135,6 +137,11 @@ the optional ones commented out, and the backend's note for the action:
   `new_value` is never prefilled.
 - A one-of group (`# set exactly one of: ids, initial_signatures`) needs exactly
   one member uncommented.
+- `overwrite_value` carries a second group, `new_value, field_name_to_value`:
+  a `field_name_to_value` map writes the columns it names, and `new_value` is
+  then ignored. An alert that names no column takes only the map. The map
+  also runs from flags, `--set` once per column:
+  `qctl alert resolve 9 --action overwrite_value --row-id 1042 --set brand=ACME`.
 - An unknown key, the other verb's `kind`, or a missing `metadata.id` is exit 2.
 - One file may hold several `---` documents, applied in order; the run goes on
   past a failure unless `--fail-fast`.
@@ -168,11 +175,22 @@ For example:
           field_name: ""
           operation: delete
           scope: stored_item
+          reason: the sender's internal row counter, not business data
 
 `new` introduces a column, `map` names an existing column, and `delete` ignores
 the incoming column. `field_name: ""` keeps the normalized incoming name with
 `new`; it is also valid for `delete`. `scope` is `dataset`, `data_source_model`,
 or `stored_item`; `expand` optionally requests flattening of nested data.
+
+`reason` says why a `delete` drops the column, and is recorded with the drop.
+State what the column holds and why the table does not need it; do not invent
+one, ask whoever knows the data. On `unexpected_field_name` the server refuses
+a `delete` without a `reason` with 422 (exit 2), unless an ignore list already
+names the column; `qctl alert resolve -f` names the refused entry as
+`spec.field_names_resolution[N]` with its `incoming_field_name`. On
+`initial_fields` a `reason` is optional. qctl refuses a `reason` on any other
+operation, which the server would discard, before sending (exit 2).
+
 The template comments each entry with the server's recommendation
 (`# recommended: map customer_name`) and with `# blank in this file` when every
 row leaves the column empty, and ends with the table's columns, marking the
@@ -200,8 +218,9 @@ its NEXT ACTIONS footer before applying the migration.
 
 | action | rows | a stranger id |
 |---|---|---|
-| `overwrite_value`, `validation_add_a_new_keyword__overwrite_value` | quarantined bad rows | matches nothing, still succeeds |
+| `overwrite_value`, `validation_add_a_new_keyword__overwrite_value` | composite table: live clean or quarantined rows; any other table: quarantined bad rows | composite: 404, the whole request fails; otherwise skipped, and 400 when no id qualifies |
 | `ignore_rule_for_row`, and `overwrite_rule_outputs` on a warning | clean or quarantined rows of the alert's data source | 404, the whole request fails |
+| `delete_row` | quarantined rows of the alert's data source carrying the alert | 404, the whole request fails |
 | `reapply_cell_override` | composite table: rows with a live cell override; any other table: quarantined rows carrying the conflict | composite: 404, the whole request fails; otherwise skipped, and 400 when no id qualifies |
 | `discard_cell_override` | the same | composite: skipped silently, the alert still resolves; otherwise as `reapply_cell_override` |
 
@@ -212,6 +231,22 @@ and `initial_signature_` is what `initial_signatures` takes:
 
 For a warning, `qctl get data orders --alert-item-id 55` lists its clean rows;
 add `--is-bad-data` for its quarantined ones.
+
+### Delete a quarantined row
+
+On a row-level blocker, `delete_row` deletes the rows `--row-id` names, and
+with them every live quarantine row of the alert's cloud source with the same
+initial signature. It adds nothing to the table's or source's exclusion list,
+so a later file carrying the row loads it again. A protected context needs
+`--context`.
+
+The alert resolves only once no live row carries it, so it can stay open after
+a delete. List its rows again before deleting more: naming a row an earlier
+delete already took is refused with 409 `ROW_DELETED`.
+
+    qctl get data orders --is-bad-data --alert-item-id 9
+    qctl alert resolve 9 --action delete_row --row-id 1042 --reason "sent twice" --yes
+    qctl describe alert 9
 
 ### Actions that reach further
 
@@ -225,6 +260,27 @@ draft. With `--yes`, pending suggestions require `--suggestions accept`,
 mirror or append table's first migration it
 also needs `--key-columns <a,b>` or `--no-key-columns`, and `qctl describe
 table-schema <table>` shows the key step and key candidates.
+
+### Data an ignore entry dropped
+
+A `dropped_column_data` alert says a file had data in a column kept out of the
+load by an ignore entry, by the column's deletion from the table or by a blank
+header. `describe
+alert` shows each column's dropped rows and files under `spec.body`, the entry
+under `source`, and who added it, when and why under `provenance`. Its two
+actions decide what the table does with that column from now on, so run one
+only when the user asked for it:
+
+    qctl alert resolve 40 --action stop_ignoring_column --yes   # later files load the column
+    qctl alert resolve 40 --action keep_ignoring_column --yes   # keep dropping it, recorded as acknowledged
+
+Neither loads the data already dropped. A resolved alert can still offer
+`stop_ignoring_column`; its footer lists it. A blank header has no entry to
+stop ignoring, so only `keep_ignoring_column` is offered: ask the sender to
+name the column. `qctl get dropped-columns
+<file-id>` lists every column one file dropped, what dropped each and its
+alert; `qctl get ignore-entries <table>` lists every entry of the table and
+its cloud sources, with who added each and why.
 
 ## Act on a warning
 

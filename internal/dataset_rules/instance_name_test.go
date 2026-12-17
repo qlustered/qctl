@@ -3,8 +3,6 @@ package dataset_rules //nolint:revive // Public package name matches the establi
 import (
 	"slices"
 	"testing"
-
-	qerrors "github.com/qlustered/qctl/internal/errors"
 )
 
 // nameManifest is a manifest with metadata.instance_name and
@@ -64,7 +62,7 @@ func TestReconcilePatchWithLiveDropsARestatedName(t *testing.T) {
 
 	restated := patchManifest(nil)
 	restated.Spec.InstanceName = strPtr("email_check")
-	dropped, err := ReconcilePatchWithLive(restated, live, "f.yaml")
+	dropped, _, err := ReconcilePatchWithLive(restated, live, nil, nil, "f.yaml")
 	if err != nil {
 		t.Fatalf("ReconcilePatchWithLive: %v", err)
 	}
@@ -80,7 +78,7 @@ func TestReconcilePatchWithLiveDropsARestatedName(t *testing.T) {
 
 	renamed := patchManifest(nil)
 	renamed.Spec.InstanceName = strPtr("renamed")
-	dropped, err = ReconcilePatchWithLive(renamed, live, "f.yaml")
+	dropped, _, err = ReconcilePatchWithLive(renamed, live, nil, nil, "f.yaml")
 	if err != nil {
 		t.Fatalf("ReconcilePatchWithLive: %v", err)
 	}
@@ -93,7 +91,7 @@ func TestReconcilePatchWithLiveDropsARestatedName(t *testing.T) {
 }
 
 // The produced-field restatement ReconcileProducedFieldsWithLive drops is
-// reported alongside the name, and its refusals still come through.
+// reported alongside the name, and its effects still come through.
 func TestReconcilePatchWithLiveReportsEveryRestatement(t *testing.T) {
 	schema := map[string]interface{}{"type": "String"}
 	live := liveDetail(liveField("first_name", "customer_first", schema))
@@ -101,7 +99,7 @@ func TestReconcilePatchWithLiveReportsEveryRestatement(t *testing.T) {
 
 	m := patchManifest(&[]ProducedFieldEntry{{RuleFieldName: "first_name", DatasetFieldName: "customer_first", FieldSchema: schema}})
 	m.Spec.InstanceName = strPtr("email_check")
-	dropped, err := ReconcilePatchWithLive(m, live, "f.yaml")
+	dropped, _, err := ReconcilePatchWithLive(m, live, nil, nil, "f.yaml")
 	if err != nil {
 		t.Fatalf("ReconcilePatchWithLive: %v", err)
 	}
@@ -113,8 +111,13 @@ func TestReconcilePatchWithLiveReportsEveryRestatement(t *testing.T) {
 	}
 
 	cleared := patchManifest(&[]ProducedFieldEntry{})
-	if _, err := ReconcilePatchWithLive(cleared, live, "f.yaml"); qerrors.GetExitCode(err) != qerrors.ExitBadUsage {
-		t.Errorf("clearing a live declaration: err = %v, want the produced-field refusal (exit 2)", err)
+	applied := func() (AppliedColumns, error) { return AppliedColumns{"customer_first": false}, nil }
+	_, effects, err := ReconcilePatchWithLive(cleared, live, enrichingRevision(), applied, "f.yaml")
+	if err != nil {
+		t.Fatalf("ReconcilePatchWithLive: %v", err)
+	}
+	if effects == nil || !slices.Equal(effects.SoftDeleted, []string{"customer_first"}) {
+		t.Errorf("clearing a live declaration: effects = %+v, want customer_first soft-deleted", effects)
 	}
 }
 

@@ -201,9 +201,11 @@ const (
 	AlertActionDefineDatetimeFormatForFieldForSource                   AlertAction = "define_datetime_format_for_field_for_source"
 	AlertActionDefineDatetimeFormatForSource                           AlertAction = "define_datetime_format_for_source"
 	AlertActionDefineFileHeader                                        AlertAction = "define_file_header"
+	AlertActionDeleteRow                                               AlertAction = "delete_row"
 	AlertActionDisableRule                                             AlertAction = "disable_rule"
 	AlertActionDiscardCellOverride                                     AlertAction = "discard_cell_override"
 	AlertActionDiscardMigration                                        AlertAction = "discard_migration"
+	AlertActionDropColumnsNoLongerSent                                 AlertAction = "drop_columns_no_longer_sent"
 	AlertActionEditDataSourceModelSettings                             AlertAction = "edit_data_source_model_settings"
 	AlertActionEditDestinationSettings                                 AlertAction = "edit_destination_settings"
 	AlertActionEditSettings                                            AlertAction = "edit_settings"
@@ -217,6 +219,7 @@ const (
 	AlertActionInferDatetimeFormatForField                             AlertAction = "infer_datetime_format_for_field"
 	AlertActionInferDatetimeFormatForFieldForSource                    AlertAction = "infer_datetime_format_for_field_for_source"
 	AlertActionInferDatetimeFormatForSource                            AlertAction = "infer_datetime_format_for_source"
+	AlertActionKeepIgnoringColumn                                      AlertAction = "keep_ignoring_column"
 	AlertActionMapValue                                                AlertAction = "map_value"
 	AlertActionMapValueForField                                        AlertAction = "map_value_for_field"
 	AlertActionMapValueForFieldForSource                               AlertAction = "map_value_for_field_for_source"
@@ -241,6 +244,7 @@ const (
 	AlertActionReprocessFile                                           AlertAction = "reprocess_file"
 	AlertActionRerunTraining                                           AlertAction = "rerun_training"
 	AlertActionResolveSniffHeader                                      AlertAction = "resolve_sniff_header"
+	AlertActionRestoreDeletedColumn                                    AlertAction = "restore_deleted_column"
 	AlertActionRetryRequeue                                            AlertAction = "retry_requeue"
 	AlertActionReviewMigrationAgain                                    AlertAction = "review_migration_again"
 	AlertActionSendHeldFileToPeriod                                    AlertAction = "send_held_file_to_period"
@@ -253,9 +257,11 @@ const (
 	AlertActionSetValueToTrueForField                                  AlertAction = "set_value_to_true_for_field"
 	AlertActionSetValueToTrueForFieldForSource                         AlertAction = "set_value_to_true_for_field_for_source"
 	AlertActionSetValueToTrueForSource                                 AlertAction = "set_value_to_true_for_source"
+	AlertActionStopIgnoringColumn                                      AlertAction = "stop_ignoring_column"
 	AlertActionTrashAlertAssociatedFiles                               AlertAction = "trash_alert_associated_files"
 	AlertActionTrashFile                                               AlertAction = "trash_file"
 	AlertActionTryAgain                                                AlertAction = "try_again"
+	AlertActionUnhideColumn                                            AlertAction = "unhide_column"
 	AlertActionUpdateConfigsToRecommendedValue                         AlertAction = "update_configs_to_recommended_value"
 	AlertActionUpdateRuleParam                                         AlertAction = "update_rule_param"
 	AlertActionUpgradeRuleRevision                                     AlertAction = "upgrade_rule_revision"
@@ -267,6 +273,8 @@ const (
 	AlertActionValidationAddANewKeywordMapValueForFieldForSource       AlertAction = "validation_add_a_new_keyword__map_value_for_field_for_source"
 	AlertActionValidationAddANewKeywordMapValueForSource               AlertAction = "validation_add_a_new_keyword__map_value_for_source"
 	AlertActionValidationAddANewKeywordOverwriteValue                  AlertAction = "validation_add_a_new_keyword__overwrite_value"
+	AlertActionVetoHeldFileRelease                                     AlertAction = "veto_held_file_release"
+	AlertActionWithdrawHeldFileReleaseVeto                             AlertAction = "withdraw_held_file_release_veto"
 )
 
 // Valid indicates whether the value is a known member of the AlertAction enum.
@@ -326,11 +334,15 @@ func (e AlertAction) Valid() bool {
 		return true
 	case AlertActionDefineFileHeader:
 		return true
+	case AlertActionDeleteRow:
+		return true
 	case AlertActionDisableRule:
 		return true
 	case AlertActionDiscardCellOverride:
 		return true
 	case AlertActionDiscardMigration:
+		return true
+	case AlertActionDropColumnsNoLongerSent:
 		return true
 	case AlertActionEditDataSourceModelSettings:
 		return true
@@ -357,6 +369,8 @@ func (e AlertAction) Valid() bool {
 	case AlertActionInferDatetimeFormatForFieldForSource:
 		return true
 	case AlertActionInferDatetimeFormatForSource:
+		return true
+	case AlertActionKeepIgnoringColumn:
 		return true
 	case AlertActionMapValue:
 		return true
@@ -406,6 +420,8 @@ func (e AlertAction) Valid() bool {
 		return true
 	case AlertActionResolveSniffHeader:
 		return true
+	case AlertActionRestoreDeletedColumn:
+		return true
 	case AlertActionRetryRequeue:
 		return true
 	case AlertActionReviewMigrationAgain:
@@ -430,11 +446,15 @@ func (e AlertAction) Valid() bool {
 		return true
 	case AlertActionSetValueToTrueForSource:
 		return true
+	case AlertActionStopIgnoringColumn:
+		return true
 	case AlertActionTrashAlertAssociatedFiles:
 		return true
 	case AlertActionTrashFile:
 		return true
 	case AlertActionTryAgain:
+		return true
+	case AlertActionUnhideColumn:
 		return true
 	case AlertActionUpdateConfigsToRecommendedValue:
 		return true
@@ -458,6 +478,10 @@ func (e AlertAction) Valid() bool {
 		return true
 	case AlertActionValidationAddANewKeywordOverwriteValue:
 		return true
+	case AlertActionVetoHeldFileRelease:
+		return true
+	case AlertActionWithdrawHeldFileReleaseVeto:
+		return true
 	default:
 		return false
 	}
@@ -466,6 +490,7 @@ func (e AlertAction) Valid() bool {
 // Defines values for AlertType.
 const (
 	AlertTypeAccessDenied                        AlertType = "access_denied"
+	AlertTypeAnalyticsViewsFailing               AlertType = "analytics_views_failing"
 	AlertTypeAnomaly                             AlertType = "anomaly"
 	AlertTypeBadBackupSettings                   AlertType = "bad_backup_settings"
 	AlertTypeBadDataSourceSettings               AlertType = "bad_data_source_settings"
@@ -489,6 +514,8 @@ const (
 	AlertTypeConnectionIssue                     AlertType = "connection_issue"
 	AlertTypeContentTypeNotSupported             AlertType = "content_type_not_supported"
 	AlertTypeContextAwareValidation              AlertType = "context_aware_validation"
+	AlertTypeControlTotalDiffers                 AlertType = "control_total_differs"
+	AlertTypeControlTotalRulesNotChecked         AlertType = "control_total_rules_not_checked"
 	AlertTypeCrossPeriodFetchFailed              AlertType = "cross_period_fetch_failed"
 	AlertTypeCrossPeriodRecheckFailed            AlertType = "cross_period_recheck_failed"
 	AlertTypeCsv                                 AlertType = "csv"
@@ -500,6 +527,7 @@ const (
 	AlertTypeDecimalCasting                      AlertType = "decimal_casting"
 	AlertTypeDecimalCommaSuspected               AlertType = "decimal_comma_suspected"
 	AlertTypeDestinationTableAlreadyExists       AlertType = "destination_table_already_exists"
+	AlertTypeDroppedColumnData                   AlertType = "dropped_column_data"
 	AlertTypeDuplicateHeader                     AlertType = "duplicate_header"
 	AlertTypeDuplicateNotLoaded                  AlertType = "duplicate_not_loaded"
 	AlertTypeDuplicateRow                        AlertType = "duplicate_row"
@@ -510,6 +538,7 @@ const (
 	AlertTypeFileAlreadyIngested                 AlertType = "file_already_ingested"
 	AlertTypeGpg                                 AlertType = "gpg"
 	AlertTypeGuestFailure                        AlertType = "guest_failure"
+	AlertTypeHeaderCellNotFound                  AlertType = "header_cell_not_found"
 	AlertTypeIdenticalRows                       AlertType = "identical_rows"
 	AlertTypeImagePull                           AlertType = "image_pull"
 	AlertTypeInboundEmailHeld                    AlertType = "inbound_email_held"
@@ -545,6 +574,7 @@ const (
 	AlertTypeMigrationFrozen                     AlertType = "migration_frozen"
 	AlertTypeMigrationReadyToRun                 AlertType = "migration_ready_to_run"
 	AlertTypeMissingRecordCheckFailed            AlertType = "missing_record_check_failed"
+	AlertTypeMovementRulesNotChecked             AlertType = "movement_rules_not_checked"
 	AlertTypeMultiKnownDateFormats               AlertType = "multi_known_date_formats"
 	AlertTypeMultiKnownDatetimeFormats           AlertType = "multi_known_datetime_formats"
 	AlertTypeMultipleDateFormats                 AlertType = "multiple_date_formats"
@@ -556,11 +586,15 @@ const (
 	AlertTypeNotNullable                         AlertType = "not_nullable"
 	AlertTypeNumericRange                        AlertType = "numeric_range"
 	AlertTypeOutOfRange                          AlertType = "out_of_range"
+	AlertTypePass2RunsFailing                    AlertType = "pass2_runs_failing"
+	AlertTypePass2RunsStoppedForLoads            AlertType = "pass2_runs_stopped_for_loads"
 	AlertTypePathNotFound                        AlertType = "path_not_found"
 	AlertTypePersonMarkedDuplicate               AlertType = "person_marked_duplicate"
 	AlertTypePreloadCheckHeld                    AlertType = "preload_check_held"
 	AlertTypeRanOutOfMemory                      AlertType = "ran_out_of_memory"
+	AlertTypeRatioRulesNotChecked                AlertType = "ratio_rules_not_checked"
 	AlertTypeRawDataExtractionFailed             AlertType = "raw_data_extraction_failed"
+	AlertTypeReconciliationRulesNotChecked       AlertType = "reconciliation_rules_not_checked"
 	AlertTypeRemoteKeyNotFound                   AlertType = "remote_key_not_found"
 	AlertTypeRepeatedKey                         AlertType = "repeated_key"
 	AlertTypeRepeatedUnchangedDelivery           AlertType = "repeated_unchanged_delivery"
@@ -570,11 +604,17 @@ const (
 	AlertTypeRowLeak                             AlertType = "row_leak"
 	AlertTypeRuleBug                             AlertType = "rule_bug"
 	AlertTypeRuleValidation                      AlertType = "rule_validation"
+	AlertTypeSegmentPresenceChanged              AlertType = "segment_presence_changed"
+	AlertTypeSegmentRowCountMoved                AlertType = "segment_row_count_moved"
+	AlertTypeSegmentTotalMoved                   AlertType = "segment_total_moved"
 	AlertTypeSeriesFileRouting                   AlertType = "series_file_routing"
+	AlertTypeSeriesRatioMoved                    AlertType = "series_ratio_moved"
+	AlertTypeSeriesTotalsDiffer                  AlertType = "series_totals_differ"
 	AlertTypeSevereRuleBug                       AlertType = "severe_rule_bug"
 	AlertTypeStringLength                        AlertType = "string_length"
 	AlertTypeStuckQueueMessage                   AlertType = "stuck_queue_message"
 	AlertTypeTrainingDataItemAlreadyExists       AlertType = "training_data_item_already_exists"
+	AlertTypeUnboundConcepts                     AlertType = "unbound_concepts"
 	AlertTypeUnexpectedCharactersInDateError     AlertType = "unexpected_characters_in_date_error"
 	AlertTypeUnexpectedCharactersInDateTimeError AlertType = "unexpected_characters_in_date_time_error"
 	AlertTypeUnexpectedFieldName                 AlertType = "unexpected_field_name"
@@ -619,6 +659,8 @@ const (
 func (e AlertType) Valid() bool {
 	switch e {
 	case AlertTypeAccessDenied:
+		return true
+	case AlertTypeAnalyticsViewsFailing:
 		return true
 	case AlertTypeAnomaly:
 		return true
@@ -666,6 +708,10 @@ func (e AlertType) Valid() bool {
 		return true
 	case AlertTypeContextAwareValidation:
 		return true
+	case AlertTypeControlTotalDiffers:
+		return true
+	case AlertTypeControlTotalRulesNotChecked:
+		return true
 	case AlertTypeCrossPeriodFetchFailed:
 		return true
 	case AlertTypeCrossPeriodRecheckFailed:
@@ -688,6 +734,8 @@ func (e AlertType) Valid() bool {
 		return true
 	case AlertTypeDestinationTableAlreadyExists:
 		return true
+	case AlertTypeDroppedColumnData:
+		return true
 	case AlertTypeDuplicateHeader:
 		return true
 	case AlertTypeDuplicateNotLoaded:
@@ -707,6 +755,8 @@ func (e AlertType) Valid() bool {
 	case AlertTypeGpg:
 		return true
 	case AlertTypeGuestFailure:
+		return true
+	case AlertTypeHeaderCellNotFound:
 		return true
 	case AlertTypeIdenticalRows:
 		return true
@@ -778,6 +828,8 @@ func (e AlertType) Valid() bool {
 		return true
 	case AlertTypeMissingRecordCheckFailed:
 		return true
+	case AlertTypeMovementRulesNotChecked:
+		return true
 	case AlertTypeMultiKnownDateFormats:
 		return true
 	case AlertTypeMultiKnownDatetimeFormats:
@@ -800,6 +852,10 @@ func (e AlertType) Valid() bool {
 		return true
 	case AlertTypeOutOfRange:
 		return true
+	case AlertTypePass2RunsFailing:
+		return true
+	case AlertTypePass2RunsStoppedForLoads:
+		return true
 	case AlertTypePathNotFound:
 		return true
 	case AlertTypePersonMarkedDuplicate:
@@ -808,7 +864,11 @@ func (e AlertType) Valid() bool {
 		return true
 	case AlertTypeRanOutOfMemory:
 		return true
+	case AlertTypeRatioRulesNotChecked:
+		return true
 	case AlertTypeRawDataExtractionFailed:
+		return true
+	case AlertTypeReconciliationRulesNotChecked:
 		return true
 	case AlertTypeRemoteKeyNotFound:
 		return true
@@ -828,7 +888,17 @@ func (e AlertType) Valid() bool {
 		return true
 	case AlertTypeRuleValidation:
 		return true
+	case AlertTypeSegmentPresenceChanged:
+		return true
+	case AlertTypeSegmentRowCountMoved:
+		return true
+	case AlertTypeSegmentTotalMoved:
+		return true
 	case AlertTypeSeriesFileRouting:
+		return true
+	case AlertTypeSeriesRatioMoved:
+		return true
+	case AlertTypeSeriesTotalsDiffer:
 		return true
 	case AlertTypeSevereRuleBug:
 		return true
@@ -837,6 +907,8 @@ func (e AlertType) Valid() bool {
 	case AlertTypeStuckQueueMessage:
 		return true
 	case AlertTypeTrainingDataItemAlreadyExists:
+		return true
+	case AlertTypeUnboundConcepts:
 		return true
 	case AlertTypeUnexpectedCharactersInDateError:
 		return true
@@ -973,6 +1045,27 @@ func (e AlertsOrderBy) Valid() bool {
 	}
 }
 
+// Defines values for AnalyticsViewState.
+const (
+	AnalyticsViewStateBuilt   AnalyticsViewState = "built"
+	AnalyticsViewStateMissing AnalyticsViewState = "missing"
+	AnalyticsViewStateStale   AnalyticsViewState = "stale"
+)
+
+// Valid indicates whether the value is a known member of the AnalyticsViewState enum.
+func (e AnalyticsViewState) Valid() bool {
+	switch e {
+	case AnalyticsViewStateBuilt:
+		return true
+	case AnalyticsViewStateMissing:
+		return true
+	case AnalyticsViewStateStale:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppPermission.
 const (
 	AppPermissionAlertList                         AppPermission = "alert:list"
@@ -980,6 +1073,8 @@ const (
 	AppPermissionAlertSubmit                       AppPermission = "alert:submit"
 	AppPermissionBackupList                        AppPermission = "backup:list"
 	AppPermissionBackupRestore                     AppPermission = "backup:restore"
+	AppPermissionBusinessUnitCreate                AppPermission = "business_unit:create"
+	AppPermissionBusinessUnitEdit                  AppPermission = "business_unit:edit"
 	AppPermissionChangeProposalRead                AppPermission = "change_proposal:read"
 	AppPermissionChangeProposalWrite               AppPermission = "change_proposal:write"
 	AppPermissionChangeReviewPolicyEdit            AppPermission = "change_review:policy:edit"
@@ -1083,6 +1178,10 @@ func (e AppPermission) Valid() bool {
 	case AppPermissionBackupList:
 		return true
 	case AppPermissionBackupRestore:
+		return true
+	case AppPermissionBusinessUnitCreate:
+		return true
+	case AppPermissionBusinessUnitEdit:
 		return true
 	case AppPermissionChangeProposalRead:
 		return true
@@ -2905,6 +3004,27 @@ func (e DecisionState) Valid() bool {
 	}
 }
 
+// Defines values for DeletedColumnEndReason.
+const (
+	Readded  DeletedColumnEndReason = "readded"
+	Restored DeletedColumnEndReason = "restored"
+	Unhidden DeletedColumnEndReason = "unhidden"
+)
+
+// Valid indicates whether the value is a known member of the DeletedColumnEndReason enum.
+func (e DeletedColumnEndReason) Valid() bool {
+	switch e {
+	case Readded:
+		return true
+	case Restored:
+		return true
+	case Unhidden:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeletedRows.
 const (
 	DeletedRowsAll                  DeletedRows = "all"
@@ -3235,6 +3355,54 @@ func (e DisplayFormatKind) Valid() bool {
 	case DisplayFormatKindNumber:
 		return true
 	case DisplayFormatKindPercent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DropKind.
+const (
+	DropKindBlankHeader  DropKind = "blank_header"
+	DropKindHiddenColumn DropKind = "hidden_column"
+	DropKindName         DropKind = "name"
+	DropKindPosition     DropKind = "position"
+	DropKindWord         DropKind = "word"
+)
+
+// Valid indicates whether the value is a known member of the DropKind enum.
+func (e DropKind) Valid() bool {
+	switch e {
+	case DropKindBlankHeader:
+		return true
+	case DropKindHiddenColumn:
+		return true
+	case DropKindName:
+		return true
+	case DropKindPosition:
+		return true
+	case DropKindWord:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DropScope.
+const (
+	DropScopeFile   DropScope = "file"
+	DropScopeIntake DropScope = "intake"
+	DropScopeTable  DropScope = "table"
+)
+
+// Valid indicates whether the value is a known member of the DropScope enum.
+func (e DropScope) Valid() bool {
+	switch e {
+	case DropScopeFile:
+		return true
+	case DropScopeIntake:
+		return true
+	case DropScopeTable:
 		return true
 	default:
 		return false
@@ -3807,9 +3975,11 @@ func (e FieldMigrationAction) Valid() bool {
 
 // Defines values for FieldNameResolutionOperator.
 const (
-	FieldNameResolutionOperatorDelete FieldNameResolutionOperator = "delete"
-	FieldNameResolutionOperatorMap    FieldNameResolutionOperator = "map"
-	FieldNameResolutionOperatorNew    FieldNameResolutionOperator = "new"
+	FieldNameResolutionOperatorDelete  FieldNameResolutionOperator = "delete"
+	FieldNameResolutionOperatorKeepOut FieldNameResolutionOperator = "keep_out"
+	FieldNameResolutionOperatorMap     FieldNameResolutionOperator = "map"
+	FieldNameResolutionOperatorNew     FieldNameResolutionOperator = "new"
+	FieldNameResolutionOperatorRestore FieldNameResolutionOperator = "restore"
 )
 
 // Valid indicates whether the value is a known member of the FieldNameResolutionOperator enum.
@@ -3817,9 +3987,13 @@ func (e FieldNameResolutionOperator) Valid() bool {
 	switch e {
 	case FieldNameResolutionOperatorDelete:
 		return true
+	case FieldNameResolutionOperatorKeepOut:
+		return true
 	case FieldNameResolutionOperatorMap:
 		return true
 	case FieldNameResolutionOperatorNew:
+		return true
+	case FieldNameResolutionOperatorRestore:
 		return true
 	default:
 		return false
@@ -4000,6 +4174,24 @@ func (e FileProgressStepState) Valid() bool {
 	}
 }
 
+// Defines values for FileReleaseVetoEndReason.
+const (
+	FileReleaseVetoEndReasonReplaced  FileReleaseVetoEndReason = "replaced"
+	FileReleaseVetoEndReasonWithdrawn FileReleaseVetoEndReason = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the FileReleaseVetoEndReason enum.
+func (e FileReleaseVetoEndReason) Valid() bool {
+	switch e {
+	case FileReleaseVetoEndReasonReplaced:
+		return true
+	case FileReleaseVetoEndReasonWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileReportUnsendable.
 const (
 	FileReportUnsendableNoUploader        FileReportUnsendable = "no_uploader"
@@ -4093,6 +4285,27 @@ func (e FilterOperator) Valid() bool {
 	}
 }
 
+// Defines values for FindingState.
+const (
+	FindingStateExplained      FindingState = "explained"
+	FindingStateOpen           FindingState = "open"
+	FindingStateResolvedByData FindingState = "resolved_by_data"
+)
+
+// Valid indicates whether the value is a known member of the FindingState enum.
+func (e FindingState) Valid() bool {
+	switch e {
+	case FindingStateExplained:
+		return true
+	case FindingStateOpen:
+		return true
+	case FindingStateResolvedByData:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FixOwner.
 const (
 	BrokerFile         FixOwner = "broker_file"
@@ -4167,13 +4380,14 @@ func (e FormFieldRenderType) Valid() bool {
 
 // Defines values for FreeTextKind.
 const (
-	FreeTextKindAlert            FreeTextKind = "alert"
-	FreeTextKindChangeProposal   FreeTextKind = "change_proposal"
-	FreeTextKindCommentThread    FreeTextKind = "comment_thread"
-	FreeTextKindDataActionReview FreeTextKind = "data_action_review"
-	FreeTextKindDuplicateGroup   FreeTextKind = "duplicate_group"
-	FreeTextKindReviewGroup      FreeTextKind = "review_group"
-	FreeTextKindRowDelete        FreeTextKind = "row_delete"
+	FreeTextKindAlert              FreeTextKind = "alert"
+	FreeTextKindChangeProposal     FreeTextKind = "change_proposal"
+	FreeTextKindCommentThread      FreeTextKind = "comment_thread"
+	FreeTextKindDataActionReview   FreeTextKind = "data_action_review"
+	FreeTextKindDuplicateGroup     FreeTextKind = "duplicate_group"
+	FreeTextKindFindingExplanation FreeTextKind = "finding_explanation"
+	FreeTextKindReviewGroup        FreeTextKind = "review_group"
+	FreeTextKindRowDelete          FreeTextKind = "row_delete"
 )
 
 // Valid indicates whether the value is a known member of the FreeTextKind enum.
@@ -4189,9 +4403,29 @@ func (e FreeTextKind) Valid() bool {
 		return true
 	case FreeTextKindDuplicateGroup:
 		return true
+	case FreeTextKindFindingExplanation:
+		return true
 	case FreeTextKindReviewGroup:
 		return true
 	case FreeTextKindRowDelete:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FutureFilesPolicy.
+const (
+	FutureFilesPolicyAsk     FutureFilesPolicy = "ask"
+	FutureFilesPolicyKeepOut FutureFilesPolicy = "keep_out"
+)
+
+// Valid indicates whether the value is a known member of the FutureFilesPolicy enum.
+func (e FutureFilesPolicy) Valid() bool {
+	switch e {
+	case FutureFilesPolicyAsk:
+		return true
+	case FutureFilesPolicyKeepOut:
 		return true
 	default:
 		return false
@@ -4249,6 +4483,27 @@ func (e HTTPMethod) Valid() bool {
 	case POST:
 		return true
 	case PUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HeaderCellFailureSchemaReason.
+const (
+	HeaderCellFailureSchemaReasonNoValue  HeaderCellFailureSchemaReason = "no_value"
+	HeaderCellFailureSchemaReasonNotFound HeaderCellFailureSchemaReason = "not_found"
+	HeaderCellFailureSchemaReasonRepeated HeaderCellFailureSchemaReason = "repeated"
+)
+
+// Valid indicates whether the value is a known member of the HeaderCellFailureSchemaReason enum.
+func (e HeaderCellFailureSchemaReason) Valid() bool {
+	switch e {
+	case HeaderCellFailureSchemaReasonNoValue:
+		return true
+	case HeaderCellFailureSchemaReasonNotFound:
+		return true
+	case HeaderCellFailureSchemaReasonRepeated:
 		return true
 	default:
 		return false
@@ -4381,6 +4636,36 @@ func (e HistoryValueTypes) Valid() bool {
 	case HistoryValueTypesTuple:
 		return true
 	case HistoryValueTypesUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IgnoreEntryOrigin.
+const (
+	ColumnHidden         IgnoreEntryOrigin = "column_hidden"
+	DeletedColumnKeepOut IgnoreEntryOrigin = "deleted_column_keep_out"
+	InitialFieldsDrop    IgnoreEntryOrigin = "initial_fields_drop"
+	IntakeEdit           IgnoreEntryOrigin = "intake_edit"
+	TableEdit            IgnoreEntryOrigin = "table_edit"
+	UnexpectedFieldDrop  IgnoreEntryOrigin = "unexpected_field_drop"
+)
+
+// Valid indicates whether the value is a known member of the IgnoreEntryOrigin enum.
+func (e IgnoreEntryOrigin) Valid() bool {
+	switch e {
+	case ColumnHidden:
+		return true
+	case DeletedColumnKeepOut:
+		return true
+	case InitialFieldsDrop:
+		return true
+	case IntakeEdit:
+		return true
+	case TableEdit:
+		return true
+	case UnexpectedFieldDrop:
 		return true
 	default:
 		return false
@@ -4804,10 +5089,12 @@ func (e LaunchDryJobRunRequestSchemaNondeterminismCheck) Valid() bool {
 // Defines values for LogicalJobType.
 const (
 	AnalysisTask         LogicalJobType = "AnalysisTask"
+	AnalyticsViewRunJob  LogicalJobType = "AnalyticsViewRunJob"
 	CompositeRunJob      LogicalJobType = "CompositeRunJob"
 	DeduperJob           LogicalJobType = "DeduperJob"
 	DeliverableRenderJob LogicalJobType = "DeliverableRenderJob"
 	IngestionJob         LogicalJobType = "IngestionJob"
+	Pass2RunJob          LogicalJobType = "Pass2RunJob"
 	TrainingJob          LogicalJobType = "TrainingJob"
 	WorkerJob            LogicalJobType = "WorkerJob"
 )
@@ -4817,6 +5104,8 @@ func (e LogicalJobType) Valid() bool {
 	switch e {
 	case AnalysisTask:
 		return true
+	case AnalyticsViewRunJob:
+		return true
 	case CompositeRunJob:
 		return true
 	case DeduperJob:
@@ -4824,6 +5113,8 @@ func (e LogicalJobType) Valid() bool {
 	case DeliverableRenderJob:
 		return true
 	case IngestionJob:
+		return true
+	case Pass2RunJob:
 		return true
 	case TrainingJob:
 		return true
@@ -5171,6 +5462,10 @@ const (
 	NotificationTypeFileNeedsDecision             NotificationType = "file_needs_decision"
 	NotificationTypeFileNotLoaded                 NotificationType = "file_not_loaded"
 	NotificationTypeFileReadyToDownload           NotificationType = "file_ready_to_download"
+	NotificationTypeFileReleaseVetoSenderReplied  NotificationType = "file_release_veto_sender_replied"
+	NotificationTypeFileReleaseVetoWithdrawn      NotificationType = "file_release_veto_withdrawn"
+	NotificationTypeFileReleaseVetoed             NotificationType = "file_release_vetoed"
+	NotificationTypeHeldFileReleasedBySender      NotificationType = "held_file_released_by_sender"
 	NotificationTypeIssuesReportCountsChanged     NotificationType = "issues_report_counts_changed"
 	NotificationTypeIssuesReportSent              NotificationType = "issues_report_sent"
 	NotificationTypeIssuesReportUpdated           NotificationType = "issues_report_updated"
@@ -5240,6 +5535,14 @@ func (e NotificationType) Valid() bool {
 	case NotificationTypeFileNotLoaded:
 		return true
 	case NotificationTypeFileReadyToDownload:
+		return true
+	case NotificationTypeFileReleaseVetoSenderReplied:
+		return true
+	case NotificationTypeFileReleaseVetoWithdrawn:
+		return true
+	case NotificationTypeFileReleaseVetoed:
+		return true
+	case NotificationTypeHeldFileReleasedBySender:
 		return true
 	case NotificationTypeIssuesReportCountsChanged:
 		return true
@@ -5595,6 +5898,7 @@ const (
 	PreloadCheckDecisionReject     PreloadCheckDecision = "reject"
 	PreloadCheckDecisionRelease    PreloadCheckDecision = "release"
 	PreloadCheckDecisionSuperseded PreloadCheckDecision = "superseded"
+	PreloadCheckDecisionVetoed     PreloadCheckDecision = "vetoed"
 )
 
 // Valid indicates whether the value is a known member of the PreloadCheckDecision enum.
@@ -5605,6 +5909,8 @@ func (e PreloadCheckDecision) Valid() bool {
 	case PreloadCheckDecisionRelease:
 		return true
 	case PreloadCheckDecisionSuperseded:
+		return true
+	case PreloadCheckDecisionVetoed:
 		return true
 	default:
 		return false
@@ -5636,6 +5942,8 @@ func (e PreloadCheckPeriodBucket) Valid() bool {
 const (
 	KeyDrop                PreloadCheckReason = "key_drop"
 	MissingRequiredColumns PreloadCheckReason = "missing_required_columns"
+	MissingRuleColumns     PreloadCheckReason = "missing_rule_columns"
+	MissingStoredColumns   PreloadCheckReason = "missing_stored_columns"
 	NoDataRows             PreloadCheckReason = "no_data_rows"
 	PeriodMismatch         PreloadCheckReason = "period_mismatch"
 	ReplacesLoadedFile     PreloadCheckReason = "replaces_loaded_file"
@@ -5648,6 +5956,10 @@ func (e PreloadCheckReason) Valid() bool {
 	case KeyDrop:
 		return true
 	case MissingRequiredColumns:
+		return true
+	case MissingRuleColumns:
+		return true
+	case MissingStoredColumns:
 		return true
 	case NoDataRows:
 		return true
@@ -7318,6 +7630,24 @@ func (e SourceDuplicateMemberSchemaLocation) Valid() bool {
 	}
 }
 
+// Defines values for SQLStatementAnswerTruncated.
+const (
+	SQLStatementAnswerTruncatedBytes SQLStatementAnswerTruncated = "bytes"
+	SQLStatementAnswerTruncatedRows  SQLStatementAnswerTruncated = "rows"
+)
+
+// Valid indicates whether the value is a known member of the SQLStatementAnswerTruncated enum.
+func (e SQLStatementAnswerTruncated) Valid() bool {
+	switch e {
+	case SQLStatementAnswerTruncatedBytes:
+		return true
+	case SQLStatementAnswerTruncatedRows:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StateFilter.
 const (
 	StateFilterAwaitingApproval    StateFilter = "awaiting_approval"
@@ -7351,6 +7681,30 @@ func (e StateFilter) Valid() bool {
 	case StateFilterNeedsDecision:
 		return true
 	case StateFilterNoDecisionNeeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatementOutcome.
+const (
+	StatementOutcomeCancelled StatementOutcome = "cancelled"
+	StatementOutcomeError     StatementOutcome = "error"
+	StatementOutcomeOk        StatementOutcome = "ok"
+	StatementOutcomeRunning   StatementOutcome = "running"
+)
+
+// Valid indicates whether the value is a known member of the StatementOutcome enum.
+func (e StatementOutcome) Valid() bool {
+	switch e {
+	case StatementOutcomeCancelled:
+		return true
+	case StatementOutcomeError:
+		return true
+	case StatementOutcomeOk:
+		return true
+	case StatementOutcomeRunning:
 		return true
 	default:
 		return false
@@ -7759,6 +8113,45 @@ func (e SuggestionState) Valid() bool {
 	}
 }
 
+// Defines values for TableIgnoreEntrySchemaKind.
+const (
+	TableIgnoreEntrySchemaKindName     TableIgnoreEntrySchemaKind = "name"
+	TableIgnoreEntrySchemaKindPosition TableIgnoreEntrySchemaKind = "position"
+	TableIgnoreEntrySchemaKindWord     TableIgnoreEntrySchemaKind = "word"
+)
+
+// Valid indicates whether the value is a known member of the TableIgnoreEntrySchemaKind enum.
+func (e TableIgnoreEntrySchemaKind) Valid() bool {
+	switch e {
+	case TableIgnoreEntrySchemaKindName:
+		return true
+	case TableIgnoreEntrySchemaKindPosition:
+		return true
+	case TableIgnoreEntrySchemaKindWord:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TableIgnoreEntrySchemaScope.
+const (
+	TableIgnoreEntrySchemaScopeIntake TableIgnoreEntrySchemaScope = "intake"
+	TableIgnoreEntrySchemaScopeTable  TableIgnoreEntrySchemaScope = "table"
+)
+
+// Valid indicates whether the value is a known member of the TableIgnoreEntrySchemaScope enum.
+func (e TableIgnoreEntrySchemaScope) Valid() bool {
+	switch e {
+	case TableIgnoreEntrySchemaScopeIntake:
+		return true
+	case TableIgnoreEntrySchemaScopeTable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TablesOverviewOrderBy.
 const (
 	TablesOverviewOrderByAttentionScore TablesOverviewOrderBy = "attention_score"
@@ -7843,6 +8236,24 @@ func (e TablesOverviewView) Valid() bool {
 	case TablesOverviewViewNeedsAttention:
 		return true
 	case TablesOverviewViewTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TokenScope.
+const (
+	TokenScopeFull     TokenScope = "full"
+	TokenScopeReadOnly TokenScope = "read_only"
+)
+
+// Valid indicates whether the value is a known member of the TokenScope enum.
+func (e TokenScope) Valid() bool {
+	switch e {
+	case TokenScopeFull:
+		return true
+	case TokenScopeReadOnly:
 		return true
 	default:
 		return false
@@ -8110,6 +8521,30 @@ func (e ValidationEvidenceKind) Valid() bool {
 	}
 }
 
+// Defines values for ViewColumnRole.
+const (
+	ViewColumnRoleAmount        ViewColumnRole = "amount"
+	ViewColumnRoleCurrency      ViewColumnRole = "currency"
+	ViewColumnRoleSegment       ViewColumnRole = "segment"
+	ViewColumnRoleSegmentByYear ViewColumnRole = "segment_by_year"
+)
+
+// Valid indicates whether the value is a known member of the ViewColumnRole enum.
+func (e ViewColumnRole) Valid() bool {
+	switch e {
+	case ViewColumnRoleAmount:
+		return true
+	case ViewColumnRoleCurrency:
+		return true
+	case ViewColumnRoleSegment:
+		return true
+	case ViewColumnRoleSegmentByYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WaitingOn.
 const (
 	Broker  WaitingOn = "broker"
@@ -8133,14 +8568,17 @@ func (e WaitingOn) Valid() bool {
 
 // Defines values for WalkthroughAnswerKind.
 const (
-	WalkthroughAnswerKindFixValue WalkthroughAnswerKind = "fix_value"
-	WalkthroughAnswerKindKeepAsIs WalkthroughAnswerKind = "keep_as_is"
-	WalkthroughAnswerKindNote     WalkthroughAnswerKind = "note"
+	WalkthroughAnswerKindDontUseRow WalkthroughAnswerKind = "dont_use_row"
+	WalkthroughAnswerKindFixValue   WalkthroughAnswerKind = "fix_value"
+	WalkthroughAnswerKindKeepAsIs   WalkthroughAnswerKind = "keep_as_is"
+	WalkthroughAnswerKindNote       WalkthroughAnswerKind = "note"
 )
 
 // Valid indicates whether the value is a known member of the WalkthroughAnswerKind enum.
 func (e WalkthroughAnswerKind) Valid() bool {
 	switch e {
+	case WalkthroughAnswerKindDontUseRow:
+		return true
 	case WalkthroughAnswerKindFixValue:
 		return true
 	case WalkthroughAnswerKindKeepAsIs:
@@ -8440,6 +8878,9 @@ type AlertAction string
 
 // AlertBodySchema defines model for AlertBodySchema.
 type AlertBodySchema struct {
+	// Acknowledged On a `dropped_column_data` alert resolved with `keep_ignoring_column`, who chose it and when.
+	Acknowledged *DroppedColumnDecisionSchema `json:"acknowledged,omitempty"`
+
 	// AllowedValues Allowed values
 	AllowedValues *[]string `json:"allowed_values"`
 
@@ -8454,6 +8895,9 @@ type AlertBodySchema struct {
 
 	// BaseDisplacedValue On a `cell_override_conflict` alert of a dataset that is not composite, the upstream value the fix was made or last kept against.
 	BaseDisplacedValue *AlertBodySchema_BaseDisplacedValue `json:"base_displaced_value,omitempty"`
+
+	// ColumnsNoLongerSent On a `preload_check_held` alert resolved with `drop_columns_no_longer_sent`, the columns dropped and the rules disabled.
+	ColumnsNoLongerSent *ColumnsNoLongerSentSchema `json:"columns_no_longer_sent,omitempty"`
 
 	// DecisionID On a `person_marked_duplicate` warning, the id of the duplicate group decision that loaded the row.
 	DecisionID *openapi_types.UUID `json:"decision_id"`
@@ -8473,11 +8917,17 @@ type AlertBodySchema struct {
 	// DownloadURL URL to download a file.
 	DownloadURL *string `json:"download_url"`
 
+	// DroppedColumns On a `dropped_column_data` alert, each column dropped while it held data, by its clean name or, without one, its header or, with a blank header, its 1-based position as text.
+	DroppedColumns *map[string]DroppedColumnTotalsSchema `json:"dropped_columns"`
+
 	// DuplicatesHeaders Dictionary of original header names to the normalized header names that are duplicates of each other.
 	DuplicatesHeaders *map[string]string `json:"duplicates_headers"`
 
 	// FieldHierarchy Includes information about all fields and sub fields they hold in their nested data. Maps the incoming_full_field_name to the field information.
 	FieldHierarchy *map[string]ExpandableFieldInfo `json:"field_hierarchy"`
+
+	// FileCount On a `dropped_column_data` alert, how many files dropped data in its columns.
+	FileCount *int `json:"file_count"`
 
 	// FileName File name.
 	FileName *string `json:"file_name"`
@@ -8488,6 +8938,9 @@ type AlertBodySchema struct {
 	// FileTopCommonValues Common values in the file. It will be in the same format as boundary_data for alerts.
 	FileTopCommonValues *DisplayValuesForResponse `json:"file_top_common_values,omitempty"`
 
+	// Files On a `dropped_column_data` alert, the latest files that dropped data in its columns, newest first.
+	Files *[]DroppedColumnFileSchema `json:"files"`
+
 	// Findings On a `preload_check_held` alert, each trigger of the pre-load check the file tripped, with its numbers.
 	Findings *[]PreloadCheckFinding `json:"findings"`
 
@@ -8496,6 +8949,9 @@ type AlertBodySchema struct {
 
 	// GroupID On a `repeated_key`, `identical_rows` or `person_marked_duplicate` alert, and on a `person_marked_duplicate` warning, the id of the duplicate group the issue is about.
 	GroupID *openapi_types.UUID `json:"group_id"`
+
+	// HeaderCellFailures On a `header_cell_not_found` alert, each header cell that could not be read, with why.
+	HeaderCellFailures *[]HeaderCellFailureSchema `json:"header_cell_failures"`
 
 	// IntakeEndPeriodKey On a `series_file_routing` alert with reason `after_intake_end`, the last reporting period the file's intake takes; `period_key` is the later period the file is for.
 	IntakeEndPeriodKey *string `json:"intake_end_period_key"`
@@ -8527,6 +8983,9 @@ type AlertBodySchema struct {
 	// PrefixCandidates The GTIN prefixes accept_gtin_prefix accepts as new_value for this value: its GTIN-14 form without the indicator digit, cut to 11, 10, 9, 8 and 7 digits.
 	PrefixCandidates *[]string `json:"prefix_candidates"`
 
+	// Provenance On a `dropped_column_data` alert, who added the ignore entry or deleted the column, when and why, as of the latest file; null when not recorded.
+	Provenance *IgnoreEntryProvenanceSchema `json:"provenance,omitempty"`
+
 	// QueueMessageID Queue message this alert is about
 	QueueMessageID *int `json:"queue_message_id"`
 
@@ -8551,6 +9010,9 @@ type AlertBodySchema struct {
 	// RemovedRowCount On a `preload_check_held` alert, how many rows loading the file would remove, counted when the file was held: under mirror, rows of the file's data source in its period; under append and append_skip_identical_rows, rows the earlier uploads under the file's name loaded, except, under append_skip_identical_rows, rows the latest upload under another file name also holds. Null for a delta file, under another loading process, or when the count could not be made.
 	RemovedRowCount *int `json:"removed_row_count"`
 
+	// RestoreRequested On a `dropped_column_data` alert resolved with `restore_deleted_column`, who asked the column back and when.
+	RestoreRequested *DroppedColumnDecisionSchema `json:"restore_requested,omitempty"`
+
 	// RowHeader List of normalized field names.
 	RowHeader *[]string `json:"row_header"`
 
@@ -8572,8 +9034,17 @@ type AlertBodySchema struct {
 	// SentToPeriodKey On a `preload_check_held` alert resolved with `send_held_file_to_period`, the period key the file was sent to.
 	SentToPeriodKey *string `json:"sent_to_period_key"`
 
+	// Source On a `dropped_column_data` alert, what drops its columns.
+	Source *DroppedColumnSourceSchema `json:"source,omitempty"`
+
+	// StoppedIgnoring On a `dropped_column_data` alert resolved with `stop_ignoring_column`, who chose it and when.
+	StoppedIgnoring *DroppedColumnDecisionSchema `json:"stopped_ignoring,omitempty"`
+
 	// TopSuggestedValues top suggested values for replacing the current value.
 	TopSuggestedValues *[]ValueRecommendationTinySchema `json:"top_suggested_values"`
+
+	// Unhidden On a `dropped_column_data` alert resolved with `unhide_column`, who un-deleted the column and when.
+	Unhidden *DroppedColumnDecisionSchema `json:"unhidden,omitempty"`
 }
 
 // AlertBodySchemaBaseDisplacedValue0 defines model for AlertBodySchema.BaseDisplacedValue.0.
@@ -8647,6 +9118,39 @@ type AlertBodySchemaRowsPerSheet4 = time.Time
 // AlertBodySchema_RowsPerSheet_Item defines model for AlertBodySchema.rows_per_sheet.Item.
 type AlertBodySchema_RowsPerSheet_Item struct {
 	union json.RawMessage
+}
+
+// AlertDeletedColumn The record of a column deleted from a table, as an alert shows it.
+type AlertDeletedColumn struct {
+	// CanRestore Whether the column's definition was kept, so a table that lacks the column can add it back: `restore` on an unexpected_field_name alert, `restore_deleted_column` on a dropped_column_data alert.
+	CanRestore bool `json:"can_restore"`
+
+	// DecidedAt When the deletion was decided.
+	DecidedAt time.Time `json:"decided_at"`
+
+	// DecidedByName The display name of the user in `decided_by_user_id`; null when none is recorded or found.
+	DecidedByName *string `json:"decided_by_name"`
+
+	// DecidedByUserID Who deleted the column; null when not recorded.
+	DecidedByUserID *openapi_types.UUID `json:"decided_by_user_id"`
+
+	// DeletedInDatasetID The table the column was deleted in; it may no longer exist.
+	DeletedInDatasetID int `json:"deleted_in_dataset_id"`
+
+	// DeletedInDatasetName That table's name when the column was deleted.
+	DeletedInDatasetName *string `json:"deleted_in_dataset_name"`
+
+	// FutureFilesPolicy What a copy of a table does with a later file that still carries a column deleted in the source.
+	//
+	// Materialised as a PostgreSQL enum type, so adding a member is a SCHEMA
+	// change (genesis regeneration).
+	FutureFilesPolicy FutureFilesPolicy `json:"future_files_policy"`
+
+	// ID The deleted-column record.
+	ID int `json:"id"`
+
+	// Reason Why the column was deleted.
+	Reason string `json:"reason"`
 }
 
 // AlertFirstPageResponseSchema It is used for returning the first page that an alert was appeared on
@@ -8761,6 +9265,9 @@ type AlertResolveSchema struct {
 	// CantSniffHeaderParams The parameters for resolving the cant sniff header alert.
 	CantSniffHeaderParams *CantSniffHeaderParams `json:"cant_sniff_header_params,omitempty"`
 
+	// Columns With drop_columns_no_longer_sent: the columns the sender no longer sends, each named by a missing_required_columns finding of the alert.
+	Columns *[]string `json:"columns"`
+
 	// Comment Why the files are trashed; required and not blank for the `trash_file` and `trash_alert_associated_files` actions, and recorded with who trashed each file and when.
 	Comment *string `json:"comment"`
 
@@ -8778,6 +9285,9 @@ type AlertResolveSchema struct {
 
 	// FileType Set explicit file type
 	FileType *FileTypes `json:"file_type,omitempty"`
+
+	// FutureFilesPolicy With drop_columns_no_longer_sent: what a copy of the table (a new period, a recreate, a user copy) does with a file that still carries the dropped columns, kept with each column's deletion record: `keep_out` loads the file without them; `ask` holds a file with data in them for a decision.
+	FutureFilesPolicy *FutureFilesPolicy `json:"future_files_policy,omitempty"`
 
 	// Ids Instead of initial_signatures, you can pass ids
 	Ids *[]int `json:"ids"`
@@ -8800,7 +9310,7 @@ type AlertResolveSchema struct {
 	// NoKeyColumns With apply_migration on a table at the key step: this table has no key columns. Only true counts; false and null mean the field was not sent.
 	NoKeyColumns *bool `json:"no_key_columns"`
 
-	// Reason With ignore_rule_for_row: the reviewer's reason, recorded on each new ignore.
+	// Reason With ignore_rule_for_row: the reviewer's reason, recorded on each new ignore. With delete_row: why the rows are not used, recorded with the delete. With drop_columns_no_longer_sent: why the columns are deleted, kept stripped with each column's deletion record.
 	Reason *string `json:"reason"`
 
 	// Scope The scope of the change
@@ -8869,6 +9379,9 @@ type AlertSchema struct {
 
 	// DatasetRuleName Name of the dataset rule
 	DatasetRuleName *string `json:"dataset_rule_name"`
+
+	// DeletedColumn On a `dropped_column_data` alert, the deleted-column record of the column it drops: for an entry of the table's ignored names, the record the table carries for a column it lacks; for a column deleted from the table, the table's active record of it. Null when there is none.
+	DeletedColumn *AlertDeletedColumn `json:"deleted_column,omitempty"`
 
 	// DependentAlert An alert that must be resolved before this alert can be resolved. If present, the UI should show a notification to the user.
 	DependentAlert *DependentAlertSchema `json:"dependent_alert,omitempty"`
@@ -9224,6 +9737,9 @@ type AnalysisTaskTinySchema struct {
 	UpdatedAt          time.Time        `json:"updated_at"`
 }
 
+// AnalyticsViewState Whether a table series' analytics views match its build generation.
+type AnalyticsViewState string
+
 // APITokenListSchema Response schema for listing API tokens.
 type APITokenListSchema struct {
 	APITokens []APITokenSchema `json:"api_tokens"`
@@ -9254,6 +9770,9 @@ type APITokenSchema struct {
 
 	// RevokedAt When the token was revoked (null if active)
 	RevokedAt *time.Time `json:"revoked_at"`
+
+	// Scope What an API token may do: ``full`` is everything its user's role allows; ``read_only`` only reads.
+	Scope TokenScope `json:"scope"`
 
 	// TokenKind Token kind (delegated_bot)
 	TokenKind string `json:"token_kind"`
@@ -9672,6 +10191,43 @@ type BulkSuggestionResultSchema struct {
 	Skipped   int      `json:"skipped"`
 }
 
+// BusinessUnitPatchRequestSchema Request body for renaming a business unit. “name“ is stripped of surrounding whitespace.
+type BusinessUnitPatchRequestSchema struct {
+	Name string `json:"name"`
+}
+
+// BusinessUnitPostRequestSchema Request body for creating a business unit. “name“ and “code“ are stripped of surrounding whitespace.
+type BusinessUnitPostRequestSchema struct {
+	// Code Stable key, unique within the organization. It never changes afterwards.
+	Code string `json:"code"`
+
+	// Name Human-facing name, e.g. 'Marine'.
+	Name string `json:"name"`
+}
+
+// BusinessUnitSchemaFull A business unit with every field.
+type BusinessUnitSchemaFull struct {
+	Code           string             `json:"code"`
+	CreatedAt      time.Time          `json:"created_at"`
+	ID             openapi_types.UUID `json:"id"`
+	Name           string             `json:"name"`
+	OrganizationID openapi_types.UUID `json:"organization_id"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+}
+
+// BusinessUnitsListSchema Paginated business unit list.
+type BusinessUnitsListSchema struct {
+	// Msg Message to display to the user.
+	Msg  *string           `json:"msg"`
+	Next *PaginationSchema `json:"next,omitempty"`
+
+	// Page Current page
+	Page      *int                     `json:"page"`
+	Previous  *PaginationSchema        `json:"previous,omitempty"`
+	Results   []BusinessUnitSchemaFull `json:"results"`
+	TotalRows *int                     `json:"total_rows"`
+}
+
 // CLIExchangeRequest Request body for CLI token exchange endpoint.
 type CLIExchangeRequest struct {
 	// AcceptedDemoTermsVersion Demo terms version the user accepted for this login; required while this environment's demo-terms gate is on.
@@ -9685,6 +10241,9 @@ type CLIExchangeRequest struct {
 
 	// OrganizationID Optional organization ID for consistency check (derived from token org_code)
 	OrganizationID *string `json:"organization_id"`
+
+	// Scope What an API token may do: ``full`` is everything its user's role allows; ``read_only`` only reads.
+	Scope *TokenScope `json:"scope,omitempty"`
 
 	// TokenName Human-readable name for this token (e.g., 'CLI token for dev machine')
 	TokenName *string `json:"token_name"`
@@ -9700,6 +10259,9 @@ type CLIExchangeResponse struct {
 
 	// OrganizationID Organization ID this token is scoped to
 	OrganizationID string `json:"organization_id"`
+
+	// Scope What an API token may do: ``full`` is everything its user's role allows; ``read_only`` only reads.
+	Scope TokenScope `json:"scope"`
 
 	// TokenType Token type (always 'Bearer')
 	TokenType *string `json:"token_type,omitempty"`
@@ -9718,6 +10280,9 @@ type CLIOpsExchangeRequest struct {
 
 	// IDToken Kinde ID token from device flow (contains auth_time)
 	IDToken string `json:"id_token"`
+
+	// Scope What an API token may do: ``full`` is everything its user's role allows; ``read_only`` only reads.
+	Scope *TokenScope `json:"scope,omitempty"`
 
 	// TargetOrgID Customer org UUID to break-glass into
 	TargetOrgID string `json:"target_org_id"`
@@ -10561,6 +11126,42 @@ type ColumnConceptSuggestionsSchema struct {
 	Suggestions []ColumnConceptSuggestionSchema `json:"suggestions"`
 }
 
+// ColumnDeletionDecision Why a column is deleted, and what copies of the table do with later files that still carry it.
+type ColumnDeletionDecision struct {
+	// FutureFilesPolicy What a copy of a table does with a later file that still carries a column deleted in the source.
+	//
+	// Materialised as a PostgreSQL enum type, so adding a member is a SCHEMA
+	// change (genesis regeneration).
+	FutureFilesPolicy FutureFilesPolicy `json:"future_files_policy"`
+
+	// Reason Why the column is deleted; kept, stripped, with the column's deletion record. Must not be blank.
+	Reason string `json:"reason"`
+}
+
+// ColumnFindingExplainSchema An explanation of a column finding.
+type ColumnFindingExplainSchema struct {
+	// RunJobID The pass 2 run whose values the caller saw.
+	RunJobID int `json:"run_job_id"`
+
+	// Text What explains the finding.
+	Text string `json:"text"`
+}
+
+// ColumnFindingExplanationSchema A column finding's explanation.
+type ColumnFindingExplanationSchema struct {
+	AlertItemID   int                `json:"alert_item_id"`
+	ExplanationID openapi_types.UUID `json:"explanation_id"`
+
+	// FindingState Where a column finding is in its lifecycle.
+	FindingState FindingState `json:"finding_state"`
+}
+
+// ColumnFindingThreadSchema The notes thread of a column finding, served by the comment thread routes of dataset “dataset_id“.
+type ColumnFindingThreadSchema struct {
+	DatasetID int                `json:"dataset_id"`
+	ThreadID  openapi_types.UUID `json:"thread_id"`
+}
+
 // ColumnMatchReason Why a table column matches a template column, strongest first.
 type ColumnMatchReason string
 
@@ -10573,6 +11174,15 @@ type ColumnOverlap struct {
 	LeftOnlyFields  *[]string `json:"left_only_fields,omitempty"`
 	RightOnlyFields *[]string `json:"right_only_fields,omitempty"`
 	SharedFields    *[]string `json:"shared_fields,omitempty"`
+}
+
+// ColumnsNoLongerSentSchema defines model for ColumnsNoLongerSentSchema.
+type ColumnsNoLongerSentSchema struct {
+	// Columns The columns the sender no longer sends, sorted.
+	Columns []string `json:"columns"`
+
+	// DisabledDatasetRuleIds The dataset rules disabled because they read them.
+	DisabledDatasetRuleIds []openapi_types.UUID `json:"disabled_dataset_rule_ids"`
 }
 
 // CommentResponseSchema Response schema for one comment on a thread.
@@ -10634,6 +11244,7 @@ type CommentThreadPageCursorSchema struct {
 
 // CommentThreadResponseSchema defines model for CommentThreadResponseSchema.
 type CommentThreadResponseSchema struct {
+	AlertItemID          *int                                 `json:"alert_item_id"`
 	CommentCount         *int                                 `json:"comment_count,omitempty"`
 	Comments             *[]CommentResponseSchema             `json:"comments,omitempty"`
 	CreatedAt            time.Time                            `json:"created_at"`
@@ -11106,6 +11717,9 @@ type CompositeErasureResponseSchema struct {
 
 	// ErasedRowIds Its rows this request erased.
 	ErasedRowIds []int `json:"erased_row_ids"`
+
+	// ErasedSQLStatementIds SQL statement log entries on its database whose statement or error text named an erased value and became `[erased]`.
+	ErasedSQLStatementIds []openapi_types.UUID `json:"erased_sql_statement_ids"`
 
 	// KeptSharedFreeText Its records holding free text about an erased row and a row not erased, whose text was kept.
 	KeptSharedFreeText []SharedFreeTextSchema `json:"kept_shared_free_text"`
@@ -12005,30 +12619,33 @@ type DataSetMiniStatsSchema struct {
 
 // DataSetPatchRequestSchema defines model for DataSetPatchRequestSchema.
 type DataSetPatchRequestSchema struct {
-	BackupKeyFormat                                 *string                 `json:"backup_key_format"`
-	ColumnsForEntityResolution                      *[]string               `json:"columns_for_entity_resolution"`
-	CompressionTypeOfBackupData                     *CompressionType        `json:"compression_type_of_backup_data,omitempty"`
-	DataLoadingProcess                              *DataLoadingProcess     `json:"data_loading_process,omitempty"`
-	DestinationsList                                *[]OptionTypeSchema     `json:"destinations_list"`
-	EnableCellMoveSuggestions                       *bool                   `json:"enable_cell_move_suggestions"`
-	EncryptRawDataDuringBackup                      *bool                   `json:"encrypt_raw_data_during_backup"`
-	ExcludedRowSignatures                           *[]string               `json:"excluded_row_signatures"`
-	GuessDatetimeFormatInIngestion                  *bool                   `json:"guess_datetime_format_in_ingestion"`
-	ID                                              int                     `json:"id"`
-	MaxRetryCount                                   *int                    `json:"max_retry_count"`
-	MaxTriesToFixJSON                               *int                    `json:"max_tries_to_fix_json"`
-	MigrationPolicy                                 *MigrationPolicy        `json:"migration_policy,omitempty"`
-	ModelLabels                                     *map[string]string      `json:"model_labels"`
-	Name                                            *string                 `json:"name"`
-	OrganizationID                                  *openapi_types.UUID     `json:"organization_id"`
-	PiiColumns                                      *[]string               `json:"pii_columns"`
-	QuarantineRowsUntilApproved                     *bool                   `json:"quarantine_rows_until_approved"`
-	RedirectPostSubmitTo                            *string                 `json:"redirect_post_submit_to"`
-	RemoveOutliersWhenRecommendingNumericValidators *bool                   `json:"remove_outliers_when_recommending_numeric_validators"`
-	SettingsModel                                   *SettingsSchemaOptional `json:"settings_model,omitempty"`
-	StrictlyOneDatetimeFormatInAColumn              *bool                   `json:"strictly_one_datetime_format_in_a_column"`
-	VersionID                                       int                     `json:"version_id"`
-	WhodunitID                                      *openapi_types.UUID     `json:"whodunit_id"`
+	BackupKeyFormat *string `json:"backup_key_format"`
+
+	// ColumnDeletions Column name to the decision behind deleting it. Required for every column `settings_model.schema_overrides` deletes (`is_deleted: true`) that neither the stored overrides nor the table's schema already delete, and refused for any other column. The decision is kept in the column's deleted-column record, which a `settings_model.schema_overrides` that no longer deletes the column ends. Its `future_files_policy` applies in copies of this table (a new period, a recreate, a user copy): `keep_out` leaves the column out of their files, `ask` holds a file with data in it for a decision.
+	ColumnDeletions                                 *map[string]ColumnDeletionDecision `json:"column_deletions"`
+	ColumnsForEntityResolution                      *[]string                          `json:"columns_for_entity_resolution"`
+	CompressionTypeOfBackupData                     *CompressionType                   `json:"compression_type_of_backup_data,omitempty"`
+	DataLoadingProcess                              *DataLoadingProcess                `json:"data_loading_process,omitempty"`
+	DestinationsList                                *[]OptionTypeSchema                `json:"destinations_list"`
+	EnableCellMoveSuggestions                       *bool                              `json:"enable_cell_move_suggestions"`
+	EncryptRawDataDuringBackup                      *bool                              `json:"encrypt_raw_data_during_backup"`
+	ExcludedRowSignatures                           *[]string                          `json:"excluded_row_signatures"`
+	GuessDatetimeFormatInIngestion                  *bool                              `json:"guess_datetime_format_in_ingestion"`
+	ID                                              int                                `json:"id"`
+	MaxRetryCount                                   *int                               `json:"max_retry_count"`
+	MaxTriesToFixJSON                               *int                               `json:"max_tries_to_fix_json"`
+	MigrationPolicy                                 *MigrationPolicy                   `json:"migration_policy,omitempty"`
+	ModelLabels                                     *map[string]string                 `json:"model_labels"`
+	Name                                            *string                            `json:"name"`
+	OrganizationID                                  *openapi_types.UUID                `json:"organization_id"`
+	PiiColumns                                      *[]string                          `json:"pii_columns"`
+	QuarantineRowsUntilApproved                     *bool                              `json:"quarantine_rows_until_approved"`
+	RedirectPostSubmitTo                            *string                            `json:"redirect_post_submit_to"`
+	RemoveOutliersWhenRecommendingNumericValidators *bool                              `json:"remove_outliers_when_recommending_numeric_validators"`
+	SettingsModel                                   *SettingsSchemaOptional            `json:"settings_model,omitempty"`
+	StrictlyOneDatetimeFormatInAColumn              *bool                              `json:"strictly_one_datetime_format_in_a_column"`
+	VersionID                                       int                                `json:"version_id"`
+	WhodunitID                                      *openapi_types.UUID                `json:"whodunit_id"`
 }
 
 // DataSetPermission defines model for DataSetPermission.
@@ -12623,6 +13240,7 @@ type DataSourceModelAllOptionalSchema struct {
 	BooleanTrueOverride                                  *[]string                `json:"boolean_true_override"`
 	BooleanTruePerColumnOverride                         *map[string][]string     `json:"boolean_true_per_column_override"`
 	BrokerDueDays                                        *int                     `json:"broker_due_days"`
+	BusinessUnitID                                       *openapi_types.UUID      `json:"business_unit_id"`
 	ChunkSizeToReadForHeader                             *int                     `json:"chunk_size_to_read_for_header"`
 	ConnectionTimeout                                    *int                     `json:"connection_timeout"`
 	CreatedAt                                            *time.Time               `json:"created_at"`
@@ -12658,6 +13276,7 @@ type DataSourceModelAllOptionalSchema struct {
 	GsBucket                                             *string                  `json:"gs_bucket"`
 	GsPrefix                                             *string                  `json:"gs_prefix"`
 	GsServiceAccountKey                                  *string                  `json:"gs_service_account_key"`
+	HeaderCells                                          *[]HeaderCell            `json:"header_cells"`
 	ID                                                   *int                     `json:"id"`
 	IdentifyHeaderByColumnNames                          *[]string                `json:"identify_header_by_column_names"`
 	IgnoreColumnIds                                      *[]string                `json:"ignore_column_ids"`
@@ -12722,6 +13341,7 @@ type DataSourceModelCopyRequestSchema struct {
 	BooleanTrueOverride               *[]string            `json:"boolean_true_override"`
 	BooleanTruePerColumnOverride      *map[string][]string `json:"boolean_true_per_column_override"`
 	BrokerDueDays                     *int                 `json:"broker_due_days"`
+	BusinessUnitID                    *openapi_types.UUID  `json:"business_unit_id"`
 	ChunkSizeToReadForHeader          *int                 `json:"chunk_size_to_read_for_header"`
 	ConnectionTimeout                 *int                 `json:"connection_timeout"`
 	CsvDelimiter                      *string              `json:"csv_delimiter"`
@@ -12764,6 +13384,7 @@ type DataSourceModelCopyRequestSchema struct {
 
 	// GsServiceAccountKey Secret supplied for the copy; original secrets are never inherited. Omitted, null, empty or masked values leave it empty.
 	GsServiceAccountKey                                  *string              `json:"gs_service_account_key"`
+	HeaderCells                                          *[]HeaderCell        `json:"header_cells"`
 	IdentifyHeaderByColumnNames                          *[]string            `json:"identify_header_by_column_names"`
 	IgnoreColumnIds                                      *[]string            `json:"ignore_column_ids"`
 	IgnoreColumnNamesOverride                            *[]string            `json:"ignore_column_names_override"`
@@ -12849,6 +13470,9 @@ type DataSourceModelCopyResponseSchema struct {
 
 	// BrokerDueDays Broker due date in days after each period ends. Null inherits the series schedule. Only on a series source; must not fall after the MGA deadline.
 	BrokerDueDays *int `json:"broker_due_days"`
+
+	// BusinessUnitID The business unit the source belongs to, a unit of its organization. Null when it has none.
+	BusinessUnitID *openapi_types.UUID `json:"business_unit_id"`
 
 	// ChunkSizeToReadForHeader Chunk size of the file to read in bytes to sniff the header.
 	ChunkSizeToReadForHeader int `json:"chunk_size_to_read_for_header"`
@@ -12940,7 +13564,10 @@ type DataSourceModelCopyResponseSchema struct {
 
 	// GsServiceAccountKey Service Account Key for Google Cloud Storage.
 	GsServiceAccountKey *string `json:"gs_service_account_key,omitempty"`
-	ID                  int     `json:"id"`
+
+	// HeaderCells Cells in the rows above the data table, each found by its label text, whose value fills a column on every row. Each item is {'label': 'Currency', 'column': 'Currency'}: label is the text of the label cell and column is the raw column name that receives the value.
+	HeaderCells []HeaderCell `json:"header_cells"`
+	ID          int          `json:"id"`
 
 	// IdentifyHeaderByColumnNames If the first row of the sheet is not the headers row, and Qluster is failing to find the header row, you can use this list to define a subset of raw column names that can be used to find the row that has the headers. For example, if there are a few rows with descriptions and then on row X which includes column names like FirstName and LastName, you set this attribute to ['FirstName', 'LastName']
 	IdentifyHeaderByColumnNames []string `json:"identify_header_by_column_names"`
@@ -13110,6 +13737,9 @@ type DataSourceModelCopyTemplateSchema struct {
 	// BrokerDueDays Broker due date in days after each period ends. Null inherits the series schedule. Only on a series source; must not fall after the MGA deadline.
 	BrokerDueDays *int `json:"broker_due_days"`
 
+	// BusinessUnitID The business unit the source belongs to, a unit of its organization. Null when it has none.
+	BusinessUnitID *openapi_types.UUID `json:"business_unit_id"`
+
 	// ChunkSizeToReadForHeader Chunk size of the file to read in bytes to sniff the header.
 	ChunkSizeToReadForHeader int `json:"chunk_size_to_read_for_header"`
 
@@ -13200,7 +13830,10 @@ type DataSourceModelCopyTemplateSchema struct {
 
 	// GsServiceAccountKey Service Account Key for Google Cloud Storage.
 	GsServiceAccountKey *string `json:"gs_service_account_key,omitempty"`
-	ID                  *int    `json:"id"`
+
+	// HeaderCells Cells in the rows above the data table, each found by its label text, whose value fills a column on every row. Each item is {'label': 'Currency', 'column': 'Currency'}: label is the text of the label cell and column is the raw column name that receives the value.
+	HeaderCells []HeaderCell `json:"header_cells"`
+	ID          *int         `json:"id"`
 
 	// IdentifyHeaderByColumnNames If the first row of the sheet is not the headers row, and Qluster is failing to find the header row, you can use this list to define a subset of raw column names that can be used to find the row that has the headers. For example, if there are a few rows with descriptions and then on row X which includes column names like FirstName and LastName, you set this attribute to ['FirstName', 'LastName']
 	IdentifyHeaderByColumnNames []string `json:"identify_header_by_column_names"`
@@ -13370,6 +14003,9 @@ type DataSourceModelFullSchema struct {
 	// BrokerDueDays Broker due date in days after each period ends. Null inherits the series schedule. Only on a series source; must not fall after the MGA deadline.
 	BrokerDueDays *int `json:"broker_due_days"`
 
+	// BusinessUnitID The business unit the source belongs to, a unit of its organization. Null when it has none.
+	BusinessUnitID *openapi_types.UUID `json:"business_unit_id"`
+
 	// ChunkSizeToReadForHeader Chunk size of the file to read in bytes to sniff the header.
 	ChunkSizeToReadForHeader int `json:"chunk_size_to_read_for_header"`
 
@@ -13460,7 +14096,10 @@ type DataSourceModelFullSchema struct {
 
 	// GsServiceAccountKey Service Account Key for Google Cloud Storage.
 	GsServiceAccountKey *string `json:"gs_service_account_key,omitempty"`
-	ID                  int     `json:"id"`
+
+	// HeaderCells Cells in the rows above the data table, each found by its label text, whose value fills a column on every row. Each item is {'label': 'Currency', 'column': 'Currency'}: label is the text of the label cell and column is the raw column name that receives the value.
+	HeaderCells []HeaderCell `json:"header_cells"`
+	ID          int          `json:"id"`
 
 	// IdentifyHeaderByColumnNames If the first row of the sheet is not the headers row, and Qluster is failing to find the header row, you can use this list to define a subset of raw column names that can be used to find the row that has the headers. For example, if there are a few rows with descriptions and then on row X which includes column names like FirstName and LastName, you set this attribute to ['FirstName', 'LastName']
 	IdentifyHeaderByColumnNames []string `json:"identify_header_by_column_names"`
@@ -13627,6 +14266,9 @@ type DataSourceModelFullSchemaDraft struct {
 	// BrokerDueDays Broker due date in days after each period ends. Null inherits the series schedule. Only on a series source; must not fall after the MGA deadline.
 	BrokerDueDays *int `json:"broker_due_days"`
 
+	// BusinessUnitID The business unit the source belongs to, a unit of its organization. Null when it has none.
+	BusinessUnitID *openapi_types.UUID `json:"business_unit_id"`
+
 	// ChunkSizeToReadForHeader Chunk size of the file to read in bytes to sniff the header.
 	ChunkSizeToReadForHeader int `json:"chunk_size_to_read_for_header"`
 
@@ -13717,7 +14359,10 @@ type DataSourceModelFullSchemaDraft struct {
 
 	// GsServiceAccountKey Service Account Key for Google Cloud Storage.
 	GsServiceAccountKey *string `json:"gs_service_account_key,omitempty"`
-	ID                  *int    `json:"id"`
+
+	// HeaderCells Cells in the rows above the data table, each found by its label text, whose value fills a column on every row. Each item is {'label': 'Currency', 'column': 'Currency'}: label is the text of the label cell and column is the raw column name that receives the value.
+	HeaderCells []HeaderCell `json:"header_cells"`
+	ID          *int         `json:"id"`
 
 	// IdentifyHeaderByColumnNames If the first row of the sheet is not the headers row, and Qluster is failing to find the header row, you can use this list to define a subset of raw column names that can be used to find the row that has the headers. For example, if there are a few rows with descriptions and then on row X which includes column names like FirstName and LastName, you set this attribute to ['FirstName', 'LastName']
 	IdentifyHeaderByColumnNames []string `json:"identify_header_by_column_names"`
@@ -13880,6 +14525,7 @@ type DataSourceModelPatchRequestSchema struct {
 	BooleanTrueOverride               *[]string            `json:"boolean_true_override"`
 	BooleanTruePerColumnOverride      *map[string][]string `json:"boolean_true_per_column_override"`
 	BrokerDueDays                     *int                 `json:"broker_due_days"`
+	BusinessUnitID                    *openapi_types.UUID  `json:"business_unit_id"`
 	ChunkSizeToReadForHeader          *int                 `json:"chunk_size_to_read_for_header"`
 	ConnectionTimeout                 *int                 `json:"connection_timeout"`
 	CsvDelimiter                      *string              `json:"csv_delimiter"`
@@ -13913,6 +14559,7 @@ type DataSourceModelPatchRequestSchema struct {
 	GsBucket                                             *string                       `json:"gs_bucket"`
 	GsPrefix                                             *string                       `json:"gs_prefix"`
 	GsServiceAccountKey                                  *string                       `json:"gs_service_account_key"`
+	HeaderCells                                          *[]HeaderCell                 `json:"header_cells"`
 	ID                                                   int                           `json:"id"`
 	IdentifyHeaderByColumnNames                          *[]string                     `json:"identify_header_by_column_names"`
 	IgnoreColumnIds                                      *[]string                     `json:"ignore_column_ids"`
@@ -13973,6 +14620,7 @@ type DataSourceModelPostRequestSchema struct {
 	BooleanTrueOverride               *[]string            `json:"boolean_true_override"`
 	BooleanTruePerColumnOverride      *map[string][]string `json:"boolean_true_per_column_override"`
 	BrokerDueDays                     *int                 `json:"broker_due_days"`
+	BusinessUnitID                    *openapi_types.UUID  `json:"business_unit_id"`
 	ChunkSizeToReadForHeader          *int                 `json:"chunk_size_to_read_for_header"`
 	ConnectionTimeout                 *int                 `json:"connection_timeout"`
 	CsvDelimiter                      *string              `json:"csv_delimiter"`
@@ -14007,6 +14655,7 @@ type DataSourceModelPostRequestSchema struct {
 	GsBucket                                             *string                       `json:"gs_bucket"`
 	GsPrefix                                             *string                       `json:"gs_prefix"`
 	GsServiceAccountKey                                  *string                       `json:"gs_service_account_key"`
+	HeaderCells                                          *[]HeaderCell                 `json:"header_cells"`
 	IdentifyHeaderByColumnNames                          *[]string                     `json:"identify_header_by_column_names"`
 	IgnoreColumnIds                                      *[]string                     `json:"ignore_column_ids"`
 	IgnoreColumnNamesOverride                            *[]string                     `json:"ignore_column_names_override"`
@@ -14332,7 +14981,7 @@ type DatasetCopyItemSchema struct {
 	// change (genesis regeneration).
 	Action DatasetCopyItemAction `json:"action"`
 
-	// Context Additional item details. Data source items include secrets_to_resupply: original-held secret fields not supplied, without values; this signal does not make them mandatory.
+	// Context Additional item details. Data source items include secrets_to_resupply: original-held secret fields not supplied, without values; this signal does not make them mandatory. The migration_model item includes hidden_columns_left_out, the deleted columns of the source the copy left out, when there are any. The settings item includes deleted_column_records, the field names of the deleted-column records the copy carried, by future-files policy (keep_out, ask), when it carried any.
 	Context *map[string]any `json:"context"`
 	ID      int             `json:"id"`
 
@@ -15203,6 +15852,113 @@ type DeleteRowsResponseSchema struct {
 	UnmatchedSignatures *[]string `json:"unmatched_signatures,omitempty"`
 }
 
+// DeletedColumnEndReason Why a “DeletedColumnRecord“ ended.
+//
+// Materialised as a PostgreSQL enum type, so adding a member is a SCHEMA
+// change (genesis regeneration).
+type DeletedColumnEndReason string
+
+// DeletedColumnRecordEditSchema An edit of a record, with the values it replaced.
+type DeletedColumnRecordEditSchema struct {
+	// At When the record was edited.
+	At time.Time `json:"at"`
+
+	// ByName The display name of the user in `by_user_id`; null when none is recorded or found.
+	ByName *string `json:"by_name"`
+
+	// ByUserID Who edited it; null when not recorded.
+	ByUserID *openapi_types.UUID `json:"by_user_id"`
+
+	// FutureFilesPolicy What a copy of a table does with a later file that still carries a column deleted in the source.
+	//
+	// Materialised as a PostgreSQL enum type, so adding a member is a SCHEMA
+	// change (genesis regeneration).
+	FutureFilesPolicy FutureFilesPolicy `json:"future_files_policy"`
+
+	// Reason The reason before the edit.
+	Reason string `json:"reason"`
+}
+
+// DeletedColumnRecordPatchSchema A new reason, future-files policy, or both, for an active record.
+type DeletedColumnRecordPatchSchema struct {
+	// FutureFilesPolicy What a later copy of this table (a new period, a recreate, a user copy) does with a file that still carries the column: `keep_out` loads the file without it; `ask` holds a file with data in it for a decision.
+	FutureFilesPolicy *FutureFilesPolicy `json:"future_files_policy,omitempty"`
+
+	// Reason Why the column was deleted; stored stripped. Must not be blank.
+	Reason *string `json:"reason"`
+}
+
+// DeletedColumnRecordSchema A deletion of one of the table's columns: why, what copies of the table do with later files carrying it, who
+// decided it and when.
+type DeletedColumnRecordSchema struct {
+	// CopiedFromRecordID The record of the source table this one was copied from; null when not a copy.
+	CopiedFromRecordID *int `json:"copied_from_record_id"`
+
+	// DecidedAt When the deletion was decided.
+	DecidedAt time.Time `json:"decided_at"`
+
+	// DecidedByName The display name of the user in `decided_by_user_id`; null when none is recorded or found.
+	DecidedByName *string `json:"decided_by_name"`
+
+	// DecidedByUserID Who deleted the column; null when not recorded.
+	DecidedByUserID *openapi_types.UUID `json:"decided_by_user_id"`
+
+	// DeletedInDatasetID The table the column was deleted in; it may no longer exist.
+	DeletedInDatasetID int `json:"deleted_in_dataset_id"`
+
+	// DeletedInDatasetName That table's name when the column was deleted.
+	DeletedInDatasetName *string `json:"deleted_in_dataset_name"`
+
+	// Edits Each edit of the reason or policy, oldest first.
+	Edits []DeletedColumnRecordEditSchema `json:"edits"`
+
+	// EffectiveAt When the deletion was applied; null while it awaits its migration.
+	EffectiveAt *time.Time `json:"effective_at"`
+
+	// EndReason Why the record ended; null while it is active.
+	EndReason *DeletedColumnEndReason `json:"end_reason"`
+
+	// EndedAt When the record ended; null while it is active.
+	EndedAt *time.Time `json:"ended_at"`
+
+	// EndedByName The display name of the user in `ended_by_user_id`; null when none is recorded or found.
+	EndedByName *string `json:"ended_by_name"`
+
+	// EndedByUserID Who ended the record; null while active or when not recorded.
+	EndedByUserID *openapi_types.UUID `json:"ended_by_user_id"`
+
+	// FieldName The deleted column.
+	FieldName string `json:"field_name"`
+
+	// FutureFilesPolicy What a copy of a table does with a later file that still carries a column deleted in the source.
+	//
+	// Materialised as a PostgreSQL enum type, so adding a member is a SCHEMA
+	// change (genesis regeneration).
+	FutureFilesPolicy FutureFilesPolicy `json:"future_files_policy"`
+
+	// HasRestoreSnapshot Whether the column's state was kept for a restore.
+	HasRestoreSnapshot bool `json:"has_restore_snapshot"`
+	ID                 int  `json:"id"`
+
+	// MigrationModelID The migration that applied the deletion; null when none.
+	MigrationModelID *int `json:"migration_model_id"`
+
+	// Reason Why the column was deleted.
+	Reason string `json:"reason"`
+
+	// RestoreOutcome What the completed restore brought back: `concept`, the standard field bound or skipped with a `note`, or null when there was none; `rules`, each rule created disabled or skipped with a `note`. Null until the restore completes.
+	RestoreOutcome *map[string]any `json:"restore_outcome"`
+
+	// RestoreRequestedAt When a restore of the column was asked for; null when none is asked.
+	RestoreRequestedAt *time.Time `json:"restore_requested_at"`
+
+	// RestoreRequestedByName The display name of the user in `restore_requested_by_user_id`; null when none is recorded or found.
+	RestoreRequestedByName *string `json:"restore_requested_by_name"`
+
+	// RestoreRequestedByUserID Who asked for the restore; null when none is asked or not recorded.
+	RestoreRequestedByUserID *openapi_types.UUID `json:"restore_requested_by_user_id"`
+}
+
 // DeletedRowFileSchema A file the deleted row came from, and the row's line number in it.
 type DeletedRowFileSchema struct {
 	// FileName The file's name; null when the file no longer exists.
@@ -15478,10 +16234,12 @@ type DeliverableRunPageSchema struct {
 
 // DeliverableRunResponse defines model for DeliverableRunResponse.
 type DeliverableRunResponse struct {
-	AllowEmpty            bool                `json:"allow_empty"`
-	AttemptID             int                 `json:"attempt_id"`
-	CancelledAt           *time.Time          `json:"cancelled_at"`
-	CancelledByID         *openapi_types.UUID `json:"cancelled_by_id"`
+	AllowEmpty    bool                `json:"allow_empty"`
+	AttemptID     int                 `json:"attempt_id"`
+	CancelledAt   *time.Time          `json:"cancelled_at"`
+	CancelledByID *openapi_types.UUID `json:"cancelled_by_id"`
+
+	// ComputedTotals The control totals the last successful render recorded, each a {sheet_name, cell_ref, func, column, value} entry. Null before a render, for a caller without a grant on every table of the run, and for a caller other than an organization admin or Qluster ops when one of the run's tables was overridden or the run moved to another revision after its last render. A sum, min or max entry over a PII column the caller may not see carries a masked value and masked_fields.
 	ComputedTotals        *[]map[string]any   `json:"computed_totals"`
 	CreatedAt             *time.Time          `json:"created_at"`
 	CreatedByID           *openapi_types.UUID `json:"created_by_id"`
@@ -15657,6 +16415,7 @@ type DestinationPatchRequestSchema struct {
 
 // DestinationSchemaFull defines model for DestinationSchemaFull.
 type DestinationSchemaFull struct {
+	AnalyticsUser        *string         `json:"analytics_user,omitempty"`
 	ConnectTimeout       int             `json:"connect_timeout"`
 	CreatedAt            time.Time       `json:"created_at"`
 	DatabaseName         string          `json:"database_name"`
@@ -15673,6 +16432,7 @@ type DestinationSchemaFull struct {
 
 // DestinationSchemaFullDraft defines model for DestinationSchemaFullDraft.
 type DestinationSchemaFullDraft struct {
+	AnalyticsUser        *string         `json:"analytics_user,omitempty"`
 	ConnectTimeout       int             `json:"connect_timeout"`
 	CreatedAt            *time.Time      `json:"created_at"`
 	DatabaseName         string          `json:"database_name"`
@@ -15785,6 +16545,120 @@ type DownloadURLResponse struct {
 	// RunState DeliverableRun lifecycle: open -> rendered -> signed_off -> delivered; rendered -> stale -> re-render; pre-sign-off -> cancelled.
 	RunState DeliverableRunState `json:"run_state"`
 	URL      string              `json:"url"`
+}
+
+// DropKind defines model for DropKind.
+type DropKind string
+
+// DropScope defines model for DropScope.
+type DropScope string
+
+// DroppedColumnDecisionSchema defines model for DroppedColumnDecisionSchema.
+type DroppedColumnDecisionSchema struct {
+	// At When.
+	At time.Time `json:"at"`
+
+	// By The user who decided.
+	By openapi_types.UUID `json:"by"`
+}
+
+// DroppedColumnFileSchema defines model for DroppedColumnFileSchema.
+type DroppedColumnFileSchema struct {
+	// At When the file dropped the columns.
+	At time.Time `json:"at"`
+
+	// Columns The rows holding a value in each column the file dropped, by the key of `dropped_columns`.
+	Columns map[string]int `json:"columns"`
+
+	// StoredItemID The file.
+	StoredItemID int `json:"stored_item_id"`
+}
+
+// DroppedColumnListSchema defines model for DroppedColumnListSchema.
+type DroppedColumnListSchema struct {
+	// Msg Message to display to the user.
+	Msg  *string           `json:"msg"`
+	Next *PaginationSchema `json:"next,omitempty"`
+
+	// Page Current page
+	Page     *int                  `json:"page"`
+	Previous *PaginationSchema     `json:"previous,omitempty"`
+	Results  []DroppedColumnSchema `json:"results"`
+
+	// Scanned Whether the file's columns were counted before loading; when false, `results` is empty because nothing was counted, not because nothing was dropped.
+	Scanned   bool `json:"scanned"`
+	TotalRows *int `json:"total_rows"`
+}
+
+// DroppedColumnSchema A column the file dropped while it held data.
+type DroppedColumnSchema struct {
+	// AlertIds The `dropped_column_data` alert of each source, in the order of `sources`; null for an external user.
+	AlertIds *[]int `json:"alert_ids"`
+
+	// FieldName The column's clean name; null when it has none.
+	FieldName *string `json:"field_name"`
+
+	// Header The column's header in the file.
+	Header string `json:"header"`
+
+	// Position The column's 0-based position among the file's columns.
+	Position int `json:"position"`
+
+	// Rows The data rows holding a value in the column.
+	Rows int `json:"rows"`
+
+	// Sources What dropped the column; null for an external user.
+	Sources *[]DroppedColumnSourceReadSchema `json:"sources"`
+}
+
+// DroppedColumnSourceReadSchema defines model for DroppedColumnSourceReadSchema.
+type DroppedColumnSourceReadSchema struct {
+	// DuplicateEntries For a name or a column id, the other entries of the same list that name the same column, in list order; empty otherwise or when not recorded.
+	DuplicateEntries *[]string `json:"duplicate_entries,omitempty"`
+
+	// Entry The ignore list entry, the word, the hidden column's field name, the column id as the intake lists it, or the blank header's 1-based position as text.
+	Entry string   `json:"entry"`
+	Kind  DropKind `json:"kind"`
+
+	// OwnerID The id of the list's owner: the settings model for the table scope, a word, a hidden column or a blank header with no scope; the data source model for the intake scope; the stored item for the file scope.
+	OwnerID int `json:"owner_id"`
+
+	// Provenance Who added the entry or deleted the column, when and why; null when unknown.
+	Provenance *IgnoreEntryProvenanceReadSchema `json:"provenance"`
+
+	// Scope For a name, whose ignore list holds it: the table's, an intake's or a file's; `table` for a word; `intake` for a column id; for a blank header, `intake`, or null when the file came through no intake; null for a hidden column.
+	Scope *DropScope `json:"scope"`
+}
+
+// DroppedColumnSourceSchema defines model for DroppedColumnSourceSchema.
+type DroppedColumnSourceSchema struct {
+	// DuplicateEntries For a name or a column id, the other entries of the same list that name the same column, in list order; empty otherwise or when not recorded.
+	DuplicateEntries *[]string `json:"duplicate_entries,omitempty"`
+
+	// Entry The ignore list entry, the word, the hidden column's field name, the column id as the intake lists it, or the blank header's 1-based position as text.
+	Entry string   `json:"entry"`
+	Kind  DropKind `json:"kind"`
+
+	// OwnerID The id of the list's owner: the settings model for the table scope, a word, a hidden column or a blank header with no scope; the data source model for the intake scope; the stored item for the file scope.
+	OwnerID int `json:"owner_id"`
+
+	// Scope For a name, whose ignore list holds it: the table's, an intake's or a file's; `table` for a word; `intake` for a column id; for a blank header, `intake`, or null when the file came through no intake; null for a hidden column.
+	Scope *DropScope `json:"scope"`
+}
+
+// DroppedColumnTotalsSchema defines model for DroppedColumnTotalsSchema.
+type DroppedColumnTotalsSchema struct {
+	// FieldName The column's clean name; null when it has none.
+	FieldName *string `json:"field_name"`
+
+	// Files How many of the files listed in `files` dropped the column.
+	Files int `json:"files"`
+
+	// Header The column's header in the file.
+	Header string `json:"header"`
+
+	// Rows The rows holding a value in the column, summed over the files listed in `files`.
+	Rows int `json:"rows"`
 }
 
 // DroppedLineListSchema defines model for DroppedLineListSchema.
@@ -17260,13 +18134,19 @@ type FieldNameResolutionParams struct {
 	FieldName         string                      `json:"field_name"`
 	IncomingFieldName string                      `json:"incoming_field_name"`
 	Operation         FieldNameResolutionOperator `json:"operation"`
-	Scope             Scope                       `json:"scope"`
+
+	// Reason Why the header is dropped. Required, not blank, for a delete on an unexpected_field_name alert of a header that no ignore list names yet.
+	Reason *string `json:"reason"`
+	Scope  Scope   `json:"scope"`
 }
 
 // FieldNameSuggestion defines model for FieldNameSuggestion.
 type FieldNameSuggestion struct {
 	// BlankInFile Whether every row of the file leaves this column empty or holds one of the dataset's null values in it.
 	BlankInFile *bool `json:"blank_in_file,omitempty"`
+
+	// DeletedColumn unexpected_field_name: the record of a column deleted from the table that this header's normalized name matches, which the `keep_out` and `restore` operations answer; null when there is none or the caller is an external user.
+	DeletedColumn *AlertDeletedColumn `json:"deleted_column,omitempty"`
 
 	// Expand Whether the user chose to expand this field in a previous resolution.
 	Expand                      *bool  `json:"expand"`
@@ -17372,11 +18252,81 @@ type FieldType string
 // FieldValueForm What form an issue's “field_value“ and “another_field_value“ are in.
 type FieldValueForm string
 
+// FileChangeCell One cell a file changes in a row of its key.
+type FileChangeCell struct {
+	FieldName string `json:"field_name"`
+
+	// IsConflict The cell holds a person's fix that the file sends another value for: the fix is kept and the cell raises cell_override_conflict. old_value is the fix.
+	IsConflict *bool `json:"is_conflict,omitempty"`
+
+	// NewValue The cell the file sends, as text; None when blank.
+	NewValue *string `json:"new_value"`
+
+	// OldValue The cell the live row holds, as text; None when blank.
+	OldValue *string `json:"old_value"`
+}
+
+// FileChangeFindings The issues the live rows of the intake carried before a load, and after it.
+type FileChangeFindings struct {
+	KeptCount int `json:"kept_count"`
+
+	// KeptIssueIds Issues the rows carried before and after the load, sorted.
+	KeptIssueIds []int `json:"kept_issue_ids"`
+	NewCount     int   `json:"new_count"`
+
+	// NewIssueIds Issues the rows carry after the load and did not before, sorted.
+	NewIssueIds   []int `json:"new_issue_ids"`
+	ResolvedCount int   `json:"resolved_count"`
+
+	// ResolvedIssueIds Issues the rows carried before the load and not after, sorted.
+	ResolvedIssueIds []int `json:"resolved_issue_ids"`
+}
+
+// FileChangeRow A key a file adds, removes or changes.
+type FileChangeRow struct {
+	// Cells The cells a changed key changes, in column order; empty otherwise.
+	Cells *[]FileChangeCell `json:"cells,omitempty"`
+
+	// Key Each key column's value, as text.
+	Key map[string]*string `json:"key"`
+}
+
+// FileChanges What a file of a keyed-mirror intake changes in the live rows of its period, by key.
+//
+// The counts cover every key; each list holds at most “detail_limit“ of them.
+type FileChanges struct {
+	Added             []FileChangeRow `json:"added"`
+	AddedCount        int             `json:"added_count"`
+	Changed           []FileChangeRow `json:"changed"`
+	ChangedCount      int             `json:"changed_count"`
+	ComputedAt        time.Time       `json:"computed_at"`
+	ConflictCellCount int             `json:"conflict_cell_count"`
+	DetailLimit       int             `json:"detail_limit"`
+
+	// Findings load only.
+	Findings   *FileChangeFindings `json:"findings,omitempty"`
+	KeyColumns []string            `json:"key_columns"`
+
+	// Kind preview: computed when the file was held, against the live rows then. load: computed by its load.
+	Kind         string          `json:"kind"`
+	Removed      []FileChangeRow `json:"removed"`
+	RemovedCount int             `json:"removed_count"`
+
+	// ReplacedStoredItemID The loaded file of the period the file replaces.
+	ReplacedStoredItemID *int `json:"replaced_stored_item_id"`
+	UnchangedCount       int  `json:"unchanged_count"`
+}
+
 // FileEnding defines model for FileEnding.
 type FileEnding string
 
 // FileOperationActions defines model for FileOperationActions.
 type FileOperationActions string
+
+// FileProgressAssignMonthSchema Send the file to the remedy's period_key through the file's reporting-period endpoint.
+type FileProgressAssignMonthSchema struct {
+	Kind string `json:"kind"`
+}
 
 // FileProgressEndingSchema Why a file ended before its table loaded it.
 type FileProgressEndingSchema struct {
@@ -17403,6 +18353,11 @@ type FileProgressFileSchema struct {
 	CreatedAt time.Time `json:"created_at"`
 	ID        int       `json:"id"`
 	Name      string    `json:"name"`
+}
+
+// FileProgressFixAndResendSchema Ask the sender for a corrected copy of the file.
+type FileProgressFixAndResendSchema struct {
+	Kind string `json:"kind"`
 }
 
 // FileProgressHoldDecisionSchema The pre-load check decision recorded on a file.
@@ -17438,6 +18393,22 @@ type FileProgressImportSchema struct {
 	// RowsRead Rows read from the file; null until the import finishes or when not counted.
 	RowsRead *int              `json:"rows_read"`
 	State    IngestionJobState `json:"state"`
+}
+
+// FileProgressOpenNewMonthSchema Send the file to a period no table holds yet; the file's reporting-period endpoint creates its table.
+type FileProgressOpenNewMonthSchema struct {
+	Kind string `json:"kind"`
+
+	// PeriodKeys The periods the caller can create for the file's source, in order.
+	PeriodKeys []string `json:"period_keys"`
+}
+
+// FileProgressOpenNewerFileSchema Open the later file of the source that loaded into the remedy's period_key.
+type FileProgressOpenNewerFileSchema struct {
+	Kind string `json:"kind"`
+
+	// StoredItemID The later file.
+	StoredItemID int `json:"stored_item_id"`
 }
 
 // FileProgressParentSchema The file a split file is a part of.
@@ -17493,6 +18464,23 @@ type FileProgressReceivedSchema struct {
 	SubmittedBy *FileProgressUserSchema `json:"submitted_by"`
 }
 
+// FileProgressRoutingRemedySchema Why a file waits for its reporting period and the one next step the caller can take.
+type FileProgressRoutingRemedySchema struct {
+	// Action fix_and_resend: the sender can correct the file. assign_month: period_key is unlocked and the caller can send the file there. unlock_month: period_key is locked and the caller can unlock it. open_new_month: the caller can send the file to one of period_keys, creating its table. open_newer_file: the caller can open the later file. Null when the caller has no such step.
+	Action *FileProgressRoutingRemedySchema_Action `json:"action"`
+
+	// PeriodKey The period the file is for; null when not known.
+	PeriodKey *string `json:"period_key"`
+
+	// Reason Why a file could not be routed to a reporting period.
+	Reason SeriesFileRoutingReason `json:"reason"`
+}
+
+// FileProgressRoutingRemedySchema_Action fix_and_resend: the sender can correct the file. assign_month: period_key is unlocked and the caller can send the file there. unlock_month: period_key is locked and the caller can unlock it. open_new_month: the caller can send the file to one of period_keys, creating its table. open_newer_file: the caller can open the later file. Null when the caller has no such step.
+type FileProgressRoutingRemedySchema_Action struct {
+	union json.RawMessage
+}
+
 // FileProgressSchema One file with each step of its way to its table, what stops it and how it ended.
 type FileProgressSchema struct {
 	// DatasetID The file's table; null while its period is not known.
@@ -17527,7 +18515,10 @@ type FileProgressSchema struct {
 	// Received How and when a file arrived.
 	Received FileProgressReceivedSchema `json:"received"`
 
-	// RowsToFixCount The file's undeleted quarantine rows that are not counted in waiting_for_approval_count; a split file's are its parts'. Today's count, unlike latest_import.bad_rows_count. Null with waiting_for_approval_count.
+	// RoutingRemedy Why the file waits for its reporting period and the caller's next step; null unless an open series_file_routing alert stops the file for one of the reasons the remedy lists.
+	RoutingRemedy *FileProgressRoutingRemedySchema `json:"routing_remedy"`
+
+	// RowsToFixCount The file's undeleted quarantine rows, as waiting_for_approval_count reads them, that are not counted in waiting_for_approval_count; a split file's are its parts'. Today's count, unlike latest_import.bad_rows_count. Null with waiting_for_approval_count.
 	RowsToFixCount *int `json:"rows_to_fix_count"`
 
 	// SeriesID The source's table series; null for a source in no series.
@@ -17542,7 +18533,7 @@ type FileProgressSchema struct {
 	// StoppingAlert The alert that stops the file, or its first stopped part; null when nothing stops it.
 	StoppingAlert *FileProgressStoppingAlertSchema `json:"stopping_alert"`
 
-	// WaitingForApprovalCount The file's undeleted quarantine rows that pass validation and wait for approval, in a submitted review or held until one is requested; a split file's are its parts'. Null while the file's period is not known or when its table's loading process does not record each row's file (append, append_skip_identical_rows and mirror do).
+	// WaitingForApprovalCount The file's undeleted quarantine rows that pass validation and wait for approval, in a submitted review or held until one is requested; a split file's are its parts'. On a mirror table a row a later file of its source also carries is that later file's. Null while the file's period is not known or when its table's loading process does not record each row's file (append, append_skip_identical_rows and mirror do).
 	WaitingForApprovalCount *int `json:"waiting_for_approval_count"`
 
 	// WaitingOn Who must act next while a step is stopped: you (the MGA), broker (the sender, who was or can be asked about the stopping alert) or qluster; null while no step is stopped.
@@ -17596,6 +18587,13 @@ type FileProgressStoppingAlertSchema struct {
 	SenderAsk *FileProgressSenderAskSchema `json:"sender_ask"`
 }
 
+// FileProgressUnlockMonthSchema Unlock the table holding the remedy's period_key.
+type FileProgressUnlockMonthSchema struct {
+	// DatasetID The table holding the period.
+	DatasetID int    `json:"dataset_id"`
+	Kind      string `json:"kind"`
+}
+
 // FileProgressUserSchema A user, by name.
 type FileProgressUserSchema struct {
 	ID openapi_types.UUID `json:"id"`
@@ -17603,6 +18601,12 @@ type FileProgressUserSchema struct {
 	// Name The user's first and last name.
 	Name string `json:"name"`
 }
+
+// FileReleaseVetoEndReason Why a “FileReleaseVeto“ ended.
+//
+// Materialised as a PostgreSQL enum type, so adding a member is a SCHEMA
+// change (genesis regeneration).
+type FileReleaseVetoEndReason string
 
 // FileReportUnsendable Why a file's issues report has no recipient to go to.
 type FileReportUnsendable string
@@ -17718,6 +18722,9 @@ type FinalizeSingleResult struct {
 	Weighting UnderscoreWeighting `json:"weighting"`
 }
 
+// FindingState Where a column finding is in its lifecycle.
+type FindingState string
+
 // FixOwner Who fixes a file stopped by an issue of a class.
 type FixOwner string
 
@@ -17743,6 +18750,12 @@ type FormFieldRenderType string
 // FreeTextKind A kind of record holding free text about rows.
 type FreeTextKind string
 
+// FutureFilesPolicy What a copy of a table does with a later file that still carries a column deleted in the source.
+//
+// Materialised as a PostgreSQL enum type, so adding a member is a SCHEMA
+// change (genesis regeneration).
+type FutureFilesPolicy string
+
 // GroupState The review state of a duplicate group.
 type GroupState string
 
@@ -17753,6 +18766,24 @@ type HTTPMethod string
 type HTTPValidationError struct {
 	Detail *[]ValidationError `json:"detail,omitempty"`
 }
+
+// HeaderCell A header-block cell found by its label text; its value fills `column` on every row.
+type HeaderCell struct {
+	Column string `json:"column"`
+	Label  string `json:"label"`
+}
+
+// HeaderCellFailureSchema defines model for HeaderCellFailureSchema.
+type HeaderCellFailureSchema struct {
+	// Label The header cell's label, as the intake's `header_cells` names it.
+	Label string `json:"label"`
+
+	// Reason `not_found`: no cell above the data table holds the label; `repeated`: the label has a value in more than one place; `no_value`: no cell right of the label holds a value.
+	Reason HeaderCellFailureSchemaReason `json:"reason"`
+}
+
+// HeaderCellFailureSchemaReason `not_found`: no cell above the data table holds the label; `repeated`: the label has a value in more than one place; `no_value`: no cell right of the label holds a value.
+type HeaderCellFailureSchemaReason string
 
 // HeaderNormalizationSchema defines model for HeaderNormalizationSchema.
 type HeaderNormalizationSchema struct {
@@ -17870,6 +18901,42 @@ type HistoryUndoStatus string
 
 // HistoryValueTypes defines model for HistoryValueTypes.
 type HistoryValueTypes string
+
+// IgnoreEntryOrigin What added an ignore entry.
+type IgnoreEntryOrigin string
+
+// IgnoreEntryProvenanceReadSchema defines model for IgnoreEntryProvenanceReadSchema.
+type IgnoreEntryProvenanceReadSchema struct {
+	// AddedAt When the entry was added or the column deleted.
+	AddedAt time.Time `json:"added_at"`
+
+	// AddedByName The display name of the user in `added_by_user_id`; null when none is recorded or found.
+	AddedByName *string `json:"added_by_name"`
+
+	// AddedByUserID Who added the entry or deleted the column; null when not recorded.
+	AddedByUserID *openapi_types.UUID `json:"added_by_user_id"`
+
+	// Origin What added an ignore entry.
+	Origin IgnoreEntryOrigin `json:"origin"`
+
+	// Reason Why, as the user wrote it; null when no reason was given.
+	Reason *string `json:"reason"`
+}
+
+// IgnoreEntryProvenanceSchema defines model for IgnoreEntryProvenanceSchema.
+type IgnoreEntryProvenanceSchema struct {
+	// AddedAt When the entry was added or the column deleted.
+	AddedAt time.Time `json:"added_at"`
+
+	// AddedByUserID Who added the entry or deleted the column; null when not recorded.
+	AddedByUserID *openapi_types.UUID `json:"added_by_user_id"`
+
+	// Origin What added an ignore entry.
+	Origin IgnoreEntryOrigin `json:"origin"`
+
+	// Reason Why, as the user wrote it; null when no reason was given.
+	Reason *string `json:"reason"`
+}
 
 // IgnoredPartReason Why a part or container member is not a data attachment.
 type IgnoredPartReason string
@@ -18364,13 +19431,13 @@ type IntakeSubmissionBoardRowSchema struct {
 	IsDefaultPeriod bool `json:"is_default_period"`
 	IsLocked        bool `json:"is_locked"`
 
-	// IssuesReportSentAt When an issues report email was last scheduled for the latest file; null when none was.
+	// IssuesReportSentAt When an issues report email was last scheduled for the loaded file; null when none was or no file has loaded.
 	IssuesReportSentAt *time.Time `json:"issues_report_sent_at"`
 
 	// IssuesReportTarget The file an issues report email for the period would cover, its recipient and refusals; null when no file counted toward the period has loaded.
 	IssuesReportTarget *SubmissionIssuesReportTargetSchema `json:"issues_report_target"`
 
-	// IssuesReportWaitingReason The reason of the latest file's newest issues report send that scheduled no email; null when that send scheduled one, is still queued, or there was none.
+	// IssuesReportWaitingReason The reason of the loaded file's newest issues report send that scheduled no email; null when that send scheduled one, is still queued, or there was none, and when no file has loaded.
 	IssuesReportWaitingReason *IssuesReportSendReason `json:"issues_report_waiting_reason"`
 
 	// LastRemindedAt The latest deadline reminder submitted to a broker for this intake and period; else null.
@@ -18378,6 +19445,9 @@ type IntakeSubmissionBoardRowSchema struct {
 
 	// LatestFile The newest file counted toward the period.
 	LatestFile *SubmissionBoardFileSchema `json:"latest_file"`
+
+	// LoadedFile The newest loaded file counted toward the period that is not an unchanged re-send, else the newest loaded one; the file of `issues_report_target`. Null when no file counted toward the period has loaded.
+	LoadedFile *SubmissionBoardFileSchema `json:"loaded_file"`
 
 	// NotLoadedFile Set only when status is received_not_loaded.
 	NotLoadedFile *SubmissionBoardNotLoadedFileSchema `json:"not_loaded_file"`
@@ -18388,7 +19458,7 @@ type IntakeSubmissionBoardRowSchema struct {
 	PeriodKey   string                              `json:"period_key"`
 	PeriodStart openapi_types.Date                  `json:"period_start"`
 
-	// SenderNotesAwaitingReview The senders' notes on open issues of the intake's files counted toward the period on which the caller is offered keep as is or fix value, as `GET .../stored-items/{id}/walkthrough?answers_of=senders` reports them.
+	// SenderNotesAwaitingReview The senders' notes on open cards of the intake's files counted toward the period. The cards have `held_by_change_proposal_id` null and offer the caller keep as is or fix value, as reported by `GET .../stored-items/{id}/walkthrough?answers_of=senders`.
 	SenderNotesAwaitingReview int `json:"sender_notes_awaiting_review"`
 
 	// Status Where an intake's submission for one period stands.
@@ -18809,6 +19879,9 @@ type MigrationOrderBy string
 // that names one changes it; `null` drops the override and puts the column
 // back the way it was inferred.
 type MigrationPatchRequest struct {
+	// ColumnDeletions Column name to the decision behind deleting it. Required for every column `schema_overrides` deletes (`is_deleted: true`) that neither the table's schema, its draft nor the stored overrides already delete, and refused for any other column. The decision is kept in the column's deleted-column record, which an `is_deleted: false` on the column ends. Its `future_files_policy` applies in copies of this table (a new period, a recreate, a user copy): `keep_out` leaves the column out of their files, `ask` holds a file with data in it for a decision.
+	ColumnDeletions *map[string]ColumnDeletionDecision `json:"column_deletions"`
+
 	// DraftVersionID MigrationModel.version_id if a draft exists; omit/null when PATCH implicitly creates the draft.
 	DraftVersionID *int `json:"draft_version_id"`
 
@@ -19026,7 +20099,6 @@ type NewSettingsSchema struct {
 	LimitFieldsInSignatureCalculationTo          *[]string                              `json:"limit_fields_in_signature_calculation_to"`
 	MaxBoundaryElementLength                     *int                                   `json:"max_boundary_element_length"`
 	MonetaryColumnsOverride                      *map[string]bool                       `json:"monetary_columns_override"`
-	NonStringFieldsAreAllNullable                *bool                                  `json:"non_string_fields_are_all_nullable"`
 	NullValues                                   *[]string                              `json:"null_values"`
 	NullValuesPerColumn                          *map[string][]string                   `json:"null_values_per_column"`
 	PercentToDecimal                             *bool                                  `json:"percent_to_decimal"`
@@ -19244,10 +20316,12 @@ type OrgSlackMemberResponse struct {
 
 // OrganizationDeliverableRunListItem defines model for OrganizationDeliverableRunListItem.
 type OrganizationDeliverableRunListItem struct {
-	AllowEmpty     bool                `json:"allow_empty"`
-	AttemptID      int                 `json:"attempt_id"`
-	CancelledAt    *time.Time          `json:"cancelled_at"`
-	CancelledByID  *openapi_types.UUID `json:"cancelled_by_id"`
+	AllowEmpty    bool                `json:"allow_empty"`
+	AttemptID     int                 `json:"attempt_id"`
+	CancelledAt   *time.Time          `json:"cancelled_at"`
+	CancelledByID *openapi_types.UUID `json:"cancelled_by_id"`
+
+	// ComputedTotals The control totals the last successful render recorded, each a {sheet_name, cell_ref, func, column, value} entry. Null before a render, for a caller without a grant on every table of the run, and for a caller other than an organization admin or Qluster ops when one of the run's tables was overridden or the run moved to another revision after its last render. A sum, min or max entry over a PII column the caller may not see carries a masked value and masked_fields.
 	ComputedTotals *[]map[string]any   `json:"computed_totals"`
 	CreatedAt      *time.Time          `json:"created_at"`
 	CreatedByID    *openapi_types.UUID `json:"created_by_id"`
@@ -19450,6 +20524,12 @@ type PaginationSchema struct {
 
 	// Start Starts from this ID. You need to either use start and end, or page and order_by.
 	Start *int `json:"start"`
+}
+
+// Pass2RunsEnqueuedSchema defines model for Pass2RunsEnqueuedSchema.
+type Pass2RunsEnqueuedSchema struct {
+	// DatasetIds The period tables a pass 2 run was queued for, in ascending id order.
+	DatasetIds []int `json:"dataset_ids"`
 }
 
 // PatchDatasetRuleRequestSchema Request schema for patching a DatasetRule.
@@ -19762,10 +20842,10 @@ type PreloadCheckFinding struct {
 	// BaselineKeyCount key_drop: how many distinct keys the sender's live rows of that period hold.
 	BaselineKeyCount *int `json:"baseline_key_count"`
 
-	// BaselinePeriodKey key_drop, no_data_rows: the sender's latest earlier period with data.
+	// BaselinePeriodKey key_drop, no_data_rows, missing_rule_columns: the sender's latest earlier period with data.
 	BaselinePeriodKey *string `json:"baseline_period_key"`
 
-	// BaselinePeriodLabel key_drop, no_data_rows: the display label of that period.
+	// BaselinePeriodLabel key_drop, no_data_rows, missing_rule_columns: the display label of that period.
 	BaselinePeriodLabel *string `json:"baseline_period_label"`
 
 	// BaselineRowCount row_drop: the data rows of the intake's last loaded file for the period.
@@ -19786,7 +20866,7 @@ type PreloadCheckFinding struct {
 	// LargestRowCount period_mismatch: the rows of the largest group.
 	LargestRowCount *int `json:"largest_row_count"`
 
-	// MissingColumns missing_required_columns: the required columns the file lacks, sorted.
+	// MissingColumns missing_required_columns: the required columns the file lacks or has no data in, sorted. missing_rule_columns: the columns rules read that the file lacks and that had data in the baseline period, sorted. missing_stored_columns: the columns the file lacks that hold the sender's data in the table, sorted.
 	MissingColumns *[]string `json:"missing_columns"`
 
 	// NonBlankRowCount period_mismatch: the rows whose period column value is not blank.
@@ -19824,6 +20904,12 @@ type PreloadCheckFinding struct {
 
 	// RowDropShare row_drop: the intake's row-drop share threshold.
 	RowDropShare *float64 `json:"row_drop_share"`
+
+	// RuleNamesByColumn missing_rule_columns: for each missing column, the names of the enabled rules that read it, sorted.
+	RuleNamesByColumn *map[string][]string `json:"rule_names_by_column"`
+
+	// TotalLineCount no_data_rows: the total lines the file holds; None when it holds none.
+	TotalLineCount *int `json:"total_line_count"`
 }
 
 // PreloadCheckPeriodBucket A group of a file's period column values: one period of the series, no known period, or not a date.
@@ -20844,6 +21930,9 @@ type RowErasureResponseSchema struct {
 
 	// ErasedRowIds Rows this request erased.
 	ErasedRowIds []int `json:"erased_row_ids"`
+
+	// ErasedSQLStatementIds SQL statement log entries on the table's database whose statement or error text named an erased value and became `[erased]`.
+	ErasedSQLStatementIds []openapi_types.UUID `json:"erased_sql_statement_ids"`
 
 	// KeptSharedFreeText Records holding free text about an erased row and a row not erased, whose text was kept.
 	KeptSharedFreeText []SharedFreeTextSchema `json:"kept_shared_free_text"`
@@ -22991,9 +24080,6 @@ type SettingsSchema struct {
 	// MonetaryColumnsOverride Fields that explicitly have monetary values or not. Here the explicit value can be set. For example {"field1": true, "field2": false} means that field1 is always marked as a monetary field and the field2 is always marked as not monetary.
 	MonetaryColumnsOverride *map[string]bool `json:"monetary_columns_override"`
 
-	// NonStringFieldsAreAllNullable If yes, any non-string field will be automatically nullable. Otherwise only if you have null values in your training csv, then it will be marked as nullable.
-	NonStringFieldsAreAllNullable *bool `json:"non_string_fields_are_all_nullable,omitempty"`
-
 	// NullValues Any string that should be considered null
 	NullValues []string `json:"null_values"`
 
@@ -23129,9 +24215,6 @@ type SettingsSchemaDraft struct {
 	// MonetaryColumnsOverride Fields that explicitly have monetary values or not. Here the explicit value can be set. For example {"field1": true, "field2": false} means that field1 is always marked as a monetary field and the field2 is always marked as not monetary.
 	MonetaryColumnsOverride *map[string]bool `json:"monetary_columns_override"`
 
-	// NonStringFieldsAreAllNullable If yes, any non-string field will be automatically nullable. Otherwise only if you have null values in your training csv, then it will be marked as nullable.
-	NonStringFieldsAreAllNullable *bool `json:"non_string_fields_are_all_nullable,omitempty"`
-
 	// NullValues Any string that should be considered null
 	NullValues []string `json:"null_values"`
 
@@ -23205,7 +24288,6 @@ type SettingsSchemaOptional struct {
 	LimitFieldsInSignatureCalculationTo          *[]string                              `json:"limit_fields_in_signature_calculation_to"`
 	MaxBoundaryElementLength                     *int                                   `json:"max_boundary_element_length"`
 	MonetaryColumnsOverride                      *map[string]bool                       `json:"monetary_columns_override"`
-	NonStringFieldsAreAllNullable                *bool                                  `json:"non_string_fields_are_all_nullable"`
 	NullValues                                   *[]string                              `json:"null_values"`
 	NullValuesPerColumn                          *map[string][]string                   `json:"null_values_per_column"`
 	PercentToDecimal                             *bool                                  `json:"percent_to_decimal"`
@@ -23673,9 +24755,191 @@ type SourceDuplicateResponseSchema struct {
 	Kind DuplicateGroupResponseKind `json:"kind"`
 }
 
+// SQLCatalog defines model for SqlCatalog.
+type SQLCatalog struct {
+	Series []SQLCatalogSeries `json:"series"`
+}
+
+// SQLCatalogColumn defines model for SqlCatalogColumn.
+type SQLCatalogColumn struct {
+	// Concept The concept the column holds, if any.
+	Concept       *string `json:"concept"`
+	ExposedAsText bool    `json:"exposed_as_text"`
+
+	// HeldReadsNull Whether the column reads NULL on a held row.
+	HeldReadsNull bool   `json:"held_reads_null"`
+	Name          string `json:"name"`
+
+	// NotConvertedFlag The view column that is true where a value could not be converted, if any.
+	NotConvertedFlag *string `json:"not_converted_flag"`
+
+	// PeriodTableIds The user's period tables the column reads, ascending.
+	PeriodTableIds []int            `json:"period_table_ids"`
+	Roles          []ViewColumnRole `json:"roles"`
+
+	// Type The column's type as Postgres's format_type names it.
+	Type string `json:"type"`
+}
+
+// SQLCatalogLimit defines model for SqlCatalogLimit.
+type SQLCatalogLimit struct {
+	Code string `json:"code"`
+	Text string `json:"text"`
+}
+
+// SQLCatalogPeriod defines model for SqlCatalogPeriod.
+type SQLCatalogPeriod struct {
+	// DatasetID The period table's id, the views' ``period_table_id_``.
+	DatasetID int `json:"dataset_id"`
+
+	// InView Whether the table's rows are in the built views.
+	InView      bool               `json:"in_view"`
+	IsLocked    bool               `json:"is_locked"`
+	PeriodEnd   openapi_types.Date `json:"period_end"`
+	PeriodKey   string             `json:"period_key"`
+	PeriodStart openapi_types.Date `json:"period_start"`
+
+	// PiiColumns The view columns that read a PII column of the table.
+	PiiColumns []string `json:"pii_columns"`
+
+	// PiiVisible Whether the user reads those columns unmasked.
+	PiiVisible bool `json:"pii_visible"`
+
+	// SkippedReason Why the table was left out of the built views, when it was.
+	SkippedReason *string `json:"skipped_reason"`
+}
+
+// SQLCatalogSeries defines model for SqlCatalogSeries.
+type SQLCatalogSeries struct {
+	// AddedColumns The columns the views add to every row.
+	AddedColumns       []SQLColumnSchema `json:"added_columns"`
+	Amounts            []string          `json:"amounts"`
+	BusinessUnitColumn *string           `json:"business_unit_column"`
+
+	// Columns The columns that read one of the user's period tables.
+	Columns       []SQLCatalogColumn `json:"columns"`
+	Currency      *string            `json:"currency"`
+	DatabaseName  string             `json:"database_name"`
+	DestinationID int                `json:"destination_id"`
+	KeyColumn     *string            `json:"key_column"`
+	Limits        []SQLCatalogLimit  `json:"limits"`
+	MissingView   *string            `json:"missing_view"`
+	Name          string             `json:"name"`
+
+	// Periods The user's period tables, in period order.
+	Periods []SQLCatalogPeriod `json:"periods"`
+
+	// RefusedReason Why the series' views cannot be read now, if so.
+	RefusedReason *string `json:"refused_reason"`
+	RowsView      *string `json:"rows_view"`
+
+	// SchemaName The schema of the views, when they were built in this database.
+	SchemaName     *string            `json:"schema_name"`
+	Segments       []string           `json:"segments"`
+	SegmentsByYear []string           `json:"segments_by_year"`
+	SeriesID       openapi_types.UUID `json:"series_id"`
+
+	// State Whether a table series' analytics views match its build generation.
+	State AnalyticsViewState `json:"state"`
+}
+
+// SQLColumnSchema defines model for SqlColumnSchema.
+type SQLColumnSchema struct {
+	Name string `json:"name"`
+
+	// Type The column's type as Postgres's format_type names it.
+	Type string `json:"type"`
+}
+
+// SQLStatementAnswer defines model for SqlStatementAnswer.
+type SQLStatementAnswer struct {
+	Columns    []SQLColumnSchema `json:"columns"`
+	DurationMs int               `json:"duration_ms"`
+
+	// Notice What a cap cut short, when one did.
+	Notice   *string `json:"notice"`
+	RowCount int     `json:"row_count"`
+
+	// Rows Each value as the text Postgres wrote, or null for NULL.
+	Rows [][]*string `json:"rows"`
+
+	// StatementID The id of the statement's row in the statement log.
+	StatementID openapi_types.UUID `json:"statement_id"`
+
+	// Truncated The cap that cut the rows short, if any.
+	Truncated *SQLStatementAnswerTruncated `json:"truncated"`
+}
+
+// SQLStatementAnswerTruncated The cap that cut the rows short, if any.
+type SQLStatementAnswerTruncated string
+
+// SQLStatementLog defines model for SqlStatementLog.
+type SQLStatementLog struct {
+	// NextBeforeID The ``before_id`` that reads the next page, when this page is full.
+	NextBeforeID *openapi_types.UUID `json:"next_before_id"`
+
+	// Statements Newest first.
+	Statements []SQLStatementLogEntry `json:"statements"`
+}
+
+// SQLStatementLogEntry defines model for SqlStatementLogEntry.
+type SQLStatementLogEntry struct {
+	AnswerID *string `json:"answer_id"`
+
+	// APITokenID The API token the statement was sent with, if any.
+	APITokenID *openapi_types.UUID `json:"api_token_id"`
+
+	// Caller The name of the program that sent the statement, if given.
+	Caller *string `json:"caller"`
+
+	// DatabaseName The database the statement ran on.
+	DatabaseName string `json:"database_name"`
+
+	// DelegationID The delegation of that API token, if any.
+	DelegationID *openapi_types.UUID `json:"delegation_id"`
+
+	// DestinationID The destination the statement ran on.
+	DestinationID int  `json:"destination_id"`
+	DurationMs    *int `json:"duration_ms"`
+
+	// Error Why the statement failed, when it did.
+	Error      *string    `json:"error"`
+	FinishedAt *time.Time `json:"finished_at"`
+
+	// ID The row's id in the statement log.
+	ID      openapi_types.UUID `json:"id"`
+	Outcome StatementOutcome   `json:"outcome"`
+
+	// RowCount The rows returned, once the statement ran.
+	RowCount  *int      `json:"row_count"`
+	StartedAt time.Time `json:"started_at"`
+	Statement string    `json:"statement"`
+
+	// TokenScope The scope of that API token, if any.
+	TokenScope *TokenScope `json:"token_scope"`
+
+	// UserID The user the statement ran for.
+	UserID openapi_types.UUID `json:"user_id"`
+}
+
+// SQLStatementRequest defines model for SqlStatementRequest.
+type SQLStatementRequest struct {
+	// AnswerID Ties the statements run for one answer together in the statement log.
+	AnswerID *string `json:"answer_id"`
+
+	// Caller The name of the program sending the statement.
+	Caller *string `json:"caller"`
+
+	// Statement One read statement, as Postgres reads it.
+	Statement string `json:"statement"`
+}
+
 // StateFilter A group list filter: a “GroupState“, “needs_attention“ (any state of “NEEDS_ATTENTION“)
 // or “awaiting_approval“ (the group's own decision is pending).
 type StateFilter string
+
+// StatementOutcome defines model for StatementOutcome.
+type StatementOutcome string
 
 // StillFailingEscalationSchema Notice to the MGA when a period's issues stay open after a number of files or days since its first file.
 type StillFailingEscalationSchema struct {
@@ -23782,10 +25046,10 @@ type StoredItemFullSchema struct {
 	// HoldDecidedAt When the hold decision was recorded.
 	HoldDecidedAt *time.Time `json:"hold_decided_at"`
 
-	// HoldDecidedByName The display name of the user who decided the hold; null when no user decided it.
+	// HoldDecidedByName The display name of the user who decided the hold; null when no user decided it. For a vetoed file it is the user who vetoed the release.
 	HoldDecidedByName *string `json:"hold_decided_by_name"`
 
-	// HoldDecision The recorded hold decision; null when no decision has been recorded.
+	// HoldDecision The recorded hold decision; null when no decision has been recorded. For a vetoed file it is the veto; the release is in `release_veto`.
 	HoldDecision *PreloadCheckDecision `json:"hold_decision,omitempty"`
 	ID           int                   `json:"id"`
 
@@ -23817,6 +25081,9 @@ type StoredItemFullSchema struct {
 
 	// RawHeadersForFile Raw headers to be used only for this file. Example: ["FirstName", "LastName"]
 	RawHeadersForFile *[]string `json:"raw_headers_for_file"`
+
+	// ReleaseVeto The latest veto of the sender's release of this file; null when it was never vetoed.
+	ReleaseVeto *StoredItemReleaseVetoSchema `json:"release_veto,omitempty"`
 
 	// RoutingPending Whether the file waits for routing to a period of its cloud source's table series.
 	RoutingPending *bool `json:"routing_pending,omitempty"`
@@ -23870,6 +25137,33 @@ type StoredItemPutRequestSchema struct {
 
 	// PeriodKey A period of the series frequency: "2026-06" (monthly, YYYY-MM), "2026-Q3" (quarterly, YYYY-QN) or "2026-H2" (semiannual, YYYY-HN).
 	PeriodKey *string `json:"period_key"`
+}
+
+// StoredItemReleaseVetoSchema A veto of the sender's release of a file: who released and vetoed it, when, and how the veto ended.
+type StoredItemReleaseVetoSchema struct {
+	// CommentThreadID The table's comment thread holding the veto's note, where staff and the sender discuss it.
+	CommentThreadID *openapi_types.UUID `json:"comment_thread_id"`
+
+	// EndReason Why the veto ended; null while it stands.
+	EndReason *FileReleaseVetoEndReason `json:"end_reason"`
+
+	// EndedAt When the veto ended; null while it stands.
+	EndedAt *time.Time `json:"ended_at"`
+
+	// EndedByName The display name of the user who ended the veto; null while it stands or when the system ended it.
+	EndedByName *string `json:"ended_by_name"`
+
+	// ReleasedAt When the file was released.
+	ReleasedAt time.Time `json:"released_at"`
+
+	// ReleasedByName The display name of the user who released the file.
+	ReleasedByName *string `json:"released_by_name"`
+
+	// VetoedAt When the release was vetoed.
+	VetoedAt time.Time `json:"vetoed_at"`
+
+	// VetoedByName The display name of the user who vetoed the release.
+	VetoedByName *string `json:"vetoed_by_name"`
 }
 
 // StoredItemReplacedFileSchema The loaded file an uploaded file would replace in its period.
@@ -24196,13 +25490,13 @@ type SubmissionBoardRowSchema struct {
 	FirstAwaitingReview *SubmissionAwaitingAnswerSchema `json:"first_awaiting_review"`
 	IsLocked            bool                            `json:"is_locked"`
 
-	// IssuesReportSentAt When an issues report email was last scheduled for the latest file; null when none was.
+	// IssuesReportSentAt When an issues report email was last scheduled for the loaded file; null when none was or no file has loaded.
 	IssuesReportSentAt *time.Time `json:"issues_report_sent_at"`
 
 	// IssuesReportTarget The file an issues report email for the period would cover, its recipient and refusals; null when no file counted toward the period has loaded.
 	IssuesReportTarget *SubmissionIssuesReportTargetSchema `json:"issues_report_target"`
 
-	// IssuesReportWaitingReason The reason of the latest file's newest issues report send that scheduled no email; null when that send scheduled one, is still queued, or there was none.
+	// IssuesReportWaitingReason The reason of the loaded file's newest issues report send that scheduled no email; null when that send scheduled one, is still queued, or there was none, and when no file has loaded.
 	IssuesReportWaitingReason *IssuesReportSendReason `json:"issues_report_waiting_reason"`
 
 	// LastRemindedAt The latest deadline reminder submitted to a broker for this intake and period; else null.
@@ -24210,6 +25504,9 @@ type SubmissionBoardRowSchema struct {
 
 	// LatestFile The newest file counted toward the period.
 	LatestFile *SubmissionBoardFileSchema `json:"latest_file"`
+
+	// LoadedFile The newest loaded file counted toward the period that is not an unchanged re-send, else the newest loaded one; the file of `issues_report_target`. Null when no file counted toward the period has loaded.
+	LoadedFile *SubmissionBoardFileSchema `json:"loaded_file"`
 
 	// NotLoadedFile Set only when status is received_not_loaded.
 	NotLoadedFile *SubmissionBoardNotLoadedFileSchema `json:"not_loaded_file"`
@@ -24220,7 +25517,7 @@ type SubmissionBoardRowSchema struct {
 	PeriodKey   string                              `json:"period_key"`
 	PeriodStart openapi_types.Date                  `json:"period_start"`
 
-	// SenderNotesAwaitingReview The senders' notes on open issues of the intake's files counted toward the period on which the caller is offered keep as is or fix value, as `GET .../stored-items/{id}/walkthrough?answers_of=senders` reports them.
+	// SenderNotesAwaitingReview The senders' notes on open cards of the intake's files counted toward the period. The cards have `held_by_change_proposal_id` null and offer the caller keep as is or fix value, as reported by `GET .../stored-items/{id}/walkthrough?answers_of=senders`.
 	SenderNotesAwaitingReview int `json:"sender_notes_awaiting_review"`
 
 	// Status Where an intake's submission for one period stands.
@@ -24783,6 +26080,36 @@ type SwitchOrganizationRequestSchema struct {
 	TargetOrganizationID openapi_types.UUID `json:"target_organization_id"`
 }
 
+// TableIgnoreEntrySchema An entry of an ignore list of the table or of one of its intakes.
+type TableIgnoreEntrySchema struct {
+	// Entry The entry as listed.
+	Entry string `json:"entry"`
+
+	// HiddenColumn True for a table name entry that names a column deleted from the table.
+	HiddenColumn bool `json:"hidden_column"`
+
+	// IntakeName The intake's name; null for the table scope.
+	IntakeName *string `json:"intake_name"`
+
+	// Kind `name`: an ignored column name; `word`: an ignore word; `position`: an ignored column id of an intake.
+	Kind TableIgnoreEntrySchemaKind `json:"kind"`
+
+	// OwnerID The settings model id for the table scope, the data source model id for an intake.
+	OwnerID int `json:"owner_id"`
+
+	// Provenance Who added the entry, when and why; null when unknown.
+	Provenance *IgnoreEntryProvenanceReadSchema `json:"provenance"`
+
+	// Scope Whose list holds the entry.
+	Scope TableIgnoreEntrySchemaScope `json:"scope"`
+}
+
+// TableIgnoreEntrySchemaKind `name`: an ignored column name; `word`: an ignore word; `position`: an ignored column id of an intake.
+type TableIgnoreEntrySchemaKind string
+
+// TableIgnoreEntrySchemaScope Whose list holds the entry.
+type TableIgnoreEntrySchemaScope string
+
 // TableSeriesDeadlineSchedulePatchRequestSchema Changes to a series' deadline schedule. Only the fields present are applied.
 type TableSeriesDeadlineSchedulePatchRequestSchema struct {
 	// AtRiskDays At-risk notice, in days before the MGA deadline. Null puts the default back.
@@ -25315,6 +26642,9 @@ type TokenDataSchema struct {
 	Revocation           *SessionRevocationSchema `json:"revocation,omitempty"`
 }
 
+// TokenScope What an API token may do: “full“ is everything its user's role allows; “read_only“ only reads.
+type TokenScope string
+
 // TopChangeSchema Ask E: one open-review change ranked by leverage.
 // “original_value“/“edited_value“ are the EXACT shared (before, after)
 // pair every counted row received. “decision“ carries the FULL
@@ -25676,7 +27006,7 @@ type UploadableTableSeriesSchema struct {
 	ID        openapi_types.UUID `json:"id"`
 	Name      string             `json:"name"`
 
-	// Periods For uploader_chooses, the periods the upload may name as period_key, newest first, never empty. Empty for any other routing mode.
+	// Periods For uploader_chooses, the available periods, newest first. May be empty when the internal caller can create a history period by naming it in an upload. Empty for any other routing mode.
 	Periods []UploadablePeriodSchema `json:"periods"`
 
 	// RoutingMode How a file of the source finds its period: uploader_chooses, file_name, column or latest_unlocked. Only uploader_chooses takes a period_key.
@@ -25964,6 +27294,9 @@ type VersionSchema struct {
 	Version string `json:"version"`
 }
 
+// ViewColumnRole defines model for ViewColumnRole.
+type ViewColumnRole string
+
 // ViewDownloadResponseSchema The response to a request to download the view
 type ViewDownloadResponseSchema struct {
 	// DownloadHandle Equals the `download_handle` of the `file_ready_to_download` notification for this file.
@@ -25995,7 +27328,7 @@ type WaiverCreateRequest struct {
 
 // WalkthroughActionSchema An answer the caller may give on a card.
 type WalkthroughActionSchema struct {
-	// Action The resolve action that gives the answer (`ignore_rule_for_row` or `overwrite_value`); null for a note.
+	// Action The resolve action that gives the answer (`ignore_rule_for_row`, `overwrite_value` or `delete_row`); null for a note.
 	Action *string               `json:"action"`
 	Kind   WalkthroughAnswerKind `json:"kind"`
 	Mode   ActionMode            `json:"mode"`
@@ -26031,6 +27364,9 @@ type WalkthroughAnswerSchema struct {
 
 	// DecisionReason The reviewer's reason, for `rejected` or `changes_requested`.
 	DecisionReason *string `json:"decision_reason"`
+
+	// DontUseReason For `dont_use_row`, the reason given, if any.
+	DontUseReason *string `json:"dont_use_reason"`
 
 	// KeepReason For `keep_as_is`, the reason given.
 	KeepReason *string               `json:"keep_reason"`
@@ -26872,7 +28208,7 @@ type GetAlertsParams struct {
 	// DataSourceModelID Limit the results to a specific data source.
 	DataSourceModelID *int `form:"data_source_model_id,omitempty" json:"data_source_model_id,omitempty"`
 
-	// StoredItemID Limit to the issues with a live row from this file: blockers on its quarantined rows, warnings on its quarantined or clean rows. Use with is_row_level=true; count is exact for the file.
+	// StoredItemID Limit to the issues with a live row from this file: blockers on its quarantined rows, warnings on its quarantined or clean rows; on a mirror table a row a later file of its source also carries belongs to that later file. Use with is_row_level=true; count is exact for the file.
 	StoredItemID *int `form:"stored_item_id,omitempty" json:"stored_item_id,omitempty"`
 
 	// TrainingJobID Limit the results to a specific profiling job.
@@ -26944,6 +28280,16 @@ type GetAlertParams struct {
 	OauthSession *string        `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
+// GetOrCreateAlertCommentThreadParams defines parameters for GetOrCreateAlertCommentThread.
+type GetOrCreateAlertCommentThreadParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// ExplainAlertParams defines parameters for ExplainAlert.
+type ExplainAlertParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
 // GetAlertStatsParams defines parameters for GetAlertStats.
 type GetAlertStatsParams struct {
 	// Severity 404 unless the issue has this severity. Omitted, either severity is served.
@@ -27005,6 +28351,26 @@ type GetNewBackupSettingsParams struct {
 
 // GetOneBackupSettingsModelParams defines parameters for GetOneBackupSettingsModel.
 type GetOneBackupSettingsModelParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// GetBusinessUnitsParams defines parameters for GetBusinessUnits.
+type GetBusinessUnitsParams struct {
+	// Page Page number for pagination.
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+
+	// Limit Max number of business units to return.
+	Limit        *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// CreateBusinessUnitParams defines parameters for CreateBusinessUnit.
+type CreateBusinessUnitParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// RenameBusinessUnitParams defines parameters for RenameBusinessUnit.
+type RenameBusinessUnitParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
@@ -27896,7 +29262,9 @@ type PostDatasetCopyParams struct {
 
 // GetDataParams defines parameters for GetData.
 type GetDataParams struct {
-	Page  *int `form:"page,omitempty" json:"page,omitempty"`
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+
+	// Limit Rows per page of the row grid; a value above 1000 is served as 1000. An export ignores it.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// AnchorRowID Return the page containing this row under the same filters and ordering. Overrides page; the response includes the one-based resolved page. Returns 404 if the row is absent from the filtered rows. Requires limit >= 1.
@@ -28101,7 +29469,9 @@ type PutDataForDedupeParamsAlertItemID struct {
 
 // PutDataForDownloadParams defines parameters for PutDataForDownload.
 type PutDataForDownloadParams struct {
-	Page              *int                                 `form:"page,omitempty" json:"page,omitempty"`
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+
+	// Limit Rows per page of the row grid; a value above 1000 is served as 1000. An export ignores it.
 	Limit             *int                                 `form:"limit,omitempty" json:"limit,omitempty"`
 	DataSourceModelID *int                                 `form:"data_source_model_id,omitempty" json:"data_source_model_id,omitempty"`
 	AlertItemID       *PutDataForDownloadParamsAlertItemID `form:"alert_item_id,omitempty" json:"alert_item_id,omitempty"`
@@ -28250,6 +29620,18 @@ type DeleteRowsInDatasetParams struct {
 	OauthSession     *string           `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
+// ListDatasetDeletedColumnsParams defines parameters for ListDatasetDeletedColumns.
+type ListDatasetDeletedColumnsParams struct {
+	// IncludeEnded Also list the records that have ended.
+	IncludeEnded *bool   `form:"include_ended,omitempty" json:"include_ended,omitempty"`
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// PatchDatasetDeletedColumnParams defines parameters for PatchDatasetDeletedColumn.
+type PatchDatasetDeletedColumnParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
 // ListDeletedRowsViewParams defines parameters for ListDeletedRowsView.
 type ListDeletedRowsViewParams struct {
 	DataSourceModelID *int `form:"data_source_model_id,omitempty" json:"data_source_model_id,omitempty"`
@@ -28360,6 +29742,11 @@ type EraseRowsInDatasetParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
+// ListDatasetIgnoreEntriesParams defines parameters for ListDatasetIgnoreEntries.
+type ListDatasetIgnoreEntriesParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
 // GetDatasetJobActivityParams defines parameters for GetDatasetJobActivity.
 type GetDatasetJobActivityParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
@@ -28415,6 +29802,11 @@ type MoveRowsToQuarantineViewParams struct {
 
 // GetCleanCellInfoParams defines parameters for GetCleanCellInfo.
 type GetCleanCellInfoParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// StartTablePass2RunParams defines parameters for StartTablePass2Run.
+type StartTablePass2RunParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
@@ -29101,6 +30493,11 @@ type GetOneDestinationParams struct {
 
 // GetDestinationDatabaseNamesParams defines parameters for GetDestinationDatabaseNames.
 type GetDestinationDatabaseNamesParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// RunSQLStatementViewParams defines parameters for RunSQLStatementView.
+type RunSQLStatementViewParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
@@ -29938,6 +31335,33 @@ type PutMyOrgSlackMemberParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
+// ReadSQLCatalogViewParams defines parameters for ReadSQLCatalogView.
+type ReadSQLCatalogViewParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// ReadSQLStatementsViewParams defines parameters for ReadSQLStatementsView.
+type ReadSQLStatementsViewParams struct {
+	// DestinationID Only the statements run on this destination.
+	DestinationID *int `form:"destination_id,omitempty" json:"destination_id,omitempty"`
+
+	// DatabaseName Only the statements run on a database of this name.
+	DatabaseName *string `form:"database_name,omitempty" json:"database_name,omitempty"`
+
+	// AnswerID Only the statements of this answer.
+	AnswerID *string `form:"answer_id,omitempty" json:"answer_id,omitempty"`
+
+	// UserID Only this user's statements.
+	UserID *openapi_types.UUID `form:"user_id,omitempty" json:"user_id,omitempty"`
+
+	// BeforeID Only statements with a smaller id.
+	BeforeID *openapi_types.UUID `form:"before_id,omitempty" json:"before_id,omitempty"`
+
+	// Limit The most statements returned.
+	Limit        *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
 // GetStoredItemsParams defines parameters for GetStoredItems.
 type GetStoredItemsParams struct {
 	// Start The ID (primary key) of datasets to start from
@@ -29988,6 +31412,11 @@ type GetOneStoredItemParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
+// GetStoredItemChangesParams defines parameters for GetStoredItemChanges.
+type GetStoredItemChangesParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
 // ListStoredItemCorrectedLinesParams defines parameters for ListStoredItemCorrectedLines.
 type ListStoredItemCorrectedLinesParams struct {
 	Page         *int    `form:"page,omitempty" json:"page,omitempty"`
@@ -30012,6 +31441,13 @@ type DeleteRowsInStoredItemParams struct {
 
 // GetDownloadLinkForOriginalStoredItemParams defines parameters for GetDownloadLinkForOriginalStoredItem.
 type GetDownloadLinkForOriginalStoredItemParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// ListStoredItemDroppedColumnsParams defines parameters for ListStoredItemDroppedColumns.
+type ListStoredItemDroppedColumnsParams struct {
+	Page         *int    `form:"page,omitempty" json:"page,omitempty"`
+	Limit        *int    `form:"limit,omitempty" json:"limit,omitempty"`
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
@@ -30186,6 +31622,11 @@ type DeleteTableSeriesMemberParams struct {
 
 // PatchTableSeriesMemberParams defines parameters for PatchTableSeriesMember.
 type PatchTableSeriesMemberParams struct {
+	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
+}
+
+// StartSeriesPass2RunsParams defines parameters for StartSeriesPass2Runs.
+type StartSeriesPass2RunsParams struct {
 	OauthSession *string `form:"oauth_session,omitempty" json:"oauth_session,omitempty"`
 }
 
@@ -30485,7 +31926,9 @@ type CheckThirdPartyColumnUniquenessParams struct {
 
 // GetThirdPartyDataParams defines parameters for GetThirdPartyData.
 type GetThirdPartyDataParams struct {
-	Page  *int `form:"page,omitempty" json:"page,omitempty"`
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+
+	// Limit Rows per page of the row grid; a value above 1000 is served as 1000. An export ignores it.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// AnchorRowID Return the page containing this row under the same filters and ordering. Overrides page; the response includes the one-based resolved page. Returns 404 if the row is absent from the filtered rows. Requires limit >= 1.
@@ -30643,7 +32086,9 @@ type PutThirdPartyDataForDedupeParamsAlertItemID struct {
 
 // PutThirdPartyDataForDownloadParams defines parameters for PutThirdPartyDataForDownload.
 type PutThirdPartyDataForDownloadParams struct {
-	Page              *int                                           `form:"page,omitempty" json:"page,omitempty"`
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+
+	// Limit Rows per page of the row grid; a value above 1000 is served as 1000. An export ignores it.
 	Limit             *int                                           `form:"limit,omitempty" json:"limit,omitempty"`
 	DataSourceModelID *int                                           `form:"data_source_model_id,omitempty" json:"data_source_model_id,omitempty"`
 	AlertItemID       *PutThirdPartyDataForDownloadParamsAlertItemID `form:"alert_item_id,omitempty" json:"alert_item_id,omitempty"`
@@ -31119,6 +32564,9 @@ type GetAlertRawDataToArrayJSONRequestBody = RawData2DArrayRequestSchema
 // ResolveAlertJSONRequestBody defines body for ResolveAlert for application/json ContentType.
 type ResolveAlertJSONRequestBody = AlertResolveSchema
 
+// ExplainAlertJSONRequestBody defines body for ExplainAlert for application/json ContentType.
+type ExplainAlertJSONRequestBody = ColumnFindingExplainSchema
+
 // CreateSupportRequestJSONRequestBody defines body for CreateSupportRequest for application/json ContentType.
 type CreateSupportRequestJSONRequestBody = SupportRequestCreateSchema
 
@@ -31127,6 +32575,12 @@ type PatchBackupSettingsModelJSONRequestBody = BackupSettingsPatchRequestSchema
 
 // PostBackupSettingsModelJSONRequestBody defines body for PostBackupSettingsModel for application/json ContentType.
 type PostBackupSettingsModelJSONRequestBody = BackupSettingsPostRequestSchema
+
+// CreateBusinessUnitJSONRequestBody defines body for CreateBusinessUnit for application/json ContentType.
+type CreateBusinessUnitJSONRequestBody = BusinessUnitPostRequestSchema
+
+// RenameBusinessUnitJSONRequestBody defines body for RenameBusinessUnit for application/json ContentType.
+type RenameBusinessUnitJSONRequestBody = BusinessUnitPatchRequestSchema
 
 // CreateChangeProposalJSONRequestBody defines body for CreateChangeProposal for application/json ContentType.
 type CreateChangeProposalJSONRequestBody = ChangeProposalCreateSchema
@@ -31338,6 +32792,9 @@ type DeleteAllBadRowsInDatasetViewJSONRequestBody = DeleteAllBadRowsRequestSchem
 // DeleteRowsInDatasetJSONRequestBody defines body for DeleteRowsInDataset for application/json ContentType.
 type DeleteRowsInDatasetJSONRequestBody = DeleteRowsRequestSchema
 
+// PatchDatasetDeletedColumnJSONRequestBody defines body for PatchDatasetDeletedColumn for application/json ContentType.
+type PatchDatasetDeletedColumnJSONRequestBody = DeletedColumnRecordPatchSchema
+
 // MarkDuplicateGroupJSONRequestBody defines body for MarkDuplicateGroup for application/json ContentType.
 type MarkDuplicateGroupJSONRequestBody = DuplicateGroupMarkRequestSchema
 
@@ -31537,6 +32994,9 @@ type PatchDestinationModelJSONRequestBody = DestinationPatchRequestSchema
 
 // PostDestinationModelJSONRequestBody defines body for PostDestinationModel for application/json ContentType.
 type PostDestinationModelJSONRequestBody = DestiantionPostRequestSchema
+
+// RunSQLStatementViewJSONRequestBody defines body for RunSQLStatementView for application/json ContentType.
+type RunSQLStatementViewJSONRequestBody = SQLStatementRequest
 
 // LaunchDryRunJobJSONRequestBody defines body for LaunchDryRunJob for application/json ContentType.
 type LaunchDryRunJobJSONRequestBody = LaunchDryJobRunRequestSchema
@@ -35342,6 +36802,146 @@ func (t *FieldOverrideDict_Type) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsFileProgressFixAndResendSchema returns the union data inside the FileProgressRoutingRemedySchema_Action as a FileProgressFixAndResendSchema
+func (t FileProgressRoutingRemedySchema_Action) AsFileProgressFixAndResendSchema() (FileProgressFixAndResendSchema, error) {
+	var body FileProgressFixAndResendSchema
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFileProgressFixAndResendSchema overwrites any union data inside the FileProgressRoutingRemedySchema_Action as the provided FileProgressFixAndResendSchema
+func (t *FileProgressRoutingRemedySchema_Action) FromFileProgressFixAndResendSchema(v FileProgressFixAndResendSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFileProgressFixAndResendSchema performs a merge with any union data inside the FileProgressRoutingRemedySchema_Action, using the provided FileProgressFixAndResendSchema
+func (t *FileProgressRoutingRemedySchema_Action) MergeFileProgressFixAndResendSchema(v FileProgressFixAndResendSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsFileProgressAssignMonthSchema returns the union data inside the FileProgressRoutingRemedySchema_Action as a FileProgressAssignMonthSchema
+func (t FileProgressRoutingRemedySchema_Action) AsFileProgressAssignMonthSchema() (FileProgressAssignMonthSchema, error) {
+	var body FileProgressAssignMonthSchema
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFileProgressAssignMonthSchema overwrites any union data inside the FileProgressRoutingRemedySchema_Action as the provided FileProgressAssignMonthSchema
+func (t *FileProgressRoutingRemedySchema_Action) FromFileProgressAssignMonthSchema(v FileProgressAssignMonthSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFileProgressAssignMonthSchema performs a merge with any union data inside the FileProgressRoutingRemedySchema_Action, using the provided FileProgressAssignMonthSchema
+func (t *FileProgressRoutingRemedySchema_Action) MergeFileProgressAssignMonthSchema(v FileProgressAssignMonthSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsFileProgressOpenNewMonthSchema returns the union data inside the FileProgressRoutingRemedySchema_Action as a FileProgressOpenNewMonthSchema
+func (t FileProgressRoutingRemedySchema_Action) AsFileProgressOpenNewMonthSchema() (FileProgressOpenNewMonthSchema, error) {
+	var body FileProgressOpenNewMonthSchema
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFileProgressOpenNewMonthSchema overwrites any union data inside the FileProgressRoutingRemedySchema_Action as the provided FileProgressOpenNewMonthSchema
+func (t *FileProgressRoutingRemedySchema_Action) FromFileProgressOpenNewMonthSchema(v FileProgressOpenNewMonthSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFileProgressOpenNewMonthSchema performs a merge with any union data inside the FileProgressRoutingRemedySchema_Action, using the provided FileProgressOpenNewMonthSchema
+func (t *FileProgressRoutingRemedySchema_Action) MergeFileProgressOpenNewMonthSchema(v FileProgressOpenNewMonthSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsFileProgressUnlockMonthSchema returns the union data inside the FileProgressRoutingRemedySchema_Action as a FileProgressUnlockMonthSchema
+func (t FileProgressRoutingRemedySchema_Action) AsFileProgressUnlockMonthSchema() (FileProgressUnlockMonthSchema, error) {
+	var body FileProgressUnlockMonthSchema
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFileProgressUnlockMonthSchema overwrites any union data inside the FileProgressRoutingRemedySchema_Action as the provided FileProgressUnlockMonthSchema
+func (t *FileProgressRoutingRemedySchema_Action) FromFileProgressUnlockMonthSchema(v FileProgressUnlockMonthSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFileProgressUnlockMonthSchema performs a merge with any union data inside the FileProgressRoutingRemedySchema_Action, using the provided FileProgressUnlockMonthSchema
+func (t *FileProgressRoutingRemedySchema_Action) MergeFileProgressUnlockMonthSchema(v FileProgressUnlockMonthSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsFileProgressOpenNewerFileSchema returns the union data inside the FileProgressRoutingRemedySchema_Action as a FileProgressOpenNewerFileSchema
+func (t FileProgressRoutingRemedySchema_Action) AsFileProgressOpenNewerFileSchema() (FileProgressOpenNewerFileSchema, error) {
+	var body FileProgressOpenNewerFileSchema
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFileProgressOpenNewerFileSchema overwrites any union data inside the FileProgressRoutingRemedySchema_Action as the provided FileProgressOpenNewerFileSchema
+func (t *FileProgressRoutingRemedySchema_Action) FromFileProgressOpenNewerFileSchema(v FileProgressOpenNewerFileSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFileProgressOpenNewerFileSchema performs a merge with any union data inside the FileProgressRoutingRemedySchema_Action, using the provided FileProgressOpenNewerFileSchema
+func (t *FileProgressRoutingRemedySchema_Action) MergeFileProgressOpenNewerFileSchema(v FileProgressOpenNewerFileSchema) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t FileProgressRoutingRemedySchema_Action) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *FileProgressRoutingRemedySchema_Action) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsHistoryTinySchemaModelID0 returns the union data inside the HistoryTinySchema_ModelID as a HistoryTinySchemaModelID0
 func (t HistoryTinySchema_ModelID) AsHistoryTinySchemaModelID0() (HistoryTinySchemaModelID0, error) {
 	var body HistoryTinySchemaModelID0
@@ -38508,6 +40108,34 @@ type ClientInterface interface {
 	// Corresponds with GET /api/orgs/{organization_id}/alerts/{alert_item_id} (the `GetAlert` operationId).
 	GetAlert(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *GetAlertParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetOrCreateAlertCommentThread Get Or Create Alert Comment Thread
+	//
+	// Get the notes thread of a column finding, created on first use. Read and write it through the comment thread
+	// routes of its `dataset_id`.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/comment-thread (the `GetOrCreateAlertCommentThread` operationId).
+	GetOrCreateAlertCommentThread(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *GetOrCreateAlertCommentThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExplainAlertWithBody Explain Alert
+	//
+	// Explain an open column finding as the caller with `text`, on its stored values of pass 2 run `run_job_id`. The
+	// finding moves to explained, and both totals of those values are kept under the returned `explanation_id`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/explain (the `ExplainAlert` operationId).
+	ExplainAlertWithBody(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExplainAlert Explain Alert
+	//
+	// Explain an open column finding as the caller with `text`, on its stored values of pass 2 run `run_job_id`. The
+	// finding moves to explained, and both totals of those values are kept under the returned `explanation_id`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/explain (the `ExplainAlert` operationId).
+	ExplainAlert(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, body ExplainAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlertStats Get Alert Stats
 	//
 	// Count the live rows one issue affects: quarantined rows for a blocker, quarantined and clean rows for a
@@ -38608,6 +40236,69 @@ type ClientInterface interface {
 	// Corresponds with GET /api/orgs/{organization_id}/backup-settings/{backup_settings_model_id} (the `GetOneBackupSettingsModel` operationId).
 	GetOneBackupSettingsModel(ctx context.Context, organizationID openapi_types.UUID, backupSettingsModelID int, params *GetOneBackupSettingsModelParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBusinessUnits Get Business Units
+	//
+	// List the organization's business units, ordered by code. An external user is refused (403).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/business-units (the `GetBusinessUnits` operationId).
+	GetBusinessUnits(ctx context.Context, organizationID openapi_types.UUID, params *GetBusinessUnitsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBusinessUnitWithBody Create Business Unit
+	//
+	// Create a business unit in the organization.
+	//
+	// The name and the code are stored without surrounding whitespace; one that
+	// is then empty is refused (422). The code must be unused in the
+	// organization (409) and never changes afterwards. An external user is
+	// refused (403).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/business-units (the `CreateBusinessUnit` operationId).
+	CreateBusinessUnitWithBody(ctx context.Context, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBusinessUnit Create Business Unit
+	//
+	// Create a business unit in the organization.
+	//
+	// The name and the code are stored without surrounding whitespace; one that
+	// is then empty is refused (422). The code must be unused in the
+	// organization (409) and never changes afterwards. An external user is
+	// refused (403).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/business-units (the `CreateBusinessUnit` operationId).
+	CreateBusinessUnit(ctx context.Context, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, body CreateBusinessUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameBusinessUnitWithBody Rename Business Unit
+	//
+	// Rename one of the organization's business units.
+	//
+	// The name is stored without surrounding whitespace; one that is then empty
+	// is refused (422). The code does not change; a ``code`` in the body is
+	// ignored. An id that is not a business unit of the organization is refused
+	// (404). An external user is refused (403).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/orgs/{organization_id}/business-units/{business_unit_id} (the `RenameBusinessUnit` operationId).
+	RenameBusinessUnitWithBody(ctx context.Context, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameBusinessUnit Rename Business Unit
+	//
+	// Rename one of the organization's business units.
+	//
+	// The name is stored without surrounding whitespace; one that is then empty
+	// is refused (422). The code does not change; a ``code`` in the body is
+	// ignored. An id that is not a business unit of the organization is refused
+	// (404). An external user is refused (403).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/orgs/{organization_id}/business-units/{business_unit_id} (the `RenameBusinessUnit` operationId).
+	RenameBusinessUnit(ctx context.Context, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, body RenameBusinessUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListChangeProposals List Change Proposals
 	//
 	// The proposals on tables the caller sees (an `external` user: on its granted data sources), newest first.
@@ -38623,7 +40314,7 @@ type ClientInterface interface {
 	//
 	// Propose a change to an issue: a draft, or a proposal pending review that holds its issues when `submit`.
 	//
-	// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value` or (on a warning)
+	// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value`, `delete_row` or (on a warning)
 	// `overwrite_rule_outputs` and that names `ids` holds only those rows of the target issue, so other rows of the
 	// issue can take their own proposals. The caller must be allowed to propose every policy key of the payload. A
 	// submitted proposal is refused with 409 `CHANGE_PROPOSAL_ACTIVE` when another active proposal holds one of its
@@ -38639,7 +40330,7 @@ type ClientInterface interface {
 	//
 	// Propose a change to an issue: a draft, or a proposal pending review that holds its issues when `submit`.
 	//
-	// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value` or (on a warning)
+	// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value`, `delete_row` or (on a warning)
 	// `overwrite_rule_outputs` and that names `ids` holds only those rows of the target issue, so other rows of the
 	// issue can take their own proposals. The caller must be allowed to propose every policy key of the payload. A
 	// submitted proposal is refused with 409 `CHANGE_PROPOSAL_ACTIVE` when another active proposal holds one of its
@@ -39361,8 +41052,9 @@ type ClientInterface interface {
 	// DeleteConcept Delete Concept
 	//
 	// Delete one of the organization's concepts. Refused with 403 for a built-in
-	// concept, and with 409 while a problem domain, report measure, column of an
-	// active or disabled dataset, or rule revision field references it.
+	// concept, and with 409 while a problem domain, report measure, report grouping
+	// dimension, column of an active or disabled dataset, or rule revision field
+	// references it.
 	//
 	// Corresponds with DELETE /api/orgs/{organization_id}/concepts/{concept_id} (the `DeleteConcept` operationId).
 	DeleteConcept(ctx context.Context, organizationID openapi_types.UUID, conceptID openapi_types.UUID, params *DeleteConceptParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -39702,12 +41394,17 @@ type ClientInterface interface {
 	// ``table_series_id``, the table of ``settings_model_id`` is not in that
 	// series or an undeleted table of that series loads as composite, 422 when a
 	// period key is not in the series frequency's format, and 403 unless the caller may
-	// edit every undeleted table of the organization in that series. An active
+	// edit every undeleted table of the organization in that series. Answers 404
+	// when ``business_unit_id`` names no business unit of the organization. An active
 	// new source queues the validation of the pending rules and pending
 	// revalidations of the tables it feeds. An active new series source with no
 	// ``start_period_key`` gets the key of the first period whose broker due
 	// date is the organization's date or later; 400 when that period is after its
-	// ``end_period_key``.
+	// ``end_period_key``. A new source with a ``business_unit_id`` marks the
+	// analytics views of each series it feeds stale. Each entry of
+	// ``ignore_column_names_override`` and ``ignore_column_ids`` gets an
+	// ``ignore_entry_provenance`` key naming the caller and the time, with origin
+	// ``intake_edit``.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -39727,12 +41424,17 @@ type ClientInterface interface {
 	// ``table_series_id``, the table of ``settings_model_id`` is not in that
 	// series or an undeleted table of that series loads as composite, 422 when a
 	// period key is not in the series frequency's format, and 403 unless the caller may
-	// edit every undeleted table of the organization in that series. An active
+	// edit every undeleted table of the organization in that series. Answers 404
+	// when ``business_unit_id`` names no business unit of the organization. An active
 	// new source queues the validation of the pending rules and pending
 	// revalidations of the tables it feeds. An active new series source with no
 	// ``start_period_key`` gets the key of the first period whose broker due
 	// date is the organization's date or later; 400 when that period is after its
-	// ``end_period_key``.
+	// ``end_period_key``. A new source with a ``business_unit_id`` marks the
+	// analytics views of each series it feeds stale. Each entry of
+	// ``ignore_column_names_override`` and ``ignore_column_ids`` gets an
+	// ``ignore_entry_provenance`` key naming the caller and the time, with origin
+	// ``intake_edit``.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -39868,8 +41570,9 @@ type ClientInterface interface {
 	// Answers 400 when the request changes ``table_series_id`` or leaves invalid
 	// routing fields, an end period before the start period, or period keys on a
 	// source outside a table series, and 422 when a period key is not in the
-	// series frequency's format. External users may submit only parsing settings,
-	// schedule, id and version_id; other fields answer 403. Changing
+	// series frequency's format. Answers 404 when ``business_unit_id`` names no
+	// business unit of the organization. External users may submit only parsing
+	// settings, schedule, id and version_id; other fields answer 403. Changing
 	// ``preload_row_drop_share`` or ``preload_key_drop_share`` answers 403 for
 	// every role but ops. A field the table's change review policy governs
 	// answers 403 when the policy does not let the caller's role resolve it, and
@@ -39884,6 +41587,11 @@ type ClientInterface interface {
 	// draft migration or has never migrated and has stored items, the table is
 	// queued for profiling.
 	//
+	// Each entry the update adds to ``ignore_column_names_override`` or
+	// ``ignore_column_ids`` gets an ``ignore_entry_provenance`` key naming the
+	// caller and the time, with origin ``intake_edit``; the key of each entry it
+	// removes is dropped.
+	//
 	// When the update changes the value of ``csv_delimiter``, ``csv_quotechar``
 	// or ``csv_escapechar``, where clearing a value to null is a change and an
 	// empty string equals null, the source's unresolved ``cant_sniff_header``
@@ -39896,6 +41604,9 @@ type ClientInterface interface {
 	// series source with no ``start_period_key`` gets the key of the first
 	// period whose broker due date is the organization's date or later; 400 when
 	// that period is after its ``end_period_key``.
+	//
+	// When the update changes ``business_unit_id``, the analytics views of each
+	// series the source feeds are marked stale.
 	//
 	// Example request:
 	//
@@ -39925,8 +41636,9 @@ type ClientInterface interface {
 	// Answers 400 when the request changes ``table_series_id`` or leaves invalid
 	// routing fields, an end period before the start period, or period keys on a
 	// source outside a table series, and 422 when a period key is not in the
-	// series frequency's format. External users may submit only parsing settings,
-	// schedule, id and version_id; other fields answer 403. Changing
+	// series frequency's format. Answers 404 when ``business_unit_id`` names no
+	// business unit of the organization. External users may submit only parsing
+	// settings, schedule, id and version_id; other fields answer 403. Changing
 	// ``preload_row_drop_share`` or ``preload_key_drop_share`` answers 403 for
 	// every role but ops. A field the table's change review policy governs
 	// answers 403 when the policy does not let the caller's role resolve it, and
@@ -39941,6 +41653,11 @@ type ClientInterface interface {
 	// draft migration or has never migrated and has stored items, the table is
 	// queued for profiling.
 	//
+	// Each entry the update adds to ``ignore_column_names_override`` or
+	// ``ignore_column_ids`` gets an ``ignore_entry_provenance`` key naming the
+	// caller and the time, with origin ``intake_edit``; the key of each entry it
+	// removes is dropped.
+	//
 	// When the update changes the value of ``csv_delimiter``, ``csv_quotechar``
 	// or ``csv_escapechar``, where clearing a value to null is a change and an
 	// empty string equals null, the source's unresolved ``cant_sniff_header``
@@ -39953,6 +41670,9 @@ type ClientInterface interface {
 	// series source with no ``start_period_key`` gets the key of the first
 	// period whose broker due date is the organization's date or later; 400 when
 	// that period is after its ``end_period_key``.
+	//
+	// When the update changes ``business_unit_id``, the analytics views of each
+	// series the source feeds are marked stale.
 	//
 	// Example request:
 	//
@@ -39992,11 +41712,15 @@ type ClientInterface interface {
 	// caller needs a grant in the organization on an undeleted table of its series
 	// or read access to its table), may edit the table of ``settings_model_id``
 	// and, with ``table_series_id``, every undeleted table of the organization in
-	// that series. An active copy queues the validation of the pending rules and
+	// that series. Answers 404 when ``business_unit_id`` names no business unit of
+	// the organization. An active copy queues the validation of the pending rules and
 	// pending revalidations of the tables it feeds, and an active series copy with
 	// no ``start_period_key`` gets the key of the first period whose broker due
 	// date is the organization's date or later; 400 when that period is after its
-	// ``end_period_key``.
+	// ``end_period_key``. An entry of the copy's ``ignore_column_names_override``
+	// or ``ignore_column_ids`` that the source lists there keeps the source's
+	// ``ignore_entry_provenance`` key; any other entry gets a key naming the
+	// caller and the time, with origin ``intake_edit``.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40028,11 +41752,15 @@ type ClientInterface interface {
 	// caller needs a grant in the organization on an undeleted table of its series
 	// or read access to its table), may edit the table of ``settings_model_id``
 	// and, with ``table_series_id``, every undeleted table of the organization in
-	// that series. An active copy queues the validation of the pending rules and
+	// that series. Answers 404 when ``business_unit_id`` names no business unit of
+	// the organization. An active copy queues the validation of the pending rules and
 	// pending revalidations of the tables it feeds, and an active series copy with
 	// no ``start_period_key`` gets the key of the first period whose broker due
 	// date is the organization's date or later; 400 when that period is after its
-	// ``end_period_key``.
+	// ``end_period_key``. An entry of the copy's ``ignore_column_names_override``
+	// or ``ignore_column_ids`` that the source lists there keeps the source's
+	// ``ignore_entry_provenance`` key; any other entry gets a key naming the
+	// caller and the time, with origin ``intake_edit``.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -40428,10 +42156,20 @@ type ClientInterface interface {
 	//
 	// 409 when the sent `version_id` is stale, when
 	// `settings_model.schema_overrides` sets `is_deleted: true` on a column a
-	// live composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-	// `context.dependents` names every composite table to edit first -- and
-	// `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a table of
-	// a series.
+	// live composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+	// `context.dependents` names every composite table to edit first --
+	// `KEY_COLUMN_NOT_DROPPABLE` when it sets `is_deleted: true` on a column
+	// that is not deleted and is a key column of the table as the request leaves
+	// it, and `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a
+	// table of a series.
+	//
+	// 422 `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a
+	// column `settings_model.schema_overrides` sets `is_deleted: true` on, and
+	// neither the stored overrides nor the table's schema already delete, has no
+	// `column_deletions` entry, or when an entry names a column the request does
+	// not newly delete. Each entry is kept in the column's deleted-column record,
+	// which a later `settings_model.schema_overrides` that no longer deletes the
+	// column ends.
 	//
 	// 403 when `pii_columns` drops an entry of the table's stored list and the
 	// caller is not an organization admin or ops.
@@ -40478,10 +42216,20 @@ type ClientInterface interface {
 	//
 	// 409 when the sent `version_id` is stale, when
 	// `settings_model.schema_overrides` sets `is_deleted: true` on a column a
-	// live composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-	// `context.dependents` names every composite table to edit first -- and
-	// `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a table of
-	// a series.
+	// live composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+	// `context.dependents` names every composite table to edit first --
+	// `KEY_COLUMN_NOT_DROPPABLE` when it sets `is_deleted: true` on a column
+	// that is not deleted and is a key column of the table as the request leaves
+	// it, and `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a
+	// table of a series.
+	//
+	// 422 `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a
+	// column `settings_model.schema_overrides` sets `is_deleted: true` on, and
+	// neither the stored overrides nor the table's schema already delete, has no
+	// `column_deletions` entry, or when an entry names a column the request does
+	// not newly delete. Each entry is kept in the column's deleted-column record,
+	// which a later `settings_model.schema_overrides` that no longer deletes the
+	// column ends.
 	//
 	// 403 when `pii_columns` drops an entry of the table's stored list and the
 	// caller is not an organization admin or ops.
@@ -41199,8 +42947,8 @@ type ClientInterface interface {
 
 	// GetADataSourceCopyForDataset Get A Data Source Copy For Dataset
 	//
-	// Return a copy template with empty secrets, URL, table series, routing and intake periods, and original-held
-	// field names.
+	// Return a copy template with empty secrets, URL, table series, routing, intake periods and business unit, and
+	// original-held field names.
 	//
 	// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/data-sources/{data_source_model_id}/copy (the `GetADataSourceCopyForDataset` operationId).
 	GetADataSourceCopyForDataset(ctx context.Context, organizationID openapi_types.UUID, datasetID int, dataSourceModelID int, params *GetADataSourceCopyForDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -41530,6 +43278,45 @@ type ClientInterface interface {
 	// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/delete-rows (the `DeleteRowsInDataset` operationId).
 	DeleteRowsInDataset(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *DeleteRowsInDatasetParams, body DeleteRowsInDatasetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDatasetDeletedColumns List Dataset Deleted Columns
+	//
+	// List the table's deleted-column records by column name, then by when each was decided: the active ones, and the
+	// ended ones too with `include_ended`. 404 when the table is not of the organization; 403 for an external user or
+	// a user without access to the table.
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns (the `ListDatasetDeletedColumns` operationId).
+	ListDatasetDeletedColumns(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *ListDatasetDeletedColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PatchDatasetDeletedColumnWithBody Patch Dataset Deleted Column
+	//
+	// Set the reason, the future-files policy, or both, of an active deleted-column record of the table, keeping the
+	// values they replace in its `edits` with who edited it and when, and return the record. The policy is what later
+	// copies of the table get; a policy change also adds or removes the column's keep-out entry in the table's ignore
+	// list when the record has applied and neither the table's schema nor its draft has the column. A request that
+	// changes nothing adds no edit. 403 when the caller may not run schema changes on the table or the table's change
+	// review policy does not let the caller's role resolve a schema change; 404 when the table is not of the
+	// organization or the record not of the table; 409 when the record has ended; 422 when neither field is sent.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns/{record_id} (the `PatchDatasetDeletedColumn` operationId).
+	PatchDatasetDeletedColumnWithBody(ctx context.Context, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PatchDatasetDeletedColumn Patch Dataset Deleted Column
+	//
+	// Set the reason, the future-files policy, or both, of an active deleted-column record of the table, keeping the
+	// values they replace in its `edits` with who edited it and when, and return the record. The policy is what later
+	// copies of the table get; a policy change also adds or removes the column's keep-out entry in the table's ignore
+	// list when the record has applied and neither the table's schema nor its draft has the column. A request that
+	// changes nothing adds no edit. 403 when the caller may not run schema changes on the table or the table's change
+	// review policy does not let the caller's role resolve a schema change; 404 when the table is not of the
+	// organization or the record not of the table; 409 when the record has ended; 422 when neither field is sent.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns/{record_id} (the `PatchDatasetDeletedColumn` operationId).
+	PatchDatasetDeletedColumn(ctx context.Context, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, body PatchDatasetDeletedColumnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListDeletedRowsView List Deleted Rows View
 	//
 	// List the table's deleted rows, newest delete first: each row's source, the files and line numbers it came
@@ -41810,7 +43597,14 @@ type ClientInterface interface {
 	// Free text about the erased rows (comment threads, earlier delete reasons, flagged-issue comments, review
 	// comments, rule-ignore and waiver reasons, duplicate-group comments, change-proposal notes) becomes `[erased]`
 	// when every row it is about is erased; text also about a row not erased is kept and listed in
-	// `kept_shared_free_text`. `reason` is kept: give a request reference, not the person's name.
+	// `kept_shared_free_text`. The values the period checks of this table, of a same-period table comparing with its
+	// series and of its series' later periods quote from those columns (segment values, record keys, breakdown values
+	// and marked message values) become `[erased]` when no row of the table still holds them; a finding's explanation
+	// becomes `[erased]` when its segment or every key is, and is otherwise kept and listed in `kept_shared_free_text`
+	// when the finding names an erased row or value. SQL statement log entries on the table's database whose
+	// statement or error named an erased text value of at least 3 characters that no row of the table still holds
+	// become `[erased]` and are listed in `erased_sql_statement_ids`. `reason` is kept: give a request reference, not
+	// the person's name.
 	//
 	// 422 for a blank `reason` or a `row_ids` list that is empty or longer than 1000, 404 for an id with no row, and
 	// 409 as listed; nothing changes on one of these errors.
@@ -41841,7 +43635,14 @@ type ClientInterface interface {
 	// Free text about the erased rows (comment threads, earlier delete reasons, flagged-issue comments, review
 	// comments, rule-ignore and waiver reasons, duplicate-group comments, change-proposal notes) becomes `[erased]`
 	// when every row it is about is erased; text also about a row not erased is kept and listed in
-	// `kept_shared_free_text`. `reason` is kept: give a request reference, not the person's name.
+	// `kept_shared_free_text`. The values the period checks of this table, of a same-period table comparing with its
+	// series and of its series' later periods quote from those columns (segment values, record keys, breakdown values
+	// and marked message values) become `[erased]` when no row of the table still holds them; a finding's explanation
+	// becomes `[erased]` when its segment or every key is, and is otherwise kept and listed in `kept_shared_free_text`
+	// when the finding names an erased row or value. SQL statement log entries on the table's database whose
+	// statement or error named an erased text value of at least 3 characters that no row of the table still holds
+	// become `[erased]` and are listed in `erased_sql_statement_ids`. `reason` is kept: give a request reference, not
+	// the person's name.
 	//
 	// 422 for a blank `reason` or a `row_ids` list that is empty or longer than 1000, 404 for an id with no row, and
 	// 409 as listed; nothing changes on one of these errors.
@@ -41850,6 +43651,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/erase-rows (the `EraseRowsInDataset` operationId).
 	EraseRowsInDataset(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *EraseRowsInDatasetParams, body EraseRowsInDatasetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDatasetIgnoreEntries List Dataset Ignore Entries
+	//
+	// List the table's ignore entries: its ignored column names, then its ignore words, in list order, then each
+	// intake's ignored column names, by intake. Each entry carries who added it, when and why, or null when that is
+	// unknown, and `hidden_column` true when it names a column deleted from the table. 404 when the table is not of
+	// the organization; 403 for an external user or a user without access to the table.
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/ignore-entries (the `ListDatasetIgnoreEntries` operationId).
+	ListDatasetIgnoreEntries(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *ListDatasetIgnoreEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDatasetJobActivityWithBody Get Dataset Job Activity
 	//
@@ -41930,13 +43741,22 @@ type ClientInterface interface {
 	// A deleted column requires explicit `is_deleted: false` restoration before
 	// another edit or reset. Repeating `is_deleted: true` is accepted.
 	//
+	// Each column `is_deleted: true` newly deletes needs its `column_deletions`
+	// entry (a reason and a `future_files_policy`), kept in a deleted-column
+	// record that `is_deleted: false` on the column ends.
+	//
 	// 409 when `settings_version_id` or `draft_version_id` is sent and does not
 	// match, when the dataset's `migration_policy` is `frozen` and the overrides
 	// would change the schema, when a confirmed schema change is still on its
-	// way to the database, or when `is_deleted: true` names a column a live
-	// composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-	// `context.dependents` names every composite table to edit first. 422 names
-	// the offending field in `loc`.
+	// way to the database, when `is_deleted: true` names a column a live
+	// composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+	// `context.dependents` names every composite table to edit first -- or when
+	// `is_deleted: true` names a key column that is not already deleted --
+	// `KEY_COLUMN_NOT_DROPPABLE`. 422 names the offending field in `loc`; it is
+	// `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a column
+	// `is_deleted: true` names that neither the table's schema, its draft nor
+	// the stored overrides already delete has no `column_deletions` entry, or
+	// when an entry names any other column.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -41954,13 +43774,22 @@ type ClientInterface interface {
 	// A deleted column requires explicit `is_deleted: false` restoration before
 	// another edit or reset. Repeating `is_deleted: true` is accepted.
 	//
+	// Each column `is_deleted: true` newly deletes needs its `column_deletions`
+	// entry (a reason and a `future_files_policy`), kept in a deleted-column
+	// record that `is_deleted: false` on the column ends.
+	//
 	// 409 when `settings_version_id` or `draft_version_id` is sent and does not
 	// match, when the dataset's `migration_policy` is `frozen` and the overrides
 	// would change the schema, when a confirmed schema change is still on its
-	// way to the database, or when `is_deleted: true` names a column a live
-	// composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-	// `context.dependents` names every composite table to edit first. 422 names
-	// the offending field in `loc`.
+	// way to the database, when `is_deleted: true` names a column a live
+	// composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+	// `context.dependents` names every composite table to edit first -- or when
+	// `is_deleted: true` names a key column that is not already deleted --
+	// `KEY_COLUMN_NOT_DROPPABLE`. 422 names the offending field in `loc`; it is
+	// `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a column
+	// `is_deleted: true` names that neither the table's schema, its draft nor
+	// the stored overrides already delete has no `column_deletions` entry, or
+	// when an entry names any other column.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -42046,6 +43875,14 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/normal-cell-info (the `GetCleanCellInfo` operationId).
 	GetCleanCellInfo(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *GetCleanCellInfoParams, body GetCleanCellInfoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartTablePass2Run Start Table Pass2 Run
+	//
+	// Queue a pass 2 run of a period table. Refused with 403 for an external user or a caller who may not start an
+	// import on the table, and with 409 when the table is in no table series.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/pass2-runs (the `StartTablePass2Run` operationId).
+	StartTablePass2Run(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *StartTablePass2RunParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPiiAccessRequestsView List Pii Access Requests View
 	//
@@ -43426,6 +45263,28 @@ type ClientInterface interface {
 	// Corresponds with GET /api/orgs/{organization_id}/destinations/{destination_id}/database-names (the `GetDestinationDatabaseNames` operationId).
 	GetDestinationDatabaseNames(ctx context.Context, organizationID openapi_types.UUID, destinationID int, params *GetDestinationDatabaseNamesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RunSQLStatementViewWithBody Run Sql Statement View
+	//
+	// Run one read statement on the database as the signed-in user, who reads only the rows of the series tables
+	// granted to them, and return its columns, its rows as Postgres's text (cut at the row and byte caps) and its
+	// statement log id. Leaving the request cancels the statement.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/destinations/{destination_id}/databases/{database_name}/sql (the `RunSQLStatementView` operationId).
+	RunSQLStatementViewWithBody(ctx context.Context, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunSQLStatementView Run Sql Statement View
+	//
+	// Run one read statement on the database as the signed-in user, who reads only the rows of the series tables
+	// granted to them, and return its columns, its rows as Postgres's text (cut at the row and byte caps) and its
+	// statement log id. Leaving the request cancels the statement.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/destinations/{destination_id}/databases/{database_name}/sql (the `RunSQLStatementView` operationId).
+	RunSQLStatementView(ctx context.Context, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, body RunSQLStatementViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LaunchDryRunJobWithBody Launch Dry Run Job
 	//
 	// Takes any type of body and a specified content type.
@@ -43845,9 +45704,11 @@ type ClientInterface interface {
 	// organization. A missing one is created. An existing one gets the
 	// document's name, and its description, aliases and expected field type
 	// when the document gives a non-empty value. The problem domain's listed
-	// concepts are linked to it and its other links are kept. A listed concept
-	// slug that neither the document nor the organization defines is a 400.
-	// Nothing is written when the request fails.
+	// concepts are linked to it and its other links are kept. A link added to an
+	// existing problem domain enqueues a ``domain_changed`` pass 2 run for every
+	// table tagged with it and marks its series' analytics views stale. A listed
+	// concept slug that neither the document nor the organization defines is a
+	// 400. Nothing is written when the request fails.
 	//
 	// Returns **201** when the problem domain is created and **200** when it is
 	// updated.
@@ -43872,9 +45733,11 @@ type ClientInterface interface {
 	// organization. A missing one is created. An existing one gets the
 	// document's name, and its description, aliases and expected field type
 	// when the document gives a non-empty value. The problem domain's listed
-	// concepts are linked to it and its other links are kept. A listed concept
-	// slug that neither the document nor the organization defines is a 400.
-	// Nothing is written when the request fails.
+	// concepts are linked to it and its other links are kept. A link added to an
+	// existing problem domain enqueues a ``domain_changed`` pass 2 run for every
+	// table tagged with it and marks its series' analytics views stale. A listed
+	// concept slug that neither the document nor the organization defines is a
+	// 400. Nothing is written when the request fails.
 	//
 	// Returns **201** when the problem domain is created and **200** when it is
 	// updated.
@@ -44737,11 +46600,11 @@ type ClientInterface interface {
 	// The senders' notes waiting for the caller across the organization's files, oldest first.
 	//
 	// A note is listed when `GET /orgs/{organization_id}/stored-items/{stored_item_id}/walkthrough?answers_of=senders`
-	// of one of its files shows it as the `answer` of an open card on which the caller is offered `keep_as_is` or
-	// `fix_value`; `item` is that card. Each note is listed once, from the newest file showing it. The files read are
-	// those counted toward their intake and table: not phantom, discarded, replaced, a partition slice or an
-	// unconfirmed signed-URL upload with no ingestion job. Files the caller has no grant on are left out. An external
-	// caller gets 403.
+	// of one of its files shows it as the `answer` of an open card with `held_by_change_proposal_id` null and
+	// `keep_as_is` or `fix_value` offered to the caller. `item` is that card. Each note is listed once, from the newest
+	// file showing it. The files read are those counted toward their intake and table: not phantom, discarded,
+	// replaced, a partition slice or an unconfirmed signed-URL upload with no ingestion job. Files the caller has no
+	// grant on are left out. An external caller gets 403.
 	//
 	// Corresponds with GET /api/orgs/{organization_id}/sender-notes-awaiting-review (the `GetSenderNotesAwaitingReview` operationId).
 	GetSenderNotesAwaitingReview(ctx context.Context, organizationID openapi_types.UUID, params *GetSenderNotesAwaitingReviewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -44837,6 +46700,23 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/orgs/{organization_id}/slack/me (the `PutMyOrgSlackMember` operationId).
 	PutMyOrgSlackMember(ctx context.Context, organizationID openapi_types.UUID, params *PutMyOrgSlackMemberParams, body PutMyOrgSlackMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ReadSQLCatalogView Read Sql Catalog View
+	//
+	// Each table series the signed-in user may read through SQL, per destination database: its views, why they
+	// cannot be read now if so, the user's period tables with their lock state, and the view columns that read those
+	// tables.
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/sql/catalog (the `ReadSQLCatalogView` operationId).
+	ReadSQLCatalogView(ctx context.Context, organizationID openapi_types.UUID, params *ReadSQLCatalogViewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadSQLStatementsView Read Sql Statements View
+	//
+	// The organization's statement log, newest first: an admin or ops user reads every statement of the
+	// organization, any other user only their own.
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/sql/statements (the `ReadSQLStatementsView` operationId).
+	ReadSQLStatementsView(ctx context.Context, organizationID openapi_types.UUID, params *ReadSQLStatementsViewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetStoredItems Get Stored Items
 	//
 	// Get the list of stored items (files). An external user's list leaves out the files of each of its sources in a
@@ -44905,6 +46785,18 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id} (the `GetOneStoredItem` operationId).
 	GetOneStoredItem(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetOneStoredItemParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStoredItemChanges Get Stored Item Changes
+	//
+	// What a file of a keyed-mirror intake changes in the live rows of its period, by key: the keys it adds, removes
+	// and changes, and for a changed key each changed cell's old and new value, a cell keeping a person's fix against
+	// the file's value marked as a conflict. Once the file has loaded, the record its load stored (kind `load`), with
+	// the issues it resolved, kept and added; before that, the preview computed when it was held as replacing the
+	// loaded file of its period (kind `preview`). Counts cover every key; each list holds at most `detail_limit`. PII
+	// columns are masked for a caller who may not see the table's PII unmasked. An external user reads only the files of the sources granted to them.
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/changes (the `GetStoredItemChanges` operationId).
+	GetStoredItemChanges(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetStoredItemChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListStoredItemCorrectedLines List Stored Item Corrected Lines
 	//
@@ -44994,6 +46886,18 @@ type ClientInterface interface {
 	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/download-original-file-url (the `GetDownloadLinkForOriginalStoredItem` operationId).
 	GetDownloadLinkForOriginalStoredItem(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetDownloadLinkForOriginalStoredItemParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListStoredItemDroppedColumns List Stored Item Dropped Columns
+	//
+	// List the file's columns that were not loaded while they held data, in the file's column order: each column's
+	// clean name, header, position and the rows holding a value, and for a user who is not external what dropped it
+	// (the ignore entry with who added it, when and why, or the deleted column) and its alerts. `scanned` is false
+	// when the file's columns were never counted. An external user reads only the files of the sources granted to
+	// them. 404 when the file does not exist or is not of a table of the organization; 403 when the user may not
+	// read it.
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/dropped-columns (the `ListStoredItemDroppedColumns` operationId).
+	ListStoredItemDroppedColumns(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *ListStoredItemDroppedColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListStoredItemDroppedLines List Stored Item Dropped Lines
 	//
 	// List the file's lines that were not loaded because an earlier delete excluded their rows, ordered by row
@@ -45039,7 +46943,8 @@ type ClientInterface interface {
 
 	// GetStoredItemProgress Get Stored Item Progress
 	//
-	// The steps of one file's way to its table, what stops it, how it ended and its latest import.
+	// The steps of one file's way to its table, what stops it, how it ended, its latest import and, while it waits
+	// for its reporting period, why and the caller's next step.
 	//
 	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/progress (the `GetStoredItemProgress` operationId).
 	GetStoredItemProgress(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetStoredItemProgressParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -45142,7 +47047,8 @@ type ClientInterface interface {
 	// The issues of this file for the caller to answer, one card per issue and row.
 	//
 	// Without `include_decided`, only the open issues are listed. With `include_decided=true`, the issues closed on
-	// their row after the caller answered them are listed too (`open` false, no `actions`, `current_values` set).
+	// their row after the caller answered them are listed too (`open` false, no `actions`, `current_values` set),
+	// including those on a row the answer deleted.
 	// Blockers come first, then warnings; `severity` lists one of them only. Within each, cards are ordered
 	// by the row's line in the file (rows with no known line last), then row id, then issue id. With
 	// `unanswered_only=true`, only open cards the caller has not answered are listed. `total_items` counts the cards
@@ -45158,13 +47064,15 @@ type ClientInterface interface {
 	// `progress.open_warnings` counts the open warnings, listed or not.
 	//
 	// A card's `answer` is the answerers' latest answer: a change proposal waiting for review, sent back or executing
-	// when there is one, else the latest of their other proposals, their note and, on a closed card, a keep or fix
-	// that applied without review. Withdrawn and draft proposals are left out; other users' answers never show.
-	// `answer.answered_by` is who gave it and `answer.created_at` when; `answer.decided_by` is who approved, rejected
-	// or sent back its proposal. A note added beside a proposal waiting for review fills `comment_thread_id`,
-	// `note_text` and the agency's `last_reply_text` of the proposal's answer. `answer.state` `closed` means the issue
-	// was closed on the row some other way than by the answer. A card whose latest answer is a rejected or failed
-	// proposal is not `answered`. `senders` lists the users who gave the cards' answers, across all pages.
+	// when there is one, else the latest of their other proposals, their note and, on a closed card, a keep, fix or
+	// row delete that applied without review. A row delete answers every card of its row, and any delete of a row of
+	// the file from quarantine by an answerer, made without review, counts as one. Withdrawn and draft proposals are
+	// left out; other users' answers never show. `answer.answered_by` is who gave it and `answer.created_at` when;
+	// `answer.decided_by` is who approved, rejected or sent back its proposal. A note added beside a proposal waiting
+	// for review fills `comment_thread_id`, `note_text` and the agency's `last_reply_text` of the proposal's answer.
+	// `answer.state` `closed` means the issue was closed on the row some other way than by the answer. A card whose
+	// latest answer is a rejected or failed proposal is not `answered`. `senders` lists the users who gave the cards'
+	// answers, across all pages.
 	//
 	// With `answers_of=senders`, `answer.can_change` is false, and `actions` stay the caller's own, so a reviewer can
 	// act on an open note's row. To record that the change follows the sender's note, send the note's thread as
@@ -45180,13 +47088,16 @@ type ClientInterface interface {
 	// - `keep_as_is`: `POST /orgs/{organization_id}/alerts/resolve/{alert_item_id}` with `action` `ignore_rule_for_row`,
 	//   `reason` and `ids` = `[row_id]`.
 	// - `fix_value`: the same route with `action` `overwrite_value`, `new_value` and `ids` = `[row_id]`.
+	// - `dont_use_row`, on a blocker of a quarantine row that is not a placeholder: the same route with `action`
+	//   `delete_row`, an optional `reason` and `ids` = `[row_id]`. It answers every card of the row: once applied or
+	//   approved, the row is deleted from quarantine, which closes each issue no other live row carries.
 	// - `note`: `POST /orgs/{organization_id}/datasets/{dataset_id}/comment-threads` with a target on the row naming
 	//   the card's `alert_item_id`; the issue stays open and the card counts as answered.
 	//
 	// `held_by_change_proposal_id` names the change proposal holding the whole issue or the issue on the card's row:
 	// the card's own `answer.change_proposal_id` while that proposal waits for review, is sent back or executes. Any
-	// other hold refuses a proposed keep or fix of the row with 409 `CHANGE_PROPOSAL_ACTIVE`. When the hold is the
-	// caller's own proposal holding the whole issue with the same action, add the row to its
+	// other hold refuses a proposed keep, fix or row delete of the row with 409 `CHANGE_PROPOSAL_ACTIVE`. When the
+	// hold is the caller's own proposal holding the whole issue with the same action, add the row to its
 	// `payload.ids` with `PATCH /orgs/{organization_id}/change-proposals/{change_proposal_id}` instead. When
 	// `answer.can_change` is true on a proposal waiting for review or sent back, replace its payload with the same
 	// `PATCH`; after a rejection, give a new answer through `actions`.
@@ -45315,16 +47226,17 @@ type ClientInterface interface {
 	//
 	// List the table series the caller may upload a file into, ordered by name, each with the cloud source to upload
 	// it through and, for a source routed by uploader_chooses, the unlocked periods the upload may name as period_key:
-	// those with a table the caller may upload to, and those with no table yet that the upload creates. A series
-	// routed by uploader_chooses with no such period is left out.
+	// those with a table the caller may upload to, and expected periods whose table the upload creates. An internal
+	// caller who can create a history period can also see the series with an empty period list.
 	//
 	// Corresponds with GET /api/orgs/{organization_id}/table-series/uploadable (the `ListUploadableTableSeries` operationId).
 	ListUploadableTableSeries(ctx context.Context, organizationID openapi_types.UUID, params *ListUploadableTableSeriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteTableSeries Delete Table Series
 	//
-	// Delete a table series. Refused with 409 while a table belongs to it, while an undeleted data source references
-	// it, while a deliverable binding references it, or while it has rule-set approval audit records.
+	// Delete a table series and drop its analytics views. Refused with 409 while a table belongs to it, while an
+	// undeleted data source references it, while a deliverable binding references it, while it has rule-set approval
+	// audit records, or while its analytics views stay busy with another change for five seconds.
 	//
 	// Corresponds with DELETE /api/orgs/{organization_id}/table-series/{series_id} (the `DeleteTableSeries` operationId).
 	DeleteTableSeries(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, params *DeleteTableSeriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -45427,7 +47339,8 @@ type ClientInterface interface {
 	//
 	// Refused with 404 when the table is not an undeleted table of the organization, with 422 when the period key is not
 	// in the format of the series frequency, and with 409 when the table already belongs to a series, another table of
-	// the series holds the period key, or the table loads as composite and the series has an undeleted data source.
+	// the series holds the period key, the table loads as composite and the series has an undeleted data source, or an
+	// undeleted table of the series is in another destination or database.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45441,7 +47354,8 @@ type ClientInterface interface {
 	//
 	// Refused with 404 when the table is not an undeleted table of the organization, with 422 when the period key is not
 	// in the format of the series frequency, and with 409 when the table already belongs to a series, another table of
-	// the series holds the period key, or the table loads as composite and the series has an undeleted data source.
+	// the series holds the period key, the table loads as composite and the series has an undeleted data source, or an
+	// undeleted table of the series is in another destination or database.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -45470,8 +47384,9 @@ type ClientInterface interface {
 	// A move or a period_key change is refused with 409 while the period is locked, with 422 when the key is not in the
 	// format of the target series' frequency, and with 409 while a non-cancelled deliverable run reads the table or
 	// another table of the target series holds the period key. A move is refused with 409 while the table
-	// is the template of an undeleted data source of the series or holds a file of one, and when the table loads as
-	// composite and the target series has an undeleted data source. Locking or unlocking is refused with 409 while the
+	// is the template of an undeleted data source of the series or holds a file of one, when the table loads as
+	// composite and the target series has an undeleted data source, and when an undeleted table of the target series is
+	// in another destination or database. Locking or unlocking is refused with 409 while the
 	// table stays busy with another change for about a second. Unlocking queues a rebuild of each composite writing to
 	// the table and the validation of the table's pending rules and pending revalidations. Unlocking a mirror or append table then re-applies its duplicate-group decisions; a failure there leaves
 	// the unlock in place.
@@ -45493,8 +47408,9 @@ type ClientInterface interface {
 	// A move or a period_key change is refused with 409 while the period is locked, with 422 when the key is not in the
 	// format of the target series' frequency, and with 409 while a non-cancelled deliverable run reads the table or
 	// another table of the target series holds the period key. A move is refused with 409 while the table
-	// is the template of an undeleted data source of the series or holds a file of one, and when the table loads as
-	// composite and the target series has an undeleted data source. Locking or unlocking is refused with 409 while the
+	// is the template of an undeleted data source of the series or holds a file of one, when the table loads as
+	// composite and the target series has an undeleted data source, and when an undeleted table of the target series is
+	// in another destination or database. Locking or unlocking is refused with 409 while the
 	// table stays busy with another change for about a second. Unlocking queues a rebuild of each composite writing to
 	// the table and the validation of the table's pending rules and pending revalidations. Unlocking a mirror or append table then re-applies its duplicate-group decisions; a failure there leaves
 	// the unlock in place.
@@ -45503,6 +47419,15 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/orgs/{organization_id}/table-series/{series_id}/members/{dataset_id} (the `PatchTableSeriesMember` operationId).
 	PatchTableSeriesMember(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, datasetID int, params *PatchTableSeriesMemberParams, body PatchTableSeriesMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSeriesPass2Runs Start Series Pass2 Runs
+	//
+	// Queue a pass 2 run of each period table of a series that is not deleted, and return those tables in ascending
+	// id order. Refused with 403 for an external user or a caller who may not start an import on every table of the
+	// series, and with 404 when the organization has no such series.
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/table-series/{series_id}/pass2-runs (the `StartSeriesPass2Runs` operationId).
+	StartSeriesPass2Runs(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, params *StartSeriesPass2RunsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSubmissionPeriods List Submission Periods
 	//
@@ -45768,8 +47693,9 @@ type ClientInterface interface {
 	//
 	// Modify a third-party dataset (from another organization shared with the user).
 	//
-	// Uses the same body as ``PATCH /orgs/{organization_id}/datasets``, and
-	// refuses the same 409s. A ``pii_columns`` other than the table's stored list
+	// Uses the same body as ``PATCH /orgs/{organization_id}/datasets``, refuses
+	// the same 409s and ``column_deletions`` 422s, and keeps the same
+	// deleted-column records. A ``pii_columns`` other than the table's stored list
 	// is refused with a 403 for every role.
 	// A PATCH that changes ``migration_policy`` to ``apply_asap`` is a 400; one that
 	// re-sends the table's stored value is accepted.
@@ -45789,8 +47715,9 @@ type ClientInterface interface {
 	//
 	// Modify a third-party dataset (from another organization shared with the user).
 	//
-	// Uses the same body as ``PATCH /orgs/{organization_id}/datasets``, and
-	// refuses the same 409s. A ``pii_columns`` other than the table's stored list
+	// Uses the same body as ``PATCH /orgs/{organization_id}/datasets``, refuses
+	// the same 409s and ``column_deletions`` 422s, and keeps the same
+	// deleted-column records. A ``pii_columns`` other than the table's stored list
 	// is refused with a 403 for every role.
 	// A PATCH that changes ``migration_policy`` to ``apply_asap`` is a 400; one that
 	// re-sends the table's stored value is accepted.
@@ -48039,6 +49966,64 @@ func (c *Client) GetAlert(ctx context.Context, organizationID openapi_types.UUID
 	return c.Client.Do(req)
 }
 
+// GetOrCreateAlertCommentThread Get Or Create Alert Comment Thread
+//
+// Get the notes thread of a column finding, created on first use. Read and write it through the comment thread
+// routes of its `dataset_id`.
+//
+// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/comment-thread (the `GetOrCreateAlertCommentThread` operationId).
+func (c *Client) GetOrCreateAlertCommentThread(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *GetOrCreateAlertCommentThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOrCreateAlertCommentThreadRequest(c.Server, organizationID, alertItemID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExplainAlertWithBody Explain Alert
+//
+// Explain an open column finding as the caller with `text`, on its stored values of pass 2 run `run_job_id`. The
+// finding moves to explained, and both totals of those values are kept under the returned `explanation_id`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/explain (the `ExplainAlert` operationId).
+func (c *Client) ExplainAlertWithBody(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExplainAlertRequestWithBody(c.Server, organizationID, alertItemID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExplainAlert Explain Alert
+//
+// Explain an open column finding as the caller with `text`, on its stored values of pass 2 run `run_job_id`. The
+// finding moves to explained, and both totals of those values are kept under the returned `explanation_id`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/explain (the `ExplainAlert` operationId).
+func (c *Client) ExplainAlert(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, body ExplainAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExplainAlertRequest(c.Server, organizationID, alertItemID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAlertStats Get Alert Stats
 //
 // Count the live rows one issue affects: quarantined rows for a blocker, quarantined and clean rows for a
@@ -48249,6 +50234,119 @@ func (c *Client) GetOneBackupSettingsModel(ctx context.Context, organizationID o
 	return c.Client.Do(req)
 }
 
+// GetBusinessUnits Get Business Units
+//
+// List the organization's business units, ordered by code. An external user is refused (403).
+//
+// Corresponds with GET /api/orgs/{organization_id}/business-units (the `GetBusinessUnits` operationId).
+func (c *Client) GetBusinessUnits(ctx context.Context, organizationID openapi_types.UUID, params *GetBusinessUnitsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBusinessUnitsRequest(c.Server, organizationID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBusinessUnitWithBody Create Business Unit
+//
+// Create a business unit in the organization.
+//
+// The name and the code are stored without surrounding whitespace; one that
+// is then empty is refused (422). The code must be unused in the
+// organization (409) and never changes afterwards. An external user is
+// refused (403).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/orgs/{organization_id}/business-units (the `CreateBusinessUnit` operationId).
+func (c *Client) CreateBusinessUnitWithBody(ctx context.Context, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBusinessUnitRequestWithBody(c.Server, organizationID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBusinessUnit Create Business Unit
+//
+// Create a business unit in the organization.
+//
+// The name and the code are stored without surrounding whitespace; one that
+// is then empty is refused (422). The code must be unused in the
+// organization (409) and never changes afterwards. An external user is
+// refused (403).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/orgs/{organization_id}/business-units (the `CreateBusinessUnit` operationId).
+func (c *Client) CreateBusinessUnit(ctx context.Context, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, body CreateBusinessUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBusinessUnitRequest(c.Server, organizationID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameBusinessUnitWithBody Rename Business Unit
+//
+// Rename one of the organization's business units.
+//
+// The name is stored without surrounding whitespace; one that is then empty
+// is refused (422). The code does not change; a “code“ in the body is
+// ignored. An id that is not a business unit of the organization is refused
+// (404). An external user is refused (403).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/orgs/{organization_id}/business-units/{business_unit_id} (the `RenameBusinessUnit` operationId).
+func (c *Client) RenameBusinessUnitWithBody(ctx context.Context, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameBusinessUnitRequestWithBody(c.Server, organizationID, businessUnitID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameBusinessUnit Rename Business Unit
+//
+// Rename one of the organization's business units.
+//
+// The name is stored without surrounding whitespace; one that is then empty
+// is refused (422). The code does not change; a “code“ in the body is
+// ignored. An id that is not a business unit of the organization is refused
+// (404). An external user is refused (403).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/orgs/{organization_id}/business-units/{business_unit_id} (the `RenameBusinessUnit` operationId).
+func (c *Client) RenameBusinessUnit(ctx context.Context, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, body RenameBusinessUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameBusinessUnitRequest(c.Server, organizationID, businessUnitID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListChangeProposals List Change Proposals
 //
 // The proposals on tables the caller sees (an `external` user: on its granted data sources), newest first.
@@ -48274,7 +50372,7 @@ func (c *Client) ListChangeProposals(ctx context.Context, organizationID openapi
 //
 // Propose a change to an issue: a draft, or a proposal pending review that holds its issues when `submit`.
 //
-// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value` or (on a warning)
+// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value`, `delete_row` or (on a warning)
 // `overwrite_rule_outputs` and that names `ids` holds only those rows of the target issue, so other rows of the
 // issue can take their own proposals. The caller must be allowed to propose every policy key of the payload. A
 // submitted proposal is refused with 409 `CHANGE_PROPOSAL_ACTIVE` when another active proposal holds one of its
@@ -48300,7 +50398,7 @@ func (c *Client) CreateChangeProposalWithBody(ctx context.Context, organizationI
 //
 // Propose a change to an issue: a draft, or a proposal pending review that holds its issues when `submit`.
 //
-// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value` or (on a warning)
+// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value`, `delete_row` or (on a warning)
 // `overwrite_rule_outputs` and that names `ids` holds only those rows of the target issue, so other rows of the
 // issue can take their own proposals. The caller must be allowed to propose every policy key of the payload. A
 // submitted proposal is refused with 409 `CHANGE_PROPOSAL_ACTIVE` when another active proposal holds one of its
@@ -49562,8 +51660,9 @@ func (c *Client) CreateConcept(ctx context.Context, organizationID openapi_types
 // DeleteConcept Delete Concept
 //
 // Delete one of the organization's concepts. Refused with 403 for a built-in
-// concept, and with 409 while a problem domain, report measure, column of an
-// active or disabled dataset, or rule revision field references it.
+// concept, and with 409 while a problem domain, report measure, report grouping
+// dimension, column of an active or disabled dataset, or rule revision field
+// references it.
 //
 // Corresponds with DELETE /api/orgs/{organization_id}/concepts/{concept_id} (the `DeleteConcept` operationId).
 func (c *Client) DeleteConcept(ctx context.Context, organizationID openapi_types.UUID, conceptID openapi_types.UUID, params *DeleteConceptParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -50243,12 +52342,17 @@ func (c *Client) GetDataSources(ctx context.Context, organizationID openapi_type
 // “table_series_id“, the table of “settings_model_id“ is not in that
 // series or an undeleted table of that series loads as composite, 422 when a
 // period key is not in the series frequency's format, and 403 unless the caller may
-// edit every undeleted table of the organization in that series. An active
+// edit every undeleted table of the organization in that series. Answers 404
+// when “business_unit_id“ names no business unit of the organization. An active
 // new source queues the validation of the pending rules and pending
 // revalidations of the tables it feeds. An active new series source with no
 // “start_period_key“ gets the key of the first period whose broker due
 // date is the organization's date or later; 400 when that period is after its
-// “end_period_key“.
+// “end_period_key“. A new source with a “business_unit_id“ marks the
+// analytics views of each series it feeds stale. Each entry of
+// “ignore_column_names_override“ and “ignore_column_ids“ gets an
+// “ignore_entry_provenance“ key naming the caller and the time, with origin
+// “intake_edit“.
 //
 // Takes any type of body and a specified content type.
 //
@@ -50278,12 +52382,17 @@ func (c *Client) PostDataSourceModelWithBody(ctx context.Context, organizationID
 // “table_series_id“, the table of “settings_model_id“ is not in that
 // series or an undeleted table of that series loads as composite, 422 when a
 // period key is not in the series frequency's format, and 403 unless the caller may
-// edit every undeleted table of the organization in that series. An active
+// edit every undeleted table of the organization in that series. Answers 404
+// when “business_unit_id“ names no business unit of the organization. An active
 // new source queues the validation of the pending rules and pending
 // revalidations of the tables it feeds. An active new series source with no
 // “start_period_key“ gets the key of the first period whose broker due
 // date is the organization's date or later; 400 when that period is after its
-// “end_period_key“.
+// “end_period_key“. A new source with a “business_unit_id“ marks the
+// analytics views of each series it feeds stale. Each entry of
+// “ignore_column_names_override“ and “ignore_column_ids“ gets an
+// “ignore_entry_provenance“ key naming the caller and the time, with origin
+// “intake_edit“.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -50589,8 +52698,9 @@ func (c *Client) GetDataSource(ctx context.Context, organizationID openapi_types
 // Answers 400 when the request changes “table_series_id“ or leaves invalid
 // routing fields, an end period before the start period, or period keys on a
 // source outside a table series, and 422 when a period key is not in the
-// series frequency's format. External users may submit only parsing settings,
-// schedule, id and version_id; other fields answer 403. Changing
+// series frequency's format. Answers 404 when “business_unit_id“ names no
+// business unit of the organization. External users may submit only parsing
+// settings, schedule, id and version_id; other fields answer 403. Changing
 // “preload_row_drop_share“ or “preload_key_drop_share“ answers 403 for
 // every role but ops. A field the table's change review policy governs
 // answers 403 when the policy does not let the caller's role resolve it, and
@@ -50605,6 +52715,11 @@ func (c *Client) GetDataSource(ctx context.Context, organizationID openapi_types
 // draft migration or has never migrated and has stored items, the table is
 // queued for profiling.
 //
+// Each entry the update adds to “ignore_column_names_override“ or
+// “ignore_column_ids“ gets an “ignore_entry_provenance“ key naming the
+// caller and the time, with origin “intake_edit“; the key of each entry it
+// removes is dropped.
+//
 // When the update changes the value of “csv_delimiter“, “csv_quotechar“
 // or “csv_escapechar“, where clearing a value to null is a change and an
 // empty string equals null, the source's unresolved “cant_sniff_header“
@@ -50617,6 +52732,9 @@ func (c *Client) GetDataSource(ctx context.Context, organizationID openapi_types
 // series source with no “start_period_key“ gets the key of the first
 // period whose broker due date is the organization's date or later; 400 when
 // that period is after its “end_period_key“.
+//
+// When the update changes “business_unit_id“, the analytics views of each
+// series the source feeds are marked stale.
 //
 // Example request:
 //
@@ -50656,8 +52774,9 @@ func (c *Client) PatchDataSourceModelWithBody(ctx context.Context, organizationI
 // Answers 400 when the request changes “table_series_id“ or leaves invalid
 // routing fields, an end period before the start period, or period keys on a
 // source outside a table series, and 422 when a period key is not in the
-// series frequency's format. External users may submit only parsing settings,
-// schedule, id and version_id; other fields answer 403. Changing
+// series frequency's format. Answers 404 when “business_unit_id“ names no
+// business unit of the organization. External users may submit only parsing
+// settings, schedule, id and version_id; other fields answer 403. Changing
 // “preload_row_drop_share“ or “preload_key_drop_share“ answers 403 for
 // every role but ops. A field the table's change review policy governs
 // answers 403 when the policy does not let the caller's role resolve it, and
@@ -50672,6 +52791,11 @@ func (c *Client) PatchDataSourceModelWithBody(ctx context.Context, organizationI
 // draft migration or has never migrated and has stored items, the table is
 // queued for profiling.
 //
+// Each entry the update adds to “ignore_column_names_override“ or
+// “ignore_column_ids“ gets an “ignore_entry_provenance“ key naming the
+// caller and the time, with origin “intake_edit“; the key of each entry it
+// removes is dropped.
+//
 // When the update changes the value of “csv_delimiter“, “csv_quotechar“
 // or “csv_escapechar“, where clearing a value to null is a change and an
 // empty string equals null, the source's unresolved “cant_sniff_header“
@@ -50684,6 +52808,9 @@ func (c *Client) PatchDataSourceModelWithBody(ctx context.Context, organizationI
 // series source with no “start_period_key“ gets the key of the first
 // period whose broker due date is the organization's date or later; 400 when
 // that period is after its “end_period_key“.
+//
+// When the update changes “business_unit_id“, the analytics views of each
+// series the source feeds are marked stale.
 //
 // Example request:
 //
@@ -50733,11 +52860,15 @@ func (c *Client) PatchDataSourceModel(ctx context.Context, organizationID openap
 // caller needs a grant in the organization on an undeleted table of its series
 // or read access to its table), may edit the table of “settings_model_id“
 // and, with “table_series_id“, every undeleted table of the organization in
-// that series. An active copy queues the validation of the pending rules and
+// that series. Answers 404 when “business_unit_id“ names no business unit of
+// the organization. An active copy queues the validation of the pending rules and
 // pending revalidations of the tables it feeds, and an active series copy with
 // no “start_period_key“ gets the key of the first period whose broker due
 // date is the organization's date or later; 400 when that period is after its
-// “end_period_key“.
+// “end_period_key“. An entry of the copy's “ignore_column_names_override“
+// or “ignore_column_ids“ that the source lists there keeps the source's
+// “ignore_entry_provenance“ key; any other entry gets a key naming the
+// caller and the time, with origin “intake_edit“.
 //
 // Takes any type of body and a specified content type.
 //
@@ -50779,11 +52910,15 @@ func (c *Client) PostCopyDataSourceModelWithBody(ctx context.Context, organizati
 // caller needs a grant in the organization on an undeleted table of its series
 // or read access to its table), may edit the table of “settings_model_id“
 // and, with “table_series_id“, every undeleted table of the organization in
-// that series. An active copy queues the validation of the pending rules and
+// that series. Answers 404 when “business_unit_id“ names no business unit of
+// the organization. An active copy queues the validation of the pending rules and
 // pending revalidations of the tables it feeds, and an active series copy with
 // no “start_period_key“ gets the key of the first period whose broker due
 // date is the organization's date or later; 400 when that period is after its
-// “end_period_key“.
+// “end_period_key“. An entry of the copy's “ignore_column_names_override“
+// or “ignore_column_ids“ that the source lists there keeps the source's
+// “ignore_entry_provenance“ key; any other entry gets a key naming the
+// caller and the time, with origin “intake_edit“.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -51531,10 +53666,20 @@ func (c *Client) GetDatasets(ctx context.Context, organizationID openapi_types.U
 //
 // 409 when the sent `version_id` is stale, when
 // `settings_model.schema_overrides` sets `is_deleted: true` on a column a
-// live composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-// `context.dependents` names every composite table to edit first -- and
-// `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a table of
-// a series.
+// live composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+// `context.dependents` names every composite table to edit first --
+// `KEY_COLUMN_NOT_DROPPABLE` when it sets `is_deleted: true` on a column
+// that is not deleted and is a key column of the table as the request leaves
+// it, and `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a
+// table of a series.
+//
+// 422 `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a
+// column `settings_model.schema_overrides` sets `is_deleted: true` on, and
+// neither the stored overrides nor the table's schema already delete, has no
+// `column_deletions` entry, or when an entry names a column the request does
+// not newly delete. Each entry is kept in the column's deleted-column record,
+// which a later `settings_model.schema_overrides` that no longer deletes the
+// column ends.
 //
 // 403 when `pii_columns` drops an entry of the table's stored list and the
 // caller is not an organization admin or ops.
@@ -51593,10 +53738,20 @@ func (c *Client) PatchDatasetWithBody(ctx context.Context, organizationID openap
 //
 // 409 when the sent `version_id` is stale, when
 // `settings_model.schema_overrides` sets `is_deleted: true` on a column a
-// live composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-// `context.dependents` names every composite table to edit first -- and
-// `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a table of
-// a series.
+// live composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+// `context.dependents` names every composite table to edit first --
+// `KEY_COLUMN_NOT_DROPPABLE` when it sets `is_deleted: true` on a column
+// that is not deleted and is a key column of the table as the request leaves
+// it, and `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a
+// table of a series.
+//
+// 422 `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a
+// column `settings_model.schema_overrides` sets `is_deleted: true` on, and
+// neither the stored overrides nor the table's schema already delete, has no
+// `column_deletions` entry, or when an entry names a column the request does
+// not newly delete. Each entry is kept in the column's deleted-column record,
+// which a later `settings_model.schema_overrides` that no longer deletes the
+// column ends.
 //
 // 403 when `pii_columns` drops an entry of the table's stored list and the
 // caller is not an organization admin or ops.
@@ -52894,8 +55049,8 @@ func (c *Client) GetNewDataSourceForDataset(ctx context.Context, organizationID 
 
 // GetADataSourceCopyForDataset Get A Data Source Copy For Dataset
 //
-// Return a copy template with empty secrets, URL, table series, routing and intake periods, and original-held
-// field names.
+// Return a copy template with empty secrets, URL, table series, routing, intake periods and business unit, and
+// original-held field names.
 //
 // Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/data-sources/{data_source_model_id}/copy (the `GetADataSourceCopyForDataset` operationId).
 func (c *Client) GetADataSourceCopyForDataset(ctx context.Context, organizationID openapi_types.UUID, datasetID int, dataSourceModelID int, params *GetADataSourceCopyForDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -53405,6 +55560,75 @@ func (c *Client) DeleteRowsInDatasetWithBody(ctx context.Context, organizationID
 // Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/delete-rows (the `DeleteRowsInDataset` operationId).
 func (c *Client) DeleteRowsInDataset(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *DeleteRowsInDatasetParams, body DeleteRowsInDatasetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteRowsInDatasetRequest(c.Server, organizationID, datasetID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatasetDeletedColumns List Dataset Deleted Columns
+//
+// List the table's deleted-column records by column name, then by when each was decided: the active ones, and the
+// ended ones too with `include_ended`. 404 when the table is not of the organization; 403 for an external user or
+// a user without access to the table.
+//
+// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns (the `ListDatasetDeletedColumns` operationId).
+func (c *Client) ListDatasetDeletedColumns(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *ListDatasetDeletedColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatasetDeletedColumnsRequest(c.Server, organizationID, datasetID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PatchDatasetDeletedColumnWithBody Patch Dataset Deleted Column
+//
+// Set the reason, the future-files policy, or both, of an active deleted-column record of the table, keeping the
+// values they replace in its `edits` with who edited it and when, and return the record. The policy is what later
+// copies of the table get; a policy change also adds or removes the column's keep-out entry in the table's ignore
+// list when the record has applied and neither the table's schema nor its draft has the column. A request that
+// changes nothing adds no edit. 403 when the caller may not run schema changes on the table or the table's change
+// review policy does not let the caller's role resolve a schema change; 404 when the table is not of the
+// organization or the record not of the table; 409 when the record has ended; 422 when neither field is sent.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns/{record_id} (the `PatchDatasetDeletedColumn` operationId).
+func (c *Client) PatchDatasetDeletedColumnWithBody(ctx context.Context, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPatchDatasetDeletedColumnRequestWithBody(c.Server, organizationID, datasetID, recordID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PatchDatasetDeletedColumn Patch Dataset Deleted Column
+//
+// Set the reason, the future-files policy, or both, of an active deleted-column record of the table, keeping the
+// values they replace in its `edits` with who edited it and when, and return the record. The policy is what later
+// copies of the table get; a policy change also adds or removes the column's keep-out entry in the table's ignore
+// list when the record has applied and neither the table's schema nor its draft has the column. A request that
+// changes nothing adds no edit. 403 when the caller may not run schema changes on the table or the table's change
+// review policy does not let the caller's role resolve a schema change; 404 when the table is not of the
+// organization or the record not of the table; 409 when the record has ended; 422 when neither field is sent.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns/{record_id} (the `PatchDatasetDeletedColumn` operationId).
+func (c *Client) PatchDatasetDeletedColumn(ctx context.Context, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, body PatchDatasetDeletedColumnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPatchDatasetDeletedColumnRequest(c.Server, organizationID, datasetID, recordID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -53965,7 +56189,14 @@ func (c *Client) RetractDuplicateGroup(ctx context.Context, organizationID opena
 // Free text about the erased rows (comment threads, earlier delete reasons, flagged-issue comments, review
 // comments, rule-ignore and waiver reasons, duplicate-group comments, change-proposal notes) becomes `[erased]`
 // when every row it is about is erased; text also about a row not erased is kept and listed in
-// `kept_shared_free_text`. `reason` is kept: give a request reference, not the person's name.
+// `kept_shared_free_text`. The values the period checks of this table, of a same-period table comparing with its
+// series and of its series' later periods quote from those columns (segment values, record keys, breakdown values
+// and marked message values) become `[erased]` when no row of the table still holds them; a finding's explanation
+// becomes `[erased]` when its segment or every key is, and is otherwise kept and listed in `kept_shared_free_text`
+// when the finding names an erased row or value. SQL statement log entries on the table's database whose
+// statement or error named an erased text value of at least 3 characters that no row of the table still holds
+// become `[erased]` and are listed in `erased_sql_statement_ids`. `reason` is kept: give a request reference, not
+// the person's name.
 //
 // 422 for a blank `reason` or a `row_ids` list that is empty or longer than 1000, 404 for an id with no row, and
 // 409 as listed; nothing changes on one of these errors.
@@ -54006,7 +56237,14 @@ func (c *Client) EraseRowsInDatasetWithBody(ctx context.Context, organizationID 
 // Free text about the erased rows (comment threads, earlier delete reasons, flagged-issue comments, review
 // comments, rule-ignore and waiver reasons, duplicate-group comments, change-proposal notes) becomes `[erased]`
 // when every row it is about is erased; text also about a row not erased is kept and listed in
-// `kept_shared_free_text`. `reason` is kept: give a request reference, not the person's name.
+// `kept_shared_free_text`. The values the period checks of this table, of a same-period table comparing with its
+// series and of its series' later periods quote from those columns (segment values, record keys, breakdown values
+// and marked message values) become `[erased]` when no row of the table still holds them; a finding's explanation
+// becomes `[erased]` when its segment or every key is, and is otherwise kept and listed in `kept_shared_free_text`
+// when the finding names an erased row or value. SQL statement log entries on the table's database whose
+// statement or error named an erased text value of at least 3 characters that no row of the table still holds
+// become `[erased]` and are listed in `erased_sql_statement_ids`. `reason` is kept: give a request reference, not
+// the person's name.
 //
 // 422 for a blank `reason` or a `row_ids` list that is empty or longer than 1000, 404 for an id with no row, and
 // 409 as listed; nothing changes on one of these errors.
@@ -54016,6 +56254,26 @@ func (c *Client) EraseRowsInDatasetWithBody(ctx context.Context, organizationID 
 // Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/erase-rows (the `EraseRowsInDataset` operationId).
 func (c *Client) EraseRowsInDataset(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *EraseRowsInDatasetParams, body EraseRowsInDatasetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEraseRowsInDatasetRequest(c.Server, organizationID, datasetID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatasetIgnoreEntries List Dataset Ignore Entries
+//
+// List the table's ignore entries: its ignored column names, then its ignore words, in list order, then each
+// intake's ignored column names, by intake. Each entry carries who added it, when and why, or null when that is
+// unknown, and `hidden_column` true when it names a column deleted from the table. 404 when the table is not of
+// the organization; 403 for an external user or a user without access to the table.
+//
+// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/ignore-entries (the `ListDatasetIgnoreEntries` operationId).
+func (c *Client) ListDatasetIgnoreEntries(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *ListDatasetIgnoreEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatasetIgnoreEntriesRequest(c.Server, organizationID, datasetID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -54175,13 +56433,22 @@ func (c *Client) GetFieldNotableValues(ctx context.Context, organizationID opena
 // A deleted column requires explicit `is_deleted: false` restoration before
 // another edit or reset. Repeating `is_deleted: true` is accepted.
 //
+// Each column `is_deleted: true` newly deletes needs its `column_deletions`
+// entry (a reason and a `future_files_policy`), kept in a deleted-column
+// record that `is_deleted: false` on the column ends.
+//
 // 409 when `settings_version_id` or `draft_version_id` is sent and does not
 // match, when the dataset's `migration_policy` is `frozen` and the overrides
 // would change the schema, when a confirmed schema change is still on its
-// way to the database, or when `is_deleted: true` names a column a live
-// composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-// `context.dependents` names every composite table to edit first. 422 names
-// the offending field in `loc`.
+// way to the database, when `is_deleted: true` names a column a live
+// composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+// `context.dependents` names every composite table to edit first -- or when
+// `is_deleted: true` names a key column that is not already deleted --
+// `KEY_COLUMN_NOT_DROPPABLE`. 422 names the offending field in `loc`; it is
+// `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a column
+// `is_deleted: true` names that neither the table's schema, its draft nor
+// the stored overrides already delete has no `column_deletions` entry, or
+// when an entry names any other column.
 //
 // Takes any type of body and a specified content type.
 //
@@ -54209,13 +56476,22 @@ func (c *Client) PatchMigrationWithBody(ctx context.Context, organizationID open
 // A deleted column requires explicit `is_deleted: false` restoration before
 // another edit or reset. Repeating `is_deleted: true` is accepted.
 //
+// Each column `is_deleted: true` newly deletes needs its `column_deletions`
+// entry (a reason and a `future_files_policy`), kept in a deleted-column
+// record that `is_deleted: false` on the column ends.
+//
 // 409 when `settings_version_id` or `draft_version_id` is sent and does not
 // match, when the dataset's `migration_policy` is `frozen` and the overrides
 // would change the schema, when a confirmed schema change is still on its
-// way to the database, or when `is_deleted: true` names a column a live
-// composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-// `context.dependents` names every composite table to edit first. 422 names
-// the offending field in `loc`.
+// way to the database, when `is_deleted: true` names a column a live
+// composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+// `context.dependents` names every composite table to edit first -- or when
+// `is_deleted: true` names a key column that is not already deleted --
+// `KEY_COLUMN_NOT_DROPPABLE`. 422 names the offending field in `loc`; it is
+// `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a column
+// `is_deleted: true` names that neither the table's schema, its draft nor
+// the stored overrides already delete has no `column_deletions` entry, or
+// when an entry names any other column.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -54382,6 +56658,24 @@ func (c *Client) GetCleanCellInfoWithBody(ctx context.Context, organizationID op
 // Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/normal-cell-info (the `GetCleanCellInfo` operationId).
 func (c *Client) GetCleanCellInfo(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *GetCleanCellInfoParams, body GetCleanCellInfoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCleanCellInfoRequest(c.Server, organizationID, datasetID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartTablePass2Run Start Table Pass2 Run
+//
+// Queue a pass 2 run of a period table. Refused with 403 for an external user or a caller who may not start an
+// import on the table, and with 409 when the table is in no table series.
+//
+// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/pass2-runs (the `StartTablePass2Run` operationId).
+func (c *Client) StartTablePass2Run(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *StartTablePass2RunParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartTablePass2RunRequest(c.Server, organizationID, datasetID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -57281,6 +59575,48 @@ func (c *Client) GetDestinationDatabaseNames(ctx context.Context, organizationID
 	return c.Client.Do(req)
 }
 
+// RunSQLStatementViewWithBody Run Sql Statement View
+//
+// Run one read statement on the database as the signed-in user, who reads only the rows of the series tables
+// granted to them, and return its columns, its rows as Postgres's text (cut at the row and byte caps) and its
+// statement log id. Leaving the request cancels the statement.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/orgs/{organization_id}/destinations/{destination_id}/databases/{database_name}/sql (the `RunSQLStatementView` operationId).
+func (c *Client) RunSQLStatementViewWithBody(ctx context.Context, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunSQLStatementViewRequestWithBody(c.Server, organizationID, destinationID, databaseName, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunSQLStatementView Run Sql Statement View
+//
+// Run one read statement on the database as the signed-in user, who reads only the rows of the series tables
+// granted to them, and return its columns, its rows as Postgres's text (cut at the row and byte caps) and its
+// statement log id. Leaving the request cancels the statement.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/orgs/{organization_id}/destinations/{destination_id}/databases/{database_name}/sql (the `RunSQLStatementView` operationId).
+func (c *Client) RunSQLStatementView(ctx context.Context, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, body RunSQLStatementViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunSQLStatementViewRequest(c.Server, organizationID, destinationID, databaseName, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // LaunchDryRunJobWithBody Launch Dry Run Job
 //
 // Takes any type of body and a specified content type.
@@ -58181,9 +60517,11 @@ func (c *Client) CreateProblemDomain(ctx context.Context, organizationID openapi
 // organization. A missing one is created. An existing one gets the
 // document's name, and its description, aliases and expected field type
 // when the document gives a non-empty value. The problem domain's listed
-// concepts are linked to it and its other links are kept. A listed concept
-// slug that neither the document nor the organization defines is a 400.
-// Nothing is written when the request fails.
+// concepts are linked to it and its other links are kept. A link added to an
+// existing problem domain enqueues a “domain_changed“ pass 2 run for every
+// table tagged with it and marks its series' analytics views stale. A listed
+// concept slug that neither the document nor the organization defines is a
+// 400. Nothing is written when the request fails.
 //
 // Returns **201** when the problem domain is created and **200** when it is
 // updated.
@@ -58218,9 +60556,11 @@ func (c *Client) SubmitProblemDomainFromFileWithBody(ctx context.Context, organi
 // organization. A missing one is created. An existing one gets the
 // document's name, and its description, aliases and expected field type
 // when the document gives a non-empty value. The problem domain's listed
-// concepts are linked to it and its other links are kept. A listed concept
-// slug that neither the document nor the organization defines is a 400.
-// Nothing is written when the request fails.
+// concepts are linked to it and its other links are kept. A link added to an
+// existing problem domain enqueues a “domain_changed“ pass 2 run for every
+// table tagged with it and marks its series' analytics views stale. A listed
+// concept slug that neither the document nor the organization defines is a
+// 400. Nothing is written when the request fails.
 //
 // Returns **201** when the problem domain is created and **200** when it is
 // updated.
@@ -59893,11 +62233,11 @@ func (c *Client) LaunchRuleRunReplayJob(ctx context.Context, organizationID open
 // The senders' notes waiting for the caller across the organization's files, oldest first.
 //
 // A note is listed when `GET /orgs/{organization_id}/stored-items/{stored_item_id}/walkthrough?answers_of=senders`
-// of one of its files shows it as the `answer` of an open card on which the caller is offered `keep_as_is` or
-// `fix_value`; `item` is that card. Each note is listed once, from the newest file showing it. The files read are
-// those counted toward their intake and table: not phantom, discarded, replaced, a partition slice or an
-// unconfirmed signed-URL upload with no ingestion job. Files the caller has no grant on are left out. An external
-// caller gets 403.
+// of one of its files shows it as the `answer` of an open card with `held_by_change_proposal_id` null and
+// `keep_as_is` or `fix_value` offered to the caller. `item` is that card. Each note is listed once, from the newest
+// file showing it. The files read are those counted toward their intake and table: not phantom, discarded,
+// replaced, a partition slice or an unconfirmed signed-URL upload with no ingestion job. Files the caller has no
+// grant on are left out. An external caller gets 403.
 //
 // Corresponds with GET /api/orgs/{organization_id}/sender-notes-awaiting-review (the `GetSenderNotesAwaitingReview` operationId).
 func (c *Client) GetSenderNotesAwaitingReview(ctx context.Context, organizationID openapi_types.UUID, params *GetSenderNotesAwaitingReviewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -60113,6 +62453,43 @@ func (c *Client) PutMyOrgSlackMember(ctx context.Context, organizationID openapi
 	return c.Client.Do(req)
 }
 
+// ReadSQLCatalogView Read Sql Catalog View
+//
+// Each table series the signed-in user may read through SQL, per destination database: its views, why they
+// cannot be read now if so, the user's period tables with their lock state, and the view columns that read those
+// tables.
+//
+// Corresponds with GET /api/orgs/{organization_id}/sql/catalog (the `ReadSQLCatalogView` operationId).
+func (c *Client) ReadSQLCatalogView(ctx context.Context, organizationID openapi_types.UUID, params *ReadSQLCatalogViewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadSQLCatalogViewRequest(c.Server, organizationID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadSQLStatementsView Read Sql Statements View
+//
+// The organization's statement log, newest first: an admin or ops user reads every statement of the
+// organization, any other user only their own.
+//
+// Corresponds with GET /api/orgs/{organization_id}/sql/statements (the `ReadSQLStatementsView` operationId).
+func (c *Client) ReadSQLStatementsView(ctx context.Context, organizationID openapi_types.UUID, params *ReadSQLStatementsViewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadSQLStatementsViewRequest(c.Server, organizationID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetStoredItems Get Stored Items
 //
 // Get the list of stored items (files). An external user's list leaves out the files of each of its sources in a
@@ -60232,6 +62609,28 @@ func (c *Client) CreateAStoredItemForUploadingTheFile(ctx context.Context, organ
 // Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id} (the `GetOneStoredItem` operationId).
 func (c *Client) GetOneStoredItem(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetOneStoredItemParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOneStoredItemRequest(c.Server, organizationID, storedItemID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetStoredItemChanges Get Stored Item Changes
+//
+// What a file of a keyed-mirror intake changes in the live rows of its period, by key: the keys it adds, removes
+// and changes, and for a changed key each changed cell's old and new value, a cell keeping a person's fix against
+// the file's value marked as a conflict. Once the file has loaded, the record its load stored (kind `load`), with
+// the issues it resolved, kept and added; before that, the preview computed when it was held as replacing the
+// loaded file of its period (kind `preview`). Counts cover every key; each list holds at most `detail_limit`. PII
+// columns are masked for a caller who may not see the table's PII unmasked. An external user reads only the files of the sources granted to them.
+//
+// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/changes (the `GetStoredItemChanges` operationId).
+func (c *Client) GetStoredItemChanges(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetStoredItemChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStoredItemChangesRequest(c.Server, organizationID, storedItemID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -60380,6 +62779,28 @@ func (c *Client) GetDownloadLinkForOriginalStoredItem(ctx context.Context, organ
 	return c.Client.Do(req)
 }
 
+// ListStoredItemDroppedColumns List Stored Item Dropped Columns
+//
+// List the file's columns that were not loaded while they held data, in the file's column order: each column's
+// clean name, header, position and the rows holding a value, and for a user who is not external what dropped it
+// (the ignore entry with who added it, when and why, or the deleted column) and its alerts. `scanned` is false
+// when the file's columns were never counted. An external user reads only the files of the sources granted to
+// them. 404 when the file does not exist or is not of a table of the organization; 403 when the user may not
+// read it.
+//
+// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/dropped-columns (the `ListStoredItemDroppedColumns` operationId).
+func (c *Client) ListStoredItemDroppedColumns(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *ListStoredItemDroppedColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListStoredItemDroppedColumnsRequest(c.Server, organizationID, storedItemID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListStoredItemDroppedLines List Stored Item Dropped Lines
 //
 // List the file's lines that were not loaded because an earlier delete excluded their rows, ordered by row
@@ -60465,7 +62886,8 @@ func (c *Client) GetIssuesReportSend(ctx context.Context, organizationID openapi
 
 // GetStoredItemProgress Get Stored Item Progress
 //
-// The steps of one file's way to its table, what stops it, how it ended and its latest import.
+// The steps of one file's way to its table, what stops it, how it ended, its latest import and, while it waits
+// for its reporting period, why and the caller's next step.
 //
 // Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/progress (the `GetStoredItemProgress` operationId).
 func (c *Client) GetStoredItemProgress(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetStoredItemProgressParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -60658,7 +63080,8 @@ func (c *Client) ListStoredItemSkippedTotalLines(ctx context.Context, organizati
 // The issues of this file for the caller to answer, one card per issue and row.
 //
 // Without `include_decided`, only the open issues are listed. With `include_decided=true`, the issues closed on
-// their row after the caller answered them are listed too (`open` false, no `actions`, `current_values` set).
+// their row after the caller answered them are listed too (`open` false, no `actions`, `current_values` set),
+// including those on a row the answer deleted.
 // Blockers come first, then warnings; `severity` lists one of them only. Within each, cards are ordered
 // by the row's line in the file (rows with no known line last), then row id, then issue id. With
 // `unanswered_only=true`, only open cards the caller has not answered are listed. `total_items` counts the cards
@@ -60674,13 +63097,15 @@ func (c *Client) ListStoredItemSkippedTotalLines(ctx context.Context, organizati
 // `progress.open_warnings` counts the open warnings, listed or not.
 //
 // A card's `answer` is the answerers' latest answer: a change proposal waiting for review, sent back or executing
-// when there is one, else the latest of their other proposals, their note and, on a closed card, a keep or fix
-// that applied without review. Withdrawn and draft proposals are left out; other users' answers never show.
-// `answer.answered_by` is who gave it and `answer.created_at` when; `answer.decided_by` is who approved, rejected
-// or sent back its proposal. A note added beside a proposal waiting for review fills `comment_thread_id`,
-// `note_text` and the agency's `last_reply_text` of the proposal's answer. `answer.state` `closed` means the issue
-// was closed on the row some other way than by the answer. A card whose latest answer is a rejected or failed
-// proposal is not `answered`. `senders` lists the users who gave the cards' answers, across all pages.
+// when there is one, else the latest of their other proposals, their note and, on a closed card, a keep, fix or
+// row delete that applied without review. A row delete answers every card of its row, and any delete of a row of
+// the file from quarantine by an answerer, made without review, counts as one. Withdrawn and draft proposals are
+// left out; other users' answers never show. `answer.answered_by` is who gave it and `answer.created_at` when;
+// `answer.decided_by` is who approved, rejected or sent back its proposal. A note added beside a proposal waiting
+// for review fills `comment_thread_id`, `note_text` and the agency's `last_reply_text` of the proposal's answer.
+// `answer.state` `closed` means the issue was closed on the row some other way than by the answer. A card whose
+// latest answer is a rejected or failed proposal is not `answered`. `senders` lists the users who gave the cards'
+// answers, across all pages.
 //
 // With `answers_of=senders`, `answer.can_change` is false, and `actions` stay the caller's own, so a reviewer can
 // act on an open note's row. To record that the change follows the sender's note, send the note's thread as
@@ -60696,13 +63121,16 @@ func (c *Client) ListStoredItemSkippedTotalLines(ctx context.Context, organizati
 //   - `keep_as_is`: `POST /orgs/{organization_id}/alerts/resolve/{alert_item_id}` with `action` `ignore_rule_for_row`,
 //     `reason` and `ids` = `[row_id]`.
 //   - `fix_value`: the same route with `action` `overwrite_value`, `new_value` and `ids` = `[row_id]`.
+//   - `dont_use_row`, on a blocker of a quarantine row that is not a placeholder: the same route with `action`
+//     `delete_row`, an optional `reason` and `ids` = `[row_id]`. It answers every card of the row: once applied or
+//     approved, the row is deleted from quarantine, which closes each issue no other live row carries.
 //   - `note`: `POST /orgs/{organization_id}/datasets/{dataset_id}/comment-threads` with a target on the row naming
 //     the card's `alert_item_id`; the issue stays open and the card counts as answered.
 //
 // `held_by_change_proposal_id` names the change proposal holding the whole issue or the issue on the card's row:
 // the card's own `answer.change_proposal_id` while that proposal waits for review, is sent back or executes. Any
-// other hold refuses a proposed keep or fix of the row with 409 `CHANGE_PROPOSAL_ACTIVE`. When the hold is the
-// caller's own proposal holding the whole issue with the same action, add the row to its
+// other hold refuses a proposed keep, fix or row delete of the row with 409 `CHANGE_PROPOSAL_ACTIVE`. When the
+// hold is the caller's own proposal holding the whole issue with the same action, add the row to its
 // `payload.ids` with `PATCH /orgs/{organization_id}/change-proposals/{change_proposal_id}` instead. When
 // `answer.can_change` is true on a proposal waiting for review or sent back, replace its payload with the same
 // `PATCH`; after a rejection, give a new answer through `actions`.
@@ -60961,8 +63389,8 @@ func (c *Client) SuggestTableSeries(ctx context.Context, organizationID openapi_
 //
 // List the table series the caller may upload a file into, ordered by name, each with the cloud source to upload
 // it through and, for a source routed by uploader_chooses, the unlocked periods the upload may name as period_key:
-// those with a table the caller may upload to, and those with no table yet that the upload creates. A series
-// routed by uploader_chooses with no such period is left out.
+// those with a table the caller may upload to, and expected periods whose table the upload creates. An internal
+// caller who can create a history period can also see the series with an empty period list.
 //
 // Corresponds with GET /api/orgs/{organization_id}/table-series/uploadable (the `ListUploadableTableSeries` operationId).
 func (c *Client) ListUploadableTableSeries(ctx context.Context, organizationID openapi_types.UUID, params *ListUploadableTableSeriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -60979,8 +63407,9 @@ func (c *Client) ListUploadableTableSeries(ctx context.Context, organizationID o
 
 // DeleteTableSeries Delete Table Series
 //
-// Delete a table series. Refused with 409 while a table belongs to it, while an undeleted data source references
-// it, while a deliverable binding references it, or while it has rule-set approval audit records.
+// Delete a table series and drop its analytics views. Refused with 409 while a table belongs to it, while an
+// undeleted data source references it, while a deliverable binding references it, while it has rule-set approval
+// audit records, or while its analytics views stay busy with another change for five seconds.
 //
 // Corresponds with DELETE /api/orgs/{organization_id}/table-series/{series_id} (the `DeleteTableSeries` operationId).
 func (c *Client) DeleteTableSeries(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, params *DeleteTableSeriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -61173,7 +63602,8 @@ func (c *Client) PreviewTableSeriesDeadlineSchedule(ctx context.Context, organiz
 //
 // Refused with 404 when the table is not an undeleted table of the organization, with 422 when the period key is not
 // in the format of the series frequency, and with 409 when the table already belongs to a series, another table of
-// the series holds the period key, or the table loads as composite and the series has an undeleted data source.
+// the series holds the period key, the table loads as composite and the series has an undeleted data source, or an
+// undeleted table of the series is in another destination or database.
 //
 // Takes any type of body and a specified content type.
 //
@@ -61197,7 +63627,8 @@ func (c *Client) AddTableSeriesMemberWithBody(ctx context.Context, organizationI
 //
 // Refused with 404 when the table is not an undeleted table of the organization, with 422 when the period key is not
 // in the format of the series frequency, and with 409 when the table already belongs to a series, another table of
-// the series holds the period key, or the table loads as composite and the series has an undeleted data source.
+// the series holds the period key, the table loads as composite and the series has an undeleted data source, or an
+// undeleted table of the series is in another destination or database.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -61246,8 +63677,9 @@ func (c *Client) DeleteTableSeriesMember(ctx context.Context, organizationID ope
 // A move or a period_key change is refused with 409 while the period is locked, with 422 when the key is not in the
 // format of the target series' frequency, and with 409 while a non-cancelled deliverable run reads the table or
 // another table of the target series holds the period key. A move is refused with 409 while the table
-// is the template of an undeleted data source of the series or holds a file of one, and when the table loads as
-// composite and the target series has an undeleted data source. Locking or unlocking is refused with 409 while the
+// is the template of an undeleted data source of the series or holds a file of one, when the table loads as
+// composite and the target series has an undeleted data source, and when an undeleted table of the target series is
+// in another destination or database. Locking or unlocking is refused with 409 while the
 // table stays busy with another change for about a second. Unlocking queues a rebuild of each composite writing to
 // the table and the validation of the table's pending rules and pending revalidations. Unlocking a mirror or append table then re-applies its duplicate-group decisions; a failure there leaves
 // the unlock in place.
@@ -61279,8 +63711,9 @@ func (c *Client) PatchTableSeriesMemberWithBody(ctx context.Context, organizatio
 // A move or a period_key change is refused with 409 while the period is locked, with 422 when the key is not in the
 // format of the target series' frequency, and with 409 while a non-cancelled deliverable run reads the table or
 // another table of the target series holds the period key. A move is refused with 409 while the table
-// is the template of an undeleted data source of the series or holds a file of one, and when the table loads as
-// composite and the target series has an undeleted data source. Locking or unlocking is refused with 409 while the
+// is the template of an undeleted data source of the series or holds a file of one, when the table loads as
+// composite and the target series has an undeleted data source, and when an undeleted table of the target series is
+// in another destination or database. Locking or unlocking is refused with 409 while the
 // table stays busy with another change for about a second. Unlocking queues a rebuild of each composite writing to
 // the table and the validation of the table's pending rules and pending revalidations. Unlocking a mirror or append table then re-applies its duplicate-group decisions; a failure there leaves
 // the unlock in place.
@@ -61290,6 +63723,25 @@ func (c *Client) PatchTableSeriesMemberWithBody(ctx context.Context, organizatio
 // Corresponds with PATCH /api/orgs/{organization_id}/table-series/{series_id}/members/{dataset_id} (the `PatchTableSeriesMember` operationId).
 func (c *Client) PatchTableSeriesMember(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, datasetID int, params *PatchTableSeriesMemberParams, body PatchTableSeriesMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPatchTableSeriesMemberRequest(c.Server, organizationID, seriesID, datasetID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSeriesPass2Runs Start Series Pass2 Runs
+//
+// Queue a pass 2 run of each period table of a series that is not deleted, and return those tables in ascending
+// id order. Refused with 403 for an external user or a caller who may not start an import on every table of the
+// series, and with 404 when the organization has no such series.
+//
+// Corresponds with POST /api/orgs/{organization_id}/table-series/{series_id}/pass2-runs (the `StartSeriesPass2Runs` operationId).
+func (c *Client) StartSeriesPass2Runs(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, params *StartSeriesPass2RunsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSeriesPass2RunsRequest(c.Server, organizationID, seriesID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -61814,8 +64266,9 @@ func (c *Client) GetThirdPartyDatasets(ctx context.Context, organizationID opena
 //
 // Modify a third-party dataset (from another organization shared with the user).
 //
-// Uses the same body as “PATCH /orgs/{organization_id}/datasets“, and
-// refuses the same 409s. A “pii_columns“ other than the table's stored list
+// Uses the same body as “PATCH /orgs/{organization_id}/datasets“, refuses
+// the same 409s and “column_deletions“ 422s, and keeps the same
+// deleted-column records. A “pii_columns“ other than the table's stored list
 // is refused with a 403 for every role.
 // A PATCH that changes “migration_policy“ to “apply_asap“ is a 400; one that
 // re-sends the table's stored value is accepted.
@@ -61845,8 +64298,9 @@ func (c *Client) PatchThirdPartyDatasetWithBody(ctx context.Context, organizatio
 //
 // Modify a third-party dataset (from another organization shared with the user).
 //
-// Uses the same body as “PATCH /orgs/{organization_id}/datasets“, and
-// refuses the same 409s. A “pii_columns“ other than the table's stored list
+// Uses the same body as “PATCH /orgs/{organization_id}/datasets“, refuses
+// the same 409s and “column_deletions“ 422s, and keeps the same
+// deleted-column records. A “pii_columns“ other than the table's stored list
 // is refused with a 403 for every role.
 // A PATCH that changes “migration_policy“ to “apply_asap“ is a 400; one that
 // re-sends the table's stored value is accepted.
@@ -67372,6 +69826,135 @@ func NewGetAlertRequest(server string, organizationID openapi_types.UUID, alertI
 	return req, nil
 }
 
+// NewGetOrCreateAlertCommentThreadRequest constructs an http.Request for the GetOrCreateAlertCommentThread method
+func NewGetOrCreateAlertCommentThreadRequest(server string, organizationID openapi_types.UUID, alertItemID int, params *GetOrCreateAlertCommentThreadParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "alert_item_id", alertItemID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/alerts/" + pathParam1 + "/comment-thread"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewExplainAlertRequest calls the generic ExplainAlert builder with application/json body
+func NewExplainAlertRequest(server string, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, body ExplainAlertJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewExplainAlertRequestWithBody(server, organizationID, alertItemID, params, "application/json", bodyReader)
+}
+
+// NewExplainAlertRequestWithBody constructs an http.Request for the ExplainAlert method, with any body, and a specified content type
+func NewExplainAlertRequestWithBody(server string, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "alert_item_id", alertItemID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/alerts/" + pathParam1 + "/explain"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
 // NewGetAlertStatsRequest constructs an http.Request for the GetAlertStats method
 func NewGetAlertStatsRequest(server string, organizationID openapi_types.UUID, alertItemID int, params *GetAlertStatsParams) (*http.Request, error) {
 	var err error
@@ -67972,6 +70555,231 @@ func NewGetOneBackupSettingsModelRequest(server string, organizationID openapi_t
 	if err != nil {
 		return nil, err
 	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewGetBusinessUnitsRequest constructs an http.Request for the GetBusinessUnits method
+func NewGetBusinessUnitsRequest(server string, organizationID openapi_types.UUID, params *GetBusinessUnitsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/business-units"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewCreateBusinessUnitRequest calls the generic CreateBusinessUnit builder with application/json body
+func NewCreateBusinessUnitRequest(server string, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, body CreateBusinessUnitJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateBusinessUnitRequestWithBody(server, organizationID, params, "application/json", bodyReader)
+}
+
+// NewCreateBusinessUnitRequestWithBody constructs an http.Request for the CreateBusinessUnit method, with any body, and a specified content type
+func NewCreateBusinessUnitRequestWithBody(server string, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/business-units"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewRenameBusinessUnitRequest calls the generic RenameBusinessUnit builder with application/json body
+func NewRenameBusinessUnitRequest(server string, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, body RenameBusinessUnitJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenameBusinessUnitRequestWithBody(server, organizationID, businessUnitID, params, "application/json", bodyReader)
+}
+
+// NewRenameBusinessUnitRequestWithBody constructs an http.Request for the RenameBusinessUnit method, with any body, and a specified content type
+func NewRenameBusinessUnitRequestWithBody(server string, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "business_unit_id", businessUnitID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/business-units/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	if params != nil {
 
@@ -80713,6 +83521,169 @@ func NewDeleteRowsInDatasetRequestWithBody(server string, organizationID openapi
 	return req, nil
 }
 
+// NewListDatasetDeletedColumnsRequest constructs an http.Request for the ListDatasetDeletedColumns method
+func NewListDatasetDeletedColumnsRequest(server string, organizationID openapi_types.UUID, datasetID int, params *ListDatasetDeletedColumnsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "dataset_id", datasetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/datasets/" + pathParam1 + "/deleted-columns"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.IncludeEnded != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_ended", *params.IncludeEnded, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewPatchDatasetDeletedColumnRequest calls the generic PatchDatasetDeletedColumn builder with application/json body
+func NewPatchDatasetDeletedColumnRequest(server string, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, body PatchDatasetDeletedColumnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPatchDatasetDeletedColumnRequestWithBody(server, organizationID, datasetID, recordID, params, "application/json", bodyReader)
+}
+
+// NewPatchDatasetDeletedColumnRequestWithBody constructs an http.Request for the PatchDatasetDeletedColumn method, with any body, and a specified content type
+func NewPatchDatasetDeletedColumnRequestWithBody(server string, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "dataset_id", datasetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "record_id", recordID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/datasets/" + pathParam1 + "/deleted-columns/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
 // NewListDeletedRowsViewRequest constructs an http.Request for the ListDeletedRowsView method
 func NewListDeletedRowsViewRequest(server string, organizationID openapi_types.UUID, datasetID int, params *ListDeletedRowsViewParams) (*http.Request, error) {
 	var err error
@@ -82243,6 +85214,64 @@ func NewEraseRowsInDatasetRequestWithBody(server string, organizationID openapi_
 	return req, nil
 }
 
+// NewListDatasetIgnoreEntriesRequest constructs an http.Request for the ListDatasetIgnoreEntries method
+func NewListDatasetIgnoreEntriesRequest(server string, organizationID openapi_types.UUID, datasetID int, params *ListDatasetIgnoreEntriesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "dataset_id", datasetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/datasets/" + pathParam1 + "/ignore-entries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
 // NewGetDatasetJobActivityRequest calls the generic GetDatasetJobActivity builder with application/json body
 func NewGetDatasetJobActivityRequest(server string, organizationID openapi_types.UUID, datasetID int, params *GetDatasetJobActivityParams, body GetDatasetJobActivityJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -82945,6 +85974,64 @@ func NewGetCleanCellInfoRequestWithBody(server string, organizationID openapi_ty
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewStartTablePass2RunRequest constructs an http.Request for the StartTablePass2Run method
+func NewStartTablePass2RunRequest(server string, organizationID openapi_types.UUID, datasetID int, params *StartTablePass2RunParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "dataset_id", datasetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/datasets/" + pathParam1 + "/pass2-runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	if params != nil {
 
@@ -91169,6 +94256,84 @@ func NewGetDestinationDatabaseNamesRequest(server string, organizationID openapi
 	return req, nil
 }
 
+// NewRunSQLStatementViewRequest calls the generic RunSQLStatementView builder with application/json body
+func NewRunSQLStatementViewRequest(server string, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, body RunSQLStatementViewJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRunSQLStatementViewRequestWithBody(server, organizationID, destinationID, databaseName, params, "application/json", bodyReader)
+}
+
+// NewRunSQLStatementViewRequestWithBody constructs an http.Request for the RunSQLStatementView method, with any body, and a specified content type
+func NewRunSQLStatementViewRequestWithBody(server string, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "destination_id", destinationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "database_name", databaseName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/destinations/" + pathParam1 + "/databases/" + pathParam2 + "/sql"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
 // NewLaunchDryRunJobRequest calls the generic LaunchDryRunJob builder with application/json body
 func NewLaunchDryRunJobRequest(server string, organizationID openapi_types.UUID, params *LaunchDryRunJobParams, body LaunchDryRunJobJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -99100,6 +102265,195 @@ func NewPutMyOrgSlackMemberRequestWithBody(server string, organizationID openapi
 	return req, nil
 }
 
+// NewReadSQLCatalogViewRequest constructs an http.Request for the ReadSQLCatalogView method
+func NewReadSQLCatalogViewRequest(server string, organizationID openapi_types.UUID, params *ReadSQLCatalogViewParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/sql/catalog"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewReadSQLStatementsViewRequest constructs an http.Request for the ReadSQLStatementsView method
+func NewReadSQLStatementsViewRequest(server string, organizationID openapi_types.UUID, params *ReadSQLStatementsViewParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/sql/statements"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DestinationID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "destination_id", *params.DestinationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DatabaseName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "database_name", *params.DatabaseName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AnswerID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "answer_id", *params.AnswerID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.UserID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "user_id", *params.UserID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BeforeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before_id", *params.BeforeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
 // NewGetStoredItemsRequest constructs an http.Request for the GetStoredItems method
 func NewGetStoredItemsRequest(server string, organizationID openapi_types.UUID, params *GetStoredItemsParams) (*http.Request, error) {
 	var err error
@@ -99547,6 +102901,64 @@ func NewGetOneStoredItemRequest(server string, organizationID openapi_types.UUID
 	return req, nil
 }
 
+// NewGetStoredItemChangesRequest constructs an http.Request for the GetStoredItemChanges method
+func NewGetStoredItemChangesRequest(server string, organizationID openapi_types.UUID, storedItemID int, params *GetStoredItemChangesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "stored_item_id", storedItemID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/stored-items/" + pathParam1 + "/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
 // NewListStoredItemCorrectedLinesRequest constructs an http.Request for the ListStoredItemCorrectedLines method
 func NewListStoredItemCorrectedLinesRequest(server string, organizationID openapi_types.UUID, storedItemID int, params *ListStoredItemCorrectedLinesParams) (*http.Request, error) {
 	var err error
@@ -99843,6 +103255,103 @@ func NewGetDownloadLinkForOriginalStoredItemRequest(server string, organizationI
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewListStoredItemDroppedColumnsRequest constructs an http.Request for the ListStoredItemDroppedColumns method
+func NewListStoredItemDroppedColumnsRequest(server string, organizationID openapi_types.UUID, storedItemID int, params *ListStoredItemDroppedColumnsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "stored_item_id", storedItemID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/stored-items/" + pathParam1 + "/dropped-columns"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -101970,6 +105479,64 @@ func NewPatchTableSeriesMemberRequestWithBody(server string, organizationID open
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.OauthSession != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "oauth_session", *params.OauthSession, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "oauth_session",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewStartSeriesPass2RunsRequest constructs an http.Request for the StartSeriesPass2Runs method
+func NewStartSeriesPass2RunsRequest(server string, organizationID openapi_types.UUID, seriesID openapi_types.UUID, params *StartSeriesPass2RunsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "series_id", seriesID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/orgs/" + pathParam0 + "/table-series/" + pathParam1 + "/pass2-runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	if params != nil {
 
@@ -110378,6 +113945,36 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/orgs/{organization_id}/alerts/{alert_item_id} (the `GetAlert` operationId).
 	GetAlertWithResponse(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *GetAlertParams, reqEditors ...RequestEditorFn) (*GetAlertResponse, error)
 
+	// GetOrCreateAlertCommentThreadWithResponse Get Or Create Alert Comment Thread
+	//
+	// Get the notes thread of a column finding, created on first use. Read and write it through the comment thread
+	// routes of its `dataset_id`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/comment-thread (the `GetOrCreateAlertCommentThread` operationId).
+	GetOrCreateAlertCommentThreadWithResponse(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *GetOrCreateAlertCommentThreadParams, reqEditors ...RequestEditorFn) (*GetOrCreateAlertCommentThreadResponse, error)
+
+	// ExplainAlertWithBodyWithResponse Explain Alert
+	//
+	// Explain an open column finding as the caller with `text`, on its stored values of pass 2 run `run_job_id`. The
+	// finding moves to explained, and both totals of those values are kept under the returned `explanation_id`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/explain (the `ExplainAlert` operationId).
+	ExplainAlertWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExplainAlertResponse, error)
+
+	// ExplainAlertWithResponse Explain Alert
+	//
+	// Explain an open column finding as the caller with `text`, on its stored values of pass 2 run `run_job_id`. The
+	// finding moves to explained, and both totals of those values are kept under the returned `explanation_id`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/explain (the `ExplainAlert` operationId).
+	ExplainAlertWithResponse(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, body ExplainAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*ExplainAlertResponse, error)
+
 	// GetAlertStatsWithResponse Get Alert Stats
 	//
 	// Count the live rows one issue affects: quarantined rows for a blocker, quarantined and clean rows for a
@@ -110488,6 +114085,71 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/orgs/{organization_id}/backup-settings/{backup_settings_model_id} (the `GetOneBackupSettingsModel` operationId).
 	GetOneBackupSettingsModelWithResponse(ctx context.Context, organizationID openapi_types.UUID, backupSettingsModelID int, params *GetOneBackupSettingsModelParams, reqEditors ...RequestEditorFn) (*GetOneBackupSettingsModelResponse, error)
 
+	// GetBusinessUnitsWithResponse Get Business Units
+	//
+	// List the organization's business units, ordered by code. An external user is refused (403).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/business-units (the `GetBusinessUnits` operationId).
+	GetBusinessUnitsWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *GetBusinessUnitsParams, reqEditors ...RequestEditorFn) (*GetBusinessUnitsResponse, error)
+
+	// CreateBusinessUnitWithBodyWithResponse Create Business Unit
+	//
+	// Create a business unit in the organization.
+	//
+	// The name and the code are stored without surrounding whitespace; one that
+	// is then empty is refused (422). The code must be unused in the
+	// organization (409) and never changes afterwards. An external user is
+	// refused (403).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/business-units (the `CreateBusinessUnit` operationId).
+	CreateBusinessUnitWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBusinessUnitResponse, error)
+
+	// CreateBusinessUnitWithResponse Create Business Unit
+	//
+	// Create a business unit in the organization.
+	//
+	// The name and the code are stored without surrounding whitespace; one that
+	// is then empty is refused (422). The code must be unused in the
+	// organization (409) and never changes afterwards. An external user is
+	// refused (403).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/business-units (the `CreateBusinessUnit` operationId).
+	CreateBusinessUnitWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, body CreateBusinessUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBusinessUnitResponse, error)
+
+	// RenameBusinessUnitWithBodyWithResponse Rename Business Unit
+	//
+	// Rename one of the organization's business units.
+	//
+	// The name is stored without surrounding whitespace; one that is then empty
+	// is refused (422). The code does not change; a ``code`` in the body is
+	// ignored. An id that is not a business unit of the organization is refused
+	// (404). An external user is refused (403).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/orgs/{organization_id}/business-units/{business_unit_id} (the `RenameBusinessUnit` operationId).
+	RenameBusinessUnitWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameBusinessUnitResponse, error)
+
+	// RenameBusinessUnitWithResponse Rename Business Unit
+	//
+	// Rename one of the organization's business units.
+	//
+	// The name is stored without surrounding whitespace; one that is then empty
+	// is refused (422). The code does not change; a ``code`` in the body is
+	// ignored. An id that is not a business unit of the organization is refused
+	// (404). An external user is refused (403).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/orgs/{organization_id}/business-units/{business_unit_id} (the `RenameBusinessUnit` operationId).
+	RenameBusinessUnitWithResponse(ctx context.Context, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, body RenameBusinessUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameBusinessUnitResponse, error)
+
 	// ListChangeProposalsWithResponse List Change Proposals
 	//
 	// The proposals on tables the caller sees (an `external` user: on its granted data sources), newest first.
@@ -110505,7 +114167,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Propose a change to an issue: a draft, or a proposal pending review that holds its issues when `submit`.
 	//
-	// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value` or (on a warning)
+	// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value`, `delete_row` or (on a warning)
 	// `overwrite_rule_outputs` and that names `ids` holds only those rows of the target issue, so other rows of the
 	// issue can take their own proposals. The caller must be allowed to propose every policy key of the payload. A
 	// submitted proposal is refused with 409 `CHANGE_PROPOSAL_ACTIVE` when another active proposal holds one of its
@@ -110521,7 +114183,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Propose a change to an issue: a draft, or a proposal pending review that holds its issues when `submit`.
 	//
-	// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value` or (on a warning)
+	// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value`, `delete_row` or (on a warning)
 	// `overwrite_rule_outputs` and that names `ids` holds only those rows of the target issue, so other rows of the
 	// issue can take their own proposals. The caller must be allowed to propose every policy key of the payload. A
 	// submitted proposal is refused with 409 `CHANGE_PROPOSAL_ACTIVE` when another active proposal holds one of its
@@ -111285,8 +114947,9 @@ type ClientWithResponsesInterface interface {
 	// DeleteConceptWithResponse Delete Concept
 	//
 	// Delete one of the organization's concepts. Refused with 403 for a built-in
-	// concept, and with 409 while a problem domain, report measure, column of an
-	// active or disabled dataset, or rule revision field references it.
+	// concept, and with 409 while a problem domain, report measure, report grouping
+	// dimension, column of an active or disabled dataset, or rule revision field
+	// references it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -111650,12 +115313,17 @@ type ClientWithResponsesInterface interface {
 	// ``table_series_id``, the table of ``settings_model_id`` is not in that
 	// series or an undeleted table of that series loads as composite, 422 when a
 	// period key is not in the series frequency's format, and 403 unless the caller may
-	// edit every undeleted table of the organization in that series. An active
+	// edit every undeleted table of the organization in that series. Answers 404
+	// when ``business_unit_id`` names no business unit of the organization. An active
 	// new source queues the validation of the pending rules and pending
 	// revalidations of the tables it feeds. An active new series source with no
 	// ``start_period_key`` gets the key of the first period whose broker due
 	// date is the organization's date or later; 400 when that period is after its
-	// ``end_period_key``.
+	// ``end_period_key``. A new source with a ``business_unit_id`` marks the
+	// analytics views of each series it feeds stale. Each entry of
+	// ``ignore_column_names_override`` and ``ignore_column_ids`` gets an
+	// ``ignore_entry_provenance`` key naming the caller and the time, with origin
+	// ``intake_edit``.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -111675,12 +115343,17 @@ type ClientWithResponsesInterface interface {
 	// ``table_series_id``, the table of ``settings_model_id`` is not in that
 	// series or an undeleted table of that series loads as composite, 422 when a
 	// period key is not in the series frequency's format, and 403 unless the caller may
-	// edit every undeleted table of the organization in that series. An active
+	// edit every undeleted table of the organization in that series. Answers 404
+	// when ``business_unit_id`` names no business unit of the organization. An active
 	// new source queues the validation of the pending rules and pending
 	// revalidations of the tables it feeds. An active new series source with no
 	// ``start_period_key`` gets the key of the first period whose broker due
 	// date is the organization's date or later; 400 when that period is after its
-	// ``end_period_key``.
+	// ``end_period_key``. A new source with a ``business_unit_id`` marks the
+	// analytics views of each series it feeds stale. Each entry of
+	// ``ignore_column_names_override`` and ``ignore_column_ids`` gets an
+	// ``ignore_entry_provenance`` key naming the caller and the time, with origin
+	// ``intake_edit``.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -111820,8 +115493,9 @@ type ClientWithResponsesInterface interface {
 	// Answers 400 when the request changes ``table_series_id`` or leaves invalid
 	// routing fields, an end period before the start period, or period keys on a
 	// source outside a table series, and 422 when a period key is not in the
-	// series frequency's format. External users may submit only parsing settings,
-	// schedule, id and version_id; other fields answer 403. Changing
+	// series frequency's format. Answers 404 when ``business_unit_id`` names no
+	// business unit of the organization. External users may submit only parsing
+	// settings, schedule, id and version_id; other fields answer 403. Changing
 	// ``preload_row_drop_share`` or ``preload_key_drop_share`` answers 403 for
 	// every role but ops. A field the table's change review policy governs
 	// answers 403 when the policy does not let the caller's role resolve it, and
@@ -111836,6 +115510,11 @@ type ClientWithResponsesInterface interface {
 	// draft migration or has never migrated and has stored items, the table is
 	// queued for profiling.
 	//
+	// Each entry the update adds to ``ignore_column_names_override`` or
+	// ``ignore_column_ids`` gets an ``ignore_entry_provenance`` key naming the
+	// caller and the time, with origin ``intake_edit``; the key of each entry it
+	// removes is dropped.
+	//
 	// When the update changes the value of ``csv_delimiter``, ``csv_quotechar``
 	// or ``csv_escapechar``, where clearing a value to null is a change and an
 	// empty string equals null, the source's unresolved ``cant_sniff_header``
@@ -111848,6 +115527,9 @@ type ClientWithResponsesInterface interface {
 	// series source with no ``start_period_key`` gets the key of the first
 	// period whose broker due date is the organization's date or later; 400 when
 	// that period is after its ``end_period_key``.
+	//
+	// When the update changes ``business_unit_id``, the analytics views of each
+	// series the source feeds are marked stale.
 	//
 	// Example request:
 	//
@@ -111877,8 +115559,9 @@ type ClientWithResponsesInterface interface {
 	// Answers 400 when the request changes ``table_series_id`` or leaves invalid
 	// routing fields, an end period before the start period, or period keys on a
 	// source outside a table series, and 422 when a period key is not in the
-	// series frequency's format. External users may submit only parsing settings,
-	// schedule, id and version_id; other fields answer 403. Changing
+	// series frequency's format. Answers 404 when ``business_unit_id`` names no
+	// business unit of the organization. External users may submit only parsing
+	// settings, schedule, id and version_id; other fields answer 403. Changing
 	// ``preload_row_drop_share`` or ``preload_key_drop_share`` answers 403 for
 	// every role but ops. A field the table's change review policy governs
 	// answers 403 when the policy does not let the caller's role resolve it, and
@@ -111893,6 +115576,11 @@ type ClientWithResponsesInterface interface {
 	// draft migration or has never migrated and has stored items, the table is
 	// queued for profiling.
 	//
+	// Each entry the update adds to ``ignore_column_names_override`` or
+	// ``ignore_column_ids`` gets an ``ignore_entry_provenance`` key naming the
+	// caller and the time, with origin ``intake_edit``; the key of each entry it
+	// removes is dropped.
+	//
 	// When the update changes the value of ``csv_delimiter``, ``csv_quotechar``
 	// or ``csv_escapechar``, where clearing a value to null is a change and an
 	// empty string equals null, the source's unresolved ``cant_sniff_header``
@@ -111905,6 +115593,9 @@ type ClientWithResponsesInterface interface {
 	// series source with no ``start_period_key`` gets the key of the first
 	// period whose broker due date is the organization's date or later; 400 when
 	// that period is after its ``end_period_key``.
+	//
+	// When the update changes ``business_unit_id``, the analytics views of each
+	// series the source feeds are marked stale.
 	//
 	// Example request:
 	//
@@ -111944,11 +115635,15 @@ type ClientWithResponsesInterface interface {
 	// caller needs a grant in the organization on an undeleted table of its series
 	// or read access to its table), may edit the table of ``settings_model_id``
 	// and, with ``table_series_id``, every undeleted table of the organization in
-	// that series. An active copy queues the validation of the pending rules and
+	// that series. Answers 404 when ``business_unit_id`` names no business unit of
+	// the organization. An active copy queues the validation of the pending rules and
 	// pending revalidations of the tables it feeds, and an active series copy with
 	// no ``start_period_key`` gets the key of the first period whose broker due
 	// date is the organization's date or later; 400 when that period is after its
-	// ``end_period_key``.
+	// ``end_period_key``. An entry of the copy's ``ignore_column_names_override``
+	// or ``ignore_column_ids`` that the source lists there keeps the source's
+	// ``ignore_entry_provenance`` key; any other entry gets a key naming the
+	// caller and the time, with origin ``intake_edit``.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -111980,11 +115675,15 @@ type ClientWithResponsesInterface interface {
 	// caller needs a grant in the organization on an undeleted table of its series
 	// or read access to its table), may edit the table of ``settings_model_id``
 	// and, with ``table_series_id``, every undeleted table of the organization in
-	// that series. An active copy queues the validation of the pending rules and
+	// that series. Answers 404 when ``business_unit_id`` names no business unit of
+	// the organization. An active copy queues the validation of the pending rules and
 	// pending revalidations of the tables it feeds, and an active series copy with
 	// no ``start_period_key`` gets the key of the first period whose broker due
 	// date is the organization's date or later; 400 when that period is after its
-	// ``end_period_key``.
+	// ``end_period_key``. An entry of the copy's ``ignore_column_names_override``
+	// or ``ignore_column_ids`` that the source lists there keeps the source's
+	// ``ignore_entry_provenance`` key; any other entry gets a key naming the
+	// caller and the time, with origin ``intake_edit``.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -112416,10 +116115,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// 409 when the sent `version_id` is stale, when
 	// `settings_model.schema_overrides` sets `is_deleted: true` on a column a
-	// live composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-	// `context.dependents` names every composite table to edit first -- and
-	// `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a table of
-	// a series.
+	// live composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+	// `context.dependents` names every composite table to edit first --
+	// `KEY_COLUMN_NOT_DROPPABLE` when it sets `is_deleted: true` on a column
+	// that is not deleted and is a key column of the table as the request leaves
+	// it, and `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a
+	// table of a series.
+	//
+	// 422 `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a
+	// column `settings_model.schema_overrides` sets `is_deleted: true` on, and
+	// neither the stored overrides nor the table's schema already delete, has no
+	// `column_deletions` entry, or when an entry names a column the request does
+	// not newly delete. Each entry is kept in the column's deleted-column record,
+	// which a later `settings_model.schema_overrides` that no longer deletes the
+	// column ends.
 	//
 	// 403 when `pii_columns` drops an entry of the table's stored list and the
 	// caller is not an organization admin or ops.
@@ -112466,10 +116175,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// 409 when the sent `version_id` is stale, when
 	// `settings_model.schema_overrides` sets `is_deleted: true` on a column a
-	// live composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-	// `context.dependents` names every composite table to edit first -- and
-	// `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a table of
-	// a series.
+	// live composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+	// `context.dependents` names every composite table to edit first --
+	// `KEY_COLUMN_NOT_DROPPABLE` when it sets `is_deleted: true` on a column
+	// that is not deleted and is a key column of the table as the request leaves
+	// it, and `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a
+	// table of a series.
+	//
+	// 422 `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a
+	// column `settings_model.schema_overrides` sets `is_deleted: true` on, and
+	// neither the stored overrides nor the table's schema already delete, has no
+	// `column_deletions` entry, or when an entry names a column the request does
+	// not newly delete. Each entry is kept in the column's deleted-column record,
+	// which a later `settings_model.schema_overrides` that no longer deletes the
+	// column ends.
 	//
 	// 403 when `pii_columns` drops an entry of the table's stored list and the
 	// caller is not an organization admin or ops.
@@ -113229,8 +116948,8 @@ type ClientWithResponsesInterface interface {
 
 	// GetADataSourceCopyForDatasetWithResponse Get A Data Source Copy For Dataset
 	//
-	// Return a copy template with empty secrets, URL, table series, routing and intake periods, and original-held
-	// field names.
+	// Return a copy template with empty secrets, URL, table series, routing, intake periods and business unit, and
+	// original-held field names.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -113578,6 +117297,47 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/delete-rows (the `DeleteRowsInDataset` operationId).
 	DeleteRowsInDatasetWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *DeleteRowsInDatasetParams, body DeleteRowsInDatasetJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteRowsInDatasetResponse, error)
 
+	// ListDatasetDeletedColumnsWithResponse List Dataset Deleted Columns
+	//
+	// List the table's deleted-column records by column name, then by when each was decided: the active ones, and the
+	// ended ones too with `include_ended`. 404 when the table is not of the organization; 403 for an external user or
+	// a user without access to the table.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns (the `ListDatasetDeletedColumns` operationId).
+	ListDatasetDeletedColumnsWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *ListDatasetDeletedColumnsParams, reqEditors ...RequestEditorFn) (*ListDatasetDeletedColumnsResponse, error)
+
+	// PatchDatasetDeletedColumnWithBodyWithResponse Patch Dataset Deleted Column
+	//
+	// Set the reason, the future-files policy, or both, of an active deleted-column record of the table, keeping the
+	// values they replace in its `edits` with who edited it and when, and return the record. The policy is what later
+	// copies of the table get; a policy change also adds or removes the column's keep-out entry in the table's ignore
+	// list when the record has applied and neither the table's schema nor its draft has the column. A request that
+	// changes nothing adds no edit. 403 when the caller may not run schema changes on the table or the table's change
+	// review policy does not let the caller's role resolve a schema change; 404 when the table is not of the
+	// organization or the record not of the table; 409 when the record has ended; 422 when neither field is sent.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns/{record_id} (the `PatchDatasetDeletedColumn` operationId).
+	PatchDatasetDeletedColumnWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PatchDatasetDeletedColumnResponse, error)
+
+	// PatchDatasetDeletedColumnWithResponse Patch Dataset Deleted Column
+	//
+	// Set the reason, the future-files policy, or both, of an active deleted-column record of the table, keeping the
+	// values they replace in its `edits` with who edited it and when, and return the record. The policy is what later
+	// copies of the table get; a policy change also adds or removes the column's keep-out entry in the table's ignore
+	// list when the record has applied and neither the table's schema nor its draft has the column. A request that
+	// changes nothing adds no edit. 403 when the caller may not run schema changes on the table or the table's change
+	// review policy does not let the caller's role resolve a schema change; 404 when the table is not of the
+	// organization or the record not of the table; 409 when the record has ended; 422 when neither field is sent.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns/{record_id} (the `PatchDatasetDeletedColumn` operationId).
+	PatchDatasetDeletedColumnWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, body PatchDatasetDeletedColumnJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchDatasetDeletedColumnResponse, error)
+
 	// ListDeletedRowsViewWithResponse List Deleted Rows View
 	//
 	// List the table's deleted rows, newest delete first: each row's source, the files and line numbers it came
@@ -113868,7 +117628,14 @@ type ClientWithResponsesInterface interface {
 	// Free text about the erased rows (comment threads, earlier delete reasons, flagged-issue comments, review
 	// comments, rule-ignore and waiver reasons, duplicate-group comments, change-proposal notes) becomes `[erased]`
 	// when every row it is about is erased; text also about a row not erased is kept and listed in
-	// `kept_shared_free_text`. `reason` is kept: give a request reference, not the person's name.
+	// `kept_shared_free_text`. The values the period checks of this table, of a same-period table comparing with its
+	// series and of its series' later periods quote from those columns (segment values, record keys, breakdown values
+	// and marked message values) become `[erased]` when no row of the table still holds them; a finding's explanation
+	// becomes `[erased]` when its segment or every key is, and is otherwise kept and listed in `kept_shared_free_text`
+	// when the finding names an erased row or value. SQL statement log entries on the table's database whose
+	// statement or error named an erased text value of at least 3 characters that no row of the table still holds
+	// become `[erased]` and are listed in `erased_sql_statement_ids`. `reason` is kept: give a request reference, not
+	// the person's name.
 	//
 	// 422 for a blank `reason` or a `row_ids` list that is empty or longer than 1000, 404 for an id with no row, and
 	// 409 as listed; nothing changes on one of these errors.
@@ -113899,7 +117666,14 @@ type ClientWithResponsesInterface interface {
 	// Free text about the erased rows (comment threads, earlier delete reasons, flagged-issue comments, review
 	// comments, rule-ignore and waiver reasons, duplicate-group comments, change-proposal notes) becomes `[erased]`
 	// when every row it is about is erased; text also about a row not erased is kept and listed in
-	// `kept_shared_free_text`. `reason` is kept: give a request reference, not the person's name.
+	// `kept_shared_free_text`. The values the period checks of this table, of a same-period table comparing with its
+	// series and of its series' later periods quote from those columns (segment values, record keys, breakdown values
+	// and marked message values) become `[erased]` when no row of the table still holds them; a finding's explanation
+	// becomes `[erased]` when its segment or every key is, and is otherwise kept and listed in `kept_shared_free_text`
+	// when the finding names an erased row or value. SQL statement log entries on the table's database whose
+	// statement or error named an erased text value of at least 3 characters that no row of the table still holds
+	// become `[erased]` and are listed in `erased_sql_statement_ids`. `reason` is kept: give a request reference, not
+	// the person's name.
 	//
 	// 422 for a blank `reason` or a `row_ids` list that is empty or longer than 1000, 404 for an id with no row, and
 	// 409 as listed; nothing changes on one of these errors.
@@ -113908,6 +117682,18 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/erase-rows (the `EraseRowsInDataset` operationId).
 	EraseRowsInDatasetWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *EraseRowsInDatasetParams, body EraseRowsInDatasetJSONRequestBody, reqEditors ...RequestEditorFn) (*EraseRowsInDatasetResponse, error)
+
+	// ListDatasetIgnoreEntriesWithResponse List Dataset Ignore Entries
+	//
+	// List the table's ignore entries: its ignored column names, then its ignore words, in list order, then each
+	// intake's ignored column names, by intake. Each entry carries who added it, when and why, or null when that is
+	// unknown, and `hidden_column` true when it names a column deleted from the table. 404 when the table is not of
+	// the organization; 403 for an external user or a user without access to the table.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/ignore-entries (the `ListDatasetIgnoreEntries` operationId).
+	ListDatasetIgnoreEntriesWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *ListDatasetIgnoreEntriesParams, reqEditors ...RequestEditorFn) (*ListDatasetIgnoreEntriesResponse, error)
 
 	// GetDatasetJobActivityWithBodyWithResponse Get Dataset Job Activity
 	//
@@ -113998,13 +117784,22 @@ type ClientWithResponsesInterface interface {
 	// A deleted column requires explicit `is_deleted: false` restoration before
 	// another edit or reset. Repeating `is_deleted: true` is accepted.
 	//
+	// Each column `is_deleted: true` newly deletes needs its `column_deletions`
+	// entry (a reason and a `future_files_policy`), kept in a deleted-column
+	// record that `is_deleted: false` on the column ends.
+	//
 	// 409 when `settings_version_id` or `draft_version_id` is sent and does not
 	// match, when the dataset's `migration_policy` is `frozen` and the overrides
 	// would change the schema, when a confirmed schema change is still on its
-	// way to the database, or when `is_deleted: true` names a column a live
-	// composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-	// `context.dependents` names every composite table to edit first. 422 names
-	// the offending field in `loc`.
+	// way to the database, when `is_deleted: true` names a column a live
+	// composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+	// `context.dependents` names every composite table to edit first -- or when
+	// `is_deleted: true` names a key column that is not already deleted --
+	// `KEY_COLUMN_NOT_DROPPABLE`. 422 names the offending field in `loc`; it is
+	// `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a column
+	// `is_deleted: true` names that neither the table's schema, its draft nor
+	// the stored overrides already delete has no `column_deletions` entry, or
+	// when an entry names any other column.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -114022,13 +117817,22 @@ type ClientWithResponsesInterface interface {
 	// A deleted column requires explicit `is_deleted: false` restoration before
 	// another edit or reset. Repeating `is_deleted: true` is accepted.
 	//
+	// Each column `is_deleted: true` newly deletes needs its `column_deletions`
+	// entry (a reason and a `future_files_policy`), kept in a deleted-column
+	// record that `is_deleted: false` on the column ends.
+	//
 	// 409 when `settings_version_id` or `draft_version_id` is sent and does not
 	// match, when the dataset's `migration_policy` is `frozen` and the overrides
 	// would change the schema, when a confirmed schema change is still on its
-	// way to the database, or when `is_deleted: true` names a column a live
-	// composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-	// `context.dependents` names every composite table to edit first. 422 names
-	// the offending field in `loc`.
+	// way to the database, when `is_deleted: true` names a column a live
+	// composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+	// `context.dependents` names every composite table to edit first -- or when
+	// `is_deleted: true` names a key column that is not already deleted --
+	// `KEY_COLUMN_NOT_DROPPABLE`. 422 names the offending field in `loc`; it is
+	// `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a column
+	// `is_deleted: true` names that neither the table's schema, its draft nor
+	// the stored overrides already delete has no `column_deletions` entry, or
+	// when an entry names any other column.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -114114,6 +117918,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/normal-cell-info (the `GetCleanCellInfo` operationId).
 	GetCleanCellInfoWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *GetCleanCellInfoParams, body GetCleanCellInfoJSONRequestBody, reqEditors ...RequestEditorFn) (*GetCleanCellInfoResponse, error)
+
+	// StartTablePass2RunWithResponse Start Table Pass2 Run
+	//
+	// Queue a pass 2 run of a period table. Refused with 403 for an external user or a caller who may not start an
+	// import on the table, and with 409 when the table is in no table series.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/pass2-runs (the `StartTablePass2Run` operationId).
+	StartTablePass2RunWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *StartTablePass2RunParams, reqEditors ...RequestEditorFn) (*StartTablePass2RunResponse, error)
 
 	// ListPiiAccessRequestsViewWithResponse List Pii Access Requests View
 	//
@@ -115612,6 +119426,28 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/orgs/{organization_id}/destinations/{destination_id}/database-names (the `GetDestinationDatabaseNames` operationId).
 	GetDestinationDatabaseNamesWithResponse(ctx context.Context, organizationID openapi_types.UUID, destinationID int, params *GetDestinationDatabaseNamesParams, reqEditors ...RequestEditorFn) (*GetDestinationDatabaseNamesResponse, error)
 
+	// RunSQLStatementViewWithBodyWithResponse Run Sql Statement View
+	//
+	// Run one read statement on the database as the signed-in user, who reads only the rows of the series tables
+	// granted to them, and return its columns, its rows as Postgres's text (cut at the row and byte caps) and its
+	// statement log id. Leaving the request cancels the statement.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/destinations/{destination_id}/databases/{database_name}/sql (the `RunSQLStatementView` operationId).
+	RunSQLStatementViewWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RunSQLStatementViewResponse, error)
+
+	// RunSQLStatementViewWithResponse Run Sql Statement View
+	//
+	// Run one read statement on the database as the signed-in user, who reads only the rows of the series tables
+	// granted to them, and return its columns, its rows as Postgres's text (cut at the row and byte caps) and its
+	// statement log id. Leaving the request cancels the statement.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/destinations/{destination_id}/databases/{database_name}/sql (the `RunSQLStatementView` operationId).
+	RunSQLStatementViewWithResponse(ctx context.Context, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, body RunSQLStatementViewJSONRequestBody, reqEditors ...RequestEditorFn) (*RunSQLStatementViewResponse, error)
+
 	// LaunchDryRunJobWithBodyWithResponse Launch Dry Run Job
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -116083,9 +119919,11 @@ type ClientWithResponsesInterface interface {
 	// organization. A missing one is created. An existing one gets the
 	// document's name, and its description, aliases and expected field type
 	// when the document gives a non-empty value. The problem domain's listed
-	// concepts are linked to it and its other links are kept. A listed concept
-	// slug that neither the document nor the organization defines is a 400.
-	// Nothing is written when the request fails.
+	// concepts are linked to it and its other links are kept. A link added to an
+	// existing problem domain enqueues a ``domain_changed`` pass 2 run for every
+	// table tagged with it and marks its series' analytics views stale. A listed
+	// concept slug that neither the document nor the organization defines is a
+	// 400. Nothing is written when the request fails.
 	//
 	// Returns **201** when the problem domain is created and **200** when it is
 	// updated.
@@ -116110,9 +119948,11 @@ type ClientWithResponsesInterface interface {
 	// organization. A missing one is created. An existing one gets the
 	// document's name, and its description, aliases and expected field type
 	// when the document gives a non-empty value. The problem domain's listed
-	// concepts are linked to it and its other links are kept. A listed concept
-	// slug that neither the document nor the organization defines is a 400.
-	// Nothing is written when the request fails.
+	// concepts are linked to it and its other links are kept. A link added to an
+	// existing problem domain enqueues a ``domain_changed`` pass 2 run for every
+	// table tagged with it and marks its series' analytics views stale. A listed
+	// concept slug that neither the document nor the organization defines is a
+	// 400. Nothing is written when the request fails.
 	//
 	// Returns **201** when the problem domain is created and **200** when it is
 	// updated.
@@ -117031,11 +120871,11 @@ type ClientWithResponsesInterface interface {
 	// The senders' notes waiting for the caller across the organization's files, oldest first.
 	//
 	// A note is listed when `GET /orgs/{organization_id}/stored-items/{stored_item_id}/walkthrough?answers_of=senders`
-	// of one of its files shows it as the `answer` of an open card on which the caller is offered `keep_as_is` or
-	// `fix_value`; `item` is that card. Each note is listed once, from the newest file showing it. The files read are
-	// those counted toward their intake and table: not phantom, discarded, replaced, a partition slice or an
-	// unconfirmed signed-URL upload with no ingestion job. Files the caller has no grant on are left out. An external
-	// caller gets 403.
+	// of one of its files shows it as the `answer` of an open card with `held_by_change_proposal_id` null and
+	// `keep_as_is` or `fix_value` offered to the caller. `item` is that card. Each note is listed once, from the newest
+	// file showing it. The files read are those counted toward their intake and table: not phantom, discarded,
+	// replaced, a partition slice or an unconfirmed signed-URL upload with no ingestion job. Files the caller has no
+	// grant on are left out. An external caller gets 403.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -117143,6 +120983,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/orgs/{organization_id}/slack/me (the `PutMyOrgSlackMember` operationId).
 	PutMyOrgSlackMemberWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *PutMyOrgSlackMemberParams, body PutMyOrgSlackMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyOrgSlackMemberResponse, error)
 
+	// ReadSQLCatalogViewWithResponse Read Sql Catalog View
+	//
+	// Each table series the signed-in user may read through SQL, per destination database: its views, why they
+	// cannot be read now if so, the user's period tables with their lock state, and the view columns that read those
+	// tables.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/sql/catalog (the `ReadSQLCatalogView` operationId).
+	ReadSQLCatalogViewWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *ReadSQLCatalogViewParams, reqEditors ...RequestEditorFn) (*ReadSQLCatalogViewResponse, error)
+
+	// ReadSQLStatementsViewWithResponse Read Sql Statements View
+	//
+	// The organization's statement log, newest first: an admin or ops user reads every statement of the
+	// organization, any other user only their own.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/sql/statements (the `ReadSQLStatementsView` operationId).
+	ReadSQLStatementsViewWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *ReadSQLStatementsViewParams, reqEditors ...RequestEditorFn) (*ReadSQLStatementsViewResponse, error)
+
 	// GetStoredItemsWithResponse Get Stored Items
 	//
 	// Get the list of stored items (files). An external user's list leaves out the files of each of its sources in a
@@ -117215,6 +121076,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id} (the `GetOneStoredItem` operationId).
 	GetOneStoredItemWithResponse(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetOneStoredItemParams, reqEditors ...RequestEditorFn) (*GetOneStoredItemResponse, error)
+
+	// GetStoredItemChangesWithResponse Get Stored Item Changes
+	//
+	// What a file of a keyed-mirror intake changes in the live rows of its period, by key: the keys it adds, removes
+	// and changes, and for a changed key each changed cell's old and new value, a cell keeping a person's fix against
+	// the file's value marked as a conflict. Once the file has loaded, the record its load stored (kind `load`), with
+	// the issues it resolved, kept and added; before that, the preview computed when it was held as replacing the
+	// loaded file of its period (kind `preview`). Counts cover every key; each list holds at most `detail_limit`. PII
+	// columns are masked for a caller who may not see the table's PII unmasked. An external user reads only the files of the sources granted to them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/changes (the `GetStoredItemChanges` operationId).
+	GetStoredItemChangesWithResponse(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetStoredItemChangesParams, reqEditors ...RequestEditorFn) (*GetStoredItemChangesResponse, error)
 
 	// ListStoredItemCorrectedLinesWithResponse List Stored Item Corrected Lines
 	//
@@ -117310,6 +121185,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/download-original-file-url (the `GetDownloadLinkForOriginalStoredItem` operationId).
 	GetDownloadLinkForOriginalStoredItemWithResponse(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetDownloadLinkForOriginalStoredItemParams, reqEditors ...RequestEditorFn) (*GetDownloadLinkForOriginalStoredItemResponse, error)
 
+	// ListStoredItemDroppedColumnsWithResponse List Stored Item Dropped Columns
+	//
+	// List the file's columns that were not loaded while they held data, in the file's column order: each column's
+	// clean name, header, position and the rows holding a value, and for a user who is not external what dropped it
+	// (the ignore entry with who added it, when and why, or the deleted column) and its alerts. `scanned` is false
+	// when the file's columns were never counted. An external user reads only the files of the sources granted to
+	// them. 404 when the file does not exist or is not of a table of the organization; 403 when the user may not
+	// read it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/dropped-columns (the `ListStoredItemDroppedColumns` operationId).
+	ListStoredItemDroppedColumnsWithResponse(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *ListStoredItemDroppedColumnsParams, reqEditors ...RequestEditorFn) (*ListStoredItemDroppedColumnsResponse, error)
+
 	// ListStoredItemDroppedLinesWithResponse List Stored Item Dropped Lines
 	//
 	// List the file's lines that were not loaded because an earlier delete excluded their rows, ordered by row
@@ -117363,7 +121252,8 @@ type ClientWithResponsesInterface interface {
 
 	// GetStoredItemProgressWithResponse Get Stored Item Progress
 	//
-	// The steps of one file's way to its table, what stops it, how it ended and its latest import.
+	// The steps of one file's way to its table, what stops it, how it ended, its latest import and, while it waits
+	// for its reporting period, why and the caller's next step.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -117476,7 +121366,8 @@ type ClientWithResponsesInterface interface {
 	// The issues of this file for the caller to answer, one card per issue and row.
 	//
 	// Without `include_decided`, only the open issues are listed. With `include_decided=true`, the issues closed on
-	// their row after the caller answered them are listed too (`open` false, no `actions`, `current_values` set).
+	// their row after the caller answered them are listed too (`open` false, no `actions`, `current_values` set),
+	// including those on a row the answer deleted.
 	// Blockers come first, then warnings; `severity` lists one of them only. Within each, cards are ordered
 	// by the row's line in the file (rows with no known line last), then row id, then issue id. With
 	// `unanswered_only=true`, only open cards the caller has not answered are listed. `total_items` counts the cards
@@ -117492,13 +121383,15 @@ type ClientWithResponsesInterface interface {
 	// `progress.open_warnings` counts the open warnings, listed or not.
 	//
 	// A card's `answer` is the answerers' latest answer: a change proposal waiting for review, sent back or executing
-	// when there is one, else the latest of their other proposals, their note and, on a closed card, a keep or fix
-	// that applied without review. Withdrawn and draft proposals are left out; other users' answers never show.
-	// `answer.answered_by` is who gave it and `answer.created_at` when; `answer.decided_by` is who approved, rejected
-	// or sent back its proposal. A note added beside a proposal waiting for review fills `comment_thread_id`,
-	// `note_text` and the agency's `last_reply_text` of the proposal's answer. `answer.state` `closed` means the issue
-	// was closed on the row some other way than by the answer. A card whose latest answer is a rejected or failed
-	// proposal is not `answered`. `senders` lists the users who gave the cards' answers, across all pages.
+	// when there is one, else the latest of their other proposals, their note and, on a closed card, a keep, fix or
+	// row delete that applied without review. A row delete answers every card of its row, and any delete of a row of
+	// the file from quarantine by an answerer, made without review, counts as one. Withdrawn and draft proposals are
+	// left out; other users' answers never show. `answer.answered_by` is who gave it and `answer.created_at` when;
+	// `answer.decided_by` is who approved, rejected or sent back its proposal. A note added beside a proposal waiting
+	// for review fills `comment_thread_id`, `note_text` and the agency's `last_reply_text` of the proposal's answer.
+	// `answer.state` `closed` means the issue was closed on the row some other way than by the answer. A card whose
+	// latest answer is a rejected or failed proposal is not `answered`. `senders` lists the users who gave the cards'
+	// answers, across all pages.
 	//
 	// With `answers_of=senders`, `answer.can_change` is false, and `actions` stay the caller's own, so a reviewer can
 	// act on an open note's row. To record that the change follows the sender's note, send the note's thread as
@@ -117514,13 +121407,16 @@ type ClientWithResponsesInterface interface {
 	// - `keep_as_is`: `POST /orgs/{organization_id}/alerts/resolve/{alert_item_id}` with `action` `ignore_rule_for_row`,
 	//   `reason` and `ids` = `[row_id]`.
 	// - `fix_value`: the same route with `action` `overwrite_value`, `new_value` and `ids` = `[row_id]`.
+	// - `dont_use_row`, on a blocker of a quarantine row that is not a placeholder: the same route with `action`
+	//   `delete_row`, an optional `reason` and `ids` = `[row_id]`. It answers every card of the row: once applied or
+	//   approved, the row is deleted from quarantine, which closes each issue no other live row carries.
 	// - `note`: `POST /orgs/{organization_id}/datasets/{dataset_id}/comment-threads` with a target on the row naming
 	//   the card's `alert_item_id`; the issue stays open and the card counts as answered.
 	//
 	// `held_by_change_proposal_id` names the change proposal holding the whole issue or the issue on the card's row:
 	// the card's own `answer.change_proposal_id` while that proposal waits for review, is sent back or executes. Any
-	// other hold refuses a proposed keep or fix of the row with 409 `CHANGE_PROPOSAL_ACTIVE`. When the hold is the
-	// caller's own proposal holding the whole issue with the same action, add the row to its
+	// other hold refuses a proposed keep, fix or row delete of the row with 409 `CHANGE_PROPOSAL_ACTIVE`. When the
+	// hold is the caller's own proposal holding the whole issue with the same action, add the row to its
 	// `payload.ids` with `PATCH /orgs/{organization_id}/change-proposals/{change_proposal_id}` instead. When
 	// `answer.can_change` is true on a proposal waiting for review or sent back, replace its payload with the same
 	// `PATCH`; after a rejection, give a new answer through `actions`.
@@ -117659,8 +121555,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// List the table series the caller may upload a file into, ordered by name, each with the cloud source to upload
 	// it through and, for a source routed by uploader_chooses, the unlocked periods the upload may name as period_key:
-	// those with a table the caller may upload to, and those with no table yet that the upload creates. A series
-	// routed by uploader_chooses with no such period is left out.
+	// those with a table the caller may upload to, and expected periods whose table the upload creates. An internal
+	// caller who can create a history period can also see the series with an empty period list.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -117669,8 +121565,9 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteTableSeriesWithResponse Delete Table Series
 	//
-	// Delete a table series. Refused with 409 while a table belongs to it, while an undeleted data source references
-	// it, while a deliverable binding references it, or while it has rule-set approval audit records.
+	// Delete a table series and drop its analytics views. Refused with 409 while a table belongs to it, while an
+	// undeleted data source references it, while a deliverable binding references it, while it has rule-set approval
+	// audit records, or while its analytics views stay busy with another change for five seconds.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -117779,7 +121676,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Refused with 404 when the table is not an undeleted table of the organization, with 422 when the period key is not
 	// in the format of the series frequency, and with 409 when the table already belongs to a series, another table of
-	// the series holds the period key, or the table loads as composite and the series has an undeleted data source.
+	// the series holds the period key, the table loads as composite and the series has an undeleted data source, or an
+	// undeleted table of the series is in another destination or database.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -117793,7 +121691,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Refused with 404 when the table is not an undeleted table of the organization, with 422 when the period key is not
 	// in the format of the series frequency, and with 409 when the table already belongs to a series, another table of
-	// the series holds the period key, or the table loads as composite and the series has an undeleted data source.
+	// the series holds the period key, the table loads as composite and the series has an undeleted data source, or an
+	// undeleted table of the series is in another destination or database.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -117824,8 +121723,9 @@ type ClientWithResponsesInterface interface {
 	// A move or a period_key change is refused with 409 while the period is locked, with 422 when the key is not in the
 	// format of the target series' frequency, and with 409 while a non-cancelled deliverable run reads the table or
 	// another table of the target series holds the period key. A move is refused with 409 while the table
-	// is the template of an undeleted data source of the series or holds a file of one, and when the table loads as
-	// composite and the target series has an undeleted data source. Locking or unlocking is refused with 409 while the
+	// is the template of an undeleted data source of the series or holds a file of one, when the table loads as
+	// composite and the target series has an undeleted data source, and when an undeleted table of the target series is
+	// in another destination or database. Locking or unlocking is refused with 409 while the
 	// table stays busy with another change for about a second. Unlocking queues a rebuild of each composite writing to
 	// the table and the validation of the table's pending rules and pending revalidations. Unlocking a mirror or append table then re-applies its duplicate-group decisions; a failure there leaves
 	// the unlock in place.
@@ -117847,8 +121747,9 @@ type ClientWithResponsesInterface interface {
 	// A move or a period_key change is refused with 409 while the period is locked, with 422 when the key is not in the
 	// format of the target series' frequency, and with 409 while a non-cancelled deliverable run reads the table or
 	// another table of the target series holds the period key. A move is refused with 409 while the table
-	// is the template of an undeleted data source of the series or holds a file of one, and when the table loads as
-	// composite and the target series has an undeleted data source. Locking or unlocking is refused with 409 while the
+	// is the template of an undeleted data source of the series or holds a file of one, when the table loads as
+	// composite and the target series has an undeleted data source, and when an undeleted table of the target series is
+	// in another destination or database. Locking or unlocking is refused with 409 while the
 	// table stays busy with another change for about a second. Unlocking queues a rebuild of each composite writing to
 	// the table and the validation of the table's pending rules and pending revalidations. Unlocking a mirror or append table then re-applies its duplicate-group decisions; a failure there leaves
 	// the unlock in place.
@@ -117857,6 +121758,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /api/orgs/{organization_id}/table-series/{series_id}/members/{dataset_id} (the `PatchTableSeriesMember` operationId).
 	PatchTableSeriesMemberWithResponse(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, datasetID int, params *PatchTableSeriesMemberParams, body PatchTableSeriesMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchTableSeriesMemberResponse, error)
+
+	// StartSeriesPass2RunsWithResponse Start Series Pass2 Runs
+	//
+	// Queue a pass 2 run of each period table of a series that is not deleted, and return those tables in ascending
+	// id order. Refused with 403 for an external user or a caller who may not start an import on every table of the
+	// series, and with 404 when the organization has no such series.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/orgs/{organization_id}/table-series/{series_id}/pass2-runs (the `StartSeriesPass2Runs` operationId).
+	StartSeriesPass2RunsWithResponse(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, params *StartSeriesPass2RunsParams, reqEditors ...RequestEditorFn) (*StartSeriesPass2RunsResponse, error)
 
 	// ListSubmissionPeriodsWithResponse List Submission Periods
 	//
@@ -118140,8 +122052,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Modify a third-party dataset (from another organization shared with the user).
 	//
-	// Uses the same body as ``PATCH /orgs/{organization_id}/datasets``, and
-	// refuses the same 409s. A ``pii_columns`` other than the table's stored list
+	// Uses the same body as ``PATCH /orgs/{organization_id}/datasets``, refuses
+	// the same 409s and ``column_deletions`` 422s, and keeps the same
+	// deleted-column records. A ``pii_columns`` other than the table's stored list
 	// is refused with a 403 for every role.
 	// A PATCH that changes ``migration_policy`` to ``apply_asap`` is a 400; one that
 	// re-sends the table's stored value is accepted.
@@ -118161,8 +122074,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Modify a third-party dataset (from another organization shared with the user).
 	//
-	// Uses the same body as ``PATCH /orgs/{organization_id}/datasets``, and
-	// refuses the same 409s. A ``pii_columns`` other than the table's stored list
+	// Uses the same body as ``PATCH /orgs/{organization_id}/datasets``, refuses
+	// the same 409s and ``column_deletions`` 422s, and keeps the same
+	// deleted-column records. A ``pii_columns`` other than the table's stored list
 	// is refused with a 403 for every role.
 	// A PATCH that changes ``migration_policy`` to ``apply_asap`` is a 400; one that
 	// re-sends the table's stored value is accepted.
@@ -121973,6 +125887,12 @@ type UnresolveDependentAlertResponse403Headers struct {
 	XErrorID   *string
 }
 
+// UnresolveDependentAlertResponse422Headers the declared response headers of an HTTP 422 response for UnresolveDependentAlert
+type UnresolveDependentAlertResponse422Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
 type UnresolveDependentAlertResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -121983,9 +125903,13 @@ type UnresolveDependentAlertResponse struct {
 		Detail APIError `json:"detail"`
 	}
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *struct {
+		Detail APIError `json:"detail"`
+	}
 	// Headers403 the parsed response headers for an HTTP 403 response
 	Headers403 *UnresolveDependentAlertResponse403Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *UnresolveDependentAlertResponse422Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -122001,7 +125925,9 @@ func (r UnresolveDependentAlertResponse) GetJSON403() *struct {
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r UnresolveDependentAlertResponse) GetJSON422() *HTTPValidationError {
+func (r UnresolveDependentAlertResponse) GetJSON422() *struct {
+	Detail APIError `json:"detail"`
+} {
 	return r.JSON422
 }
 
@@ -122034,13 +125960,23 @@ func (r UnresolveDependentAlertResponse) ContentType() string {
 	return ""
 }
 
+// UnresolveAlertResponse422Headers the declared response headers of an HTTP 422 response for UnresolveAlert
+type UnresolveAlertResponse422Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
 type UnresolveAlertResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AlertUnresolveResponseSchema
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *UnresolveAlertResponse422Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -122049,7 +125985,9 @@ func (r UnresolveAlertResponse) GetJSON200() *AlertUnresolveResponseSchema {
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r UnresolveAlertResponse) GetJSON422() *HTTPValidationError {
+func (r UnresolveAlertResponse) GetJSON422() *struct {
+	Detail APIError `json:"detail"`
+} {
 	return r.JSON422
 }
 
@@ -122130,6 +126068,145 @@ func (r GetAlertResponse) ContentType() string {
 	return ""
 }
 
+// GetOrCreateAlertCommentThreadResponse422Headers the declared response headers of an HTTP 422 response for GetOrCreateAlertCommentThread
+type GetOrCreateAlertCommentThreadResponse422Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type GetOrCreateAlertCommentThreadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ColumnFindingThreadSchema
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *GetOrCreateAlertCommentThreadResponse422Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetOrCreateAlertCommentThreadResponse) GetJSON200() *ColumnFindingThreadSchema {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetOrCreateAlertCommentThreadResponse) GetJSON422() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOrCreateAlertCommentThreadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOrCreateAlertCommentThreadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOrCreateAlertCommentThreadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOrCreateAlertCommentThreadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ExplainAlertResponse409Headers the declared response headers of an HTTP 409 response for ExplainAlert
+type ExplainAlertResponse409Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// ExplainAlertResponse422Headers the declared response headers of an HTTP 422 response for ExplainAlert
+type ExplainAlertResponse422Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type ExplainAlertResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ColumnFindingExplanationSchema
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *ExplainAlertResponse409Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *ExplainAlertResponse422Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExplainAlertResponse) GetJSON200() *ColumnFindingExplanationSchema {
+	return r.JSON200
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ExplainAlertResponse) GetJSON409() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ExplainAlertResponse) GetJSON422() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ExplainAlertResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExplainAlertResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExplainAlertResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExplainAlertResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAlertStatsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -122178,15 +126255,27 @@ func (r GetAlertStatsResponse) ContentType() string {
 	return ""
 }
 
+// CreateSupportRequestResponse422Headers the declared response headers of an HTTP 422 response for CreateSupportRequest
+type CreateSupportRequestResponse422Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
 type CreateSupportRequestResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *CreateSupportRequestResponse422Headers
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r CreateSupportRequestResponse) GetJSON422() *HTTPValidationError {
+func (r CreateSupportRequestResponse) GetJSON422() *struct {
+	Detail APIError `json:"detail"`
+} {
 	return r.JSON422
 }
 
@@ -122501,6 +126590,150 @@ func (r GetOneBackupSettingsModelResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetOneBackupSettingsModelResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBusinessUnitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BusinessUnitsListSchema
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBusinessUnitsResponse) GetJSON200() *BusinessUnitsListSchema {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetBusinessUnitsResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBusinessUnitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBusinessUnitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBusinessUnitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBusinessUnitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateBusinessUnitResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BusinessUnitSchemaFull
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateBusinessUnitResponse) GetJSON201() *BusinessUnitSchemaFull {
+	return r.JSON201
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateBusinessUnitResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateBusinessUnitResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateBusinessUnitResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateBusinessUnitResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateBusinessUnitResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RenameBusinessUnitResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BusinessUnitSchemaFull
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RenameBusinessUnitResponse) GetJSON200() *BusinessUnitSchemaFull {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RenameBusinessUnitResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r RenameBusinessUnitResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenameBusinessUnitResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenameBusinessUnitResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenameBusinessUnitResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -131658,6 +135891,140 @@ func (r DeleteRowsInDatasetResponse) ContentType() string {
 	return ""
 }
 
+type ListDatasetDeletedColumnsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DeletedColumnRecordSchema
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatasetDeletedColumnsResponse) GetJSON200() *[]DeletedColumnRecordSchema {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListDatasetDeletedColumnsResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatasetDeletedColumnsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatasetDeletedColumnsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatasetDeletedColumnsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatasetDeletedColumnsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PatchDatasetDeletedColumnResponse403Headers the declared response headers of an HTTP 403 response for PatchDatasetDeletedColumn
+type PatchDatasetDeletedColumnResponse403Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// PatchDatasetDeletedColumnResponse409Headers the declared response headers of an HTTP 409 response for PatchDatasetDeletedColumn
+type PatchDatasetDeletedColumnResponse409Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type PatchDatasetDeletedColumnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeletedColumnRecordSchema
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *PatchDatasetDeletedColumnResponse403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *PatchDatasetDeletedColumnResponse409Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PatchDatasetDeletedColumnResponse) GetJSON200() *DeletedColumnRecordSchema {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PatchDatasetDeletedColumnResponse) GetJSON403() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PatchDatasetDeletedColumnResponse) GetJSON409() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PatchDatasetDeletedColumnResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r PatchDatasetDeletedColumnResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PatchDatasetDeletedColumnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PatchDatasetDeletedColumnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PatchDatasetDeletedColumnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListDeletedRowsViewResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -133345,6 +137712,54 @@ func (r EraseRowsInDatasetResponse) ContentType() string {
 	return ""
 }
 
+type ListDatasetIgnoreEntriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]TableIgnoreEntrySchema
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatasetIgnoreEntriesResponse) GetJSON200() *[]TableIgnoreEntrySchema {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListDatasetIgnoreEntriesResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatasetIgnoreEntriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatasetIgnoreEntriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatasetIgnoreEntriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatasetIgnoreEntriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDatasetJobActivityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -134038,6 +138453,111 @@ func (r GetCleanCellInfoResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetCleanCellInfoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// StartTablePass2RunResponse403Headers the declared response headers of an HTTP 403 response for StartTablePass2Run
+type StartTablePass2RunResponse403Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// StartTablePass2RunResponse404Headers the declared response headers of an HTTP 404 response for StartTablePass2Run
+type StartTablePass2RunResponse404Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// StartTablePass2RunResponse409Headers the declared response headers of an HTTP 409 response for StartTablePass2Run
+type StartTablePass2RunResponse409Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type StartTablePass2RunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Pass2RunsEnqueuedSchema
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *StartTablePass2RunResponse403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *StartTablePass2RunResponse404Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *StartTablePass2RunResponse409Headers
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartTablePass2RunResponse) GetJSON202() *Pass2RunsEnqueuedSchema {
+	return r.JSON202
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartTablePass2RunResponse) GetJSON403() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartTablePass2RunResponse) GetJSON404() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartTablePass2RunResponse) GetJSON409() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r StartTablePass2RunResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r StartTablePass2RunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartTablePass2RunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartTablePass2RunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartTablePass2RunResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -139760,6 +144280,149 @@ func (r GetDestinationDatabaseNamesResponse) ContentType() string {
 	return ""
 }
 
+// RunSQLStatementViewResponse400Headers the declared response headers of an HTTP 400 response for RunSQLStatementView
+type RunSQLStatementViewResponse400Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// RunSQLStatementViewResponse403Headers the declared response headers of an HTTP 403 response for RunSQLStatementView
+type RunSQLStatementViewResponse403Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// RunSQLStatementViewResponse404Headers the declared response headers of an HTTP 404 response for RunSQLStatementView
+type RunSQLStatementViewResponse404Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// RunSQLStatementViewResponse409Headers the declared response headers of an HTTP 409 response for RunSQLStatementView
+type RunSQLStatementViewResponse409Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// RunSQLStatementViewResponse429Headers the declared response headers of an HTTP 429 response for RunSQLStatementView
+type RunSQLStatementViewResponse429Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type RunSQLStatementViewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SQLStatementAnswer
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *RunSQLStatementViewResponse400Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *RunSQLStatementViewResponse403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *RunSQLStatementViewResponse404Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *RunSQLStatementViewResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *RunSQLStatementViewResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RunSQLStatementViewResponse) GetJSON200() *SQLStatementAnswer {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RunSQLStatementViewResponse) GetJSON400() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RunSQLStatementViewResponse) GetJSON403() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RunSQLStatementViewResponse) GetJSON404() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RunSQLStatementViewResponse) GetJSON409() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RunSQLStatementViewResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RunSQLStatementViewResponse) GetJSON429() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r RunSQLStatementViewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RunSQLStatementViewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RunSQLStatementViewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RunSQLStatementViewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // LaunchDryRunJobResponse429Headers the declared response headers of an HTTP 429 response for LaunchDryRunJob
 type LaunchDryRunJobResponse429Headers struct {
 	RetryAfter *string
@@ -145083,6 +149746,140 @@ func (r PutMyOrgSlackMemberResponse) ContentType() string {
 	return ""
 }
 
+// ReadSQLCatalogViewResponse403Headers the declared response headers of an HTTP 403 response for ReadSQLCatalogView
+type ReadSQLCatalogViewResponse403Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type ReadSQLCatalogViewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SQLCatalog
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *ReadSQLCatalogViewResponse403Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadSQLCatalogViewResponse) GetJSON200() *SQLCatalog {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReadSQLCatalogViewResponse) GetJSON403() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ReadSQLCatalogViewResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadSQLCatalogViewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadSQLCatalogViewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadSQLCatalogViewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadSQLCatalogViewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReadSQLStatementsViewResponse403Headers the declared response headers of an HTTP 403 response for ReadSQLStatementsView
+type ReadSQLStatementsViewResponse403Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type ReadSQLStatementsViewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SQLStatementLog
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *ReadSQLStatementsViewResponse403Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadSQLStatementsViewResponse) GetJSON200() *SQLStatementLog {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReadSQLStatementsViewResponse) GetJSON403() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ReadSQLStatementsViewResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadSQLStatementsViewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadSQLStatementsViewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadSQLStatementsViewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadSQLStatementsViewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetStoredItemsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -145332,6 +150129,92 @@ func (r GetOneStoredItemResponse) ContentType() string {
 	return ""
 }
 
+// GetStoredItemChangesResponse403Headers the declared response headers of an HTTP 403 response for GetStoredItemChanges
+type GetStoredItemChangesResponse403Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// GetStoredItemChangesResponse404Headers the declared response headers of an HTTP 404 response for GetStoredItemChanges
+type GetStoredItemChangesResponse404Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type GetStoredItemChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChanges
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetStoredItemChangesResponse403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *GetStoredItemChangesResponse404Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetStoredItemChangesResponse) GetJSON200() *FileChanges {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetStoredItemChangesResponse) GetJSON403() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetStoredItemChangesResponse) GetJSON404() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetStoredItemChangesResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStoredItemChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStoredItemChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStoredItemChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStoredItemChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListStoredItemCorrectedLinesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -145575,6 +150458,54 @@ func (r GetDownloadLinkForOriginalStoredItemResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDownloadLinkForOriginalStoredItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListStoredItemDroppedColumnsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DroppedColumnListSchema
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListStoredItemDroppedColumnsResponse) GetJSON200() *DroppedColumnListSchema {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListStoredItemDroppedColumnsResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ListStoredItemDroppedColumnsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListStoredItemDroppedColumnsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListStoredItemDroppedColumnsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListStoredItemDroppedColumnsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -147552,6 +152483,92 @@ func (r PatchTableSeriesMemberResponse) ContentType() string {
 	return ""
 }
 
+// StartSeriesPass2RunsResponse403Headers the declared response headers of an HTTP 403 response for StartSeriesPass2Runs
+type StartSeriesPass2RunsResponse403Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+// StartSeriesPass2RunsResponse404Headers the declared response headers of an HTTP 404 response for StartSeriesPass2Runs
+type StartSeriesPass2RunsResponse404Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
+type StartSeriesPass2RunsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Pass2RunsEnqueuedSchema
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *StartSeriesPass2RunsResponse403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *StartSeriesPass2RunsResponse404Headers
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartSeriesPass2RunsResponse) GetJSON202() *Pass2RunsEnqueuedSchema {
+	return r.JSON202
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartSeriesPass2RunsResponse) GetJSON403() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartSeriesPass2RunsResponse) GetJSON404() *struct {
+	Detail APIError `json:"detail"`
+} {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r StartSeriesPass2RunsResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r StartSeriesPass2RunsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartSeriesPass2RunsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartSeriesPass2RunsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartSeriesPass2RunsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListSubmissionPeriodsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -148144,6 +153161,12 @@ type UnresolveThirdPartyDependentAlertResponse403Headers struct {
 	XErrorID   *string
 }
 
+// UnresolveThirdPartyDependentAlertResponse422Headers the declared response headers of an HTTP 422 response for UnresolveThirdPartyDependentAlert
+type UnresolveThirdPartyDependentAlertResponse422Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
 type UnresolveThirdPartyDependentAlertResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -148154,9 +153177,13 @@ type UnresolveThirdPartyDependentAlertResponse struct {
 		Detail APIError `json:"detail"`
 	}
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *struct {
+		Detail APIError `json:"detail"`
+	}
 	// Headers403 the parsed response headers for an HTTP 403 response
 	Headers403 *UnresolveThirdPartyDependentAlertResponse403Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *UnresolveThirdPartyDependentAlertResponse422Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -148172,7 +153199,9 @@ func (r UnresolveThirdPartyDependentAlertResponse) GetJSON403() *struct {
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r UnresolveThirdPartyDependentAlertResponse) GetJSON422() *HTTPValidationError {
+func (r UnresolveThirdPartyDependentAlertResponse) GetJSON422() *struct {
+	Detail APIError `json:"detail"`
+} {
 	return r.JSON422
 }
 
@@ -148205,13 +153234,23 @@ func (r UnresolveThirdPartyDependentAlertResponse) ContentType() string {
 	return ""
 }
 
+// UnresolveThirdPartyAlertResponse422Headers the declared response headers of an HTTP 422 response for UnresolveThirdPartyAlert
+type UnresolveThirdPartyAlertResponse422Headers struct {
+	XErrorCode *string
+	XErrorID   *string
+}
+
 type UnresolveThirdPartyAlertResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AlertUnresolveResponseSchema
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *struct {
+		Detail APIError `json:"detail"`
+	}
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *UnresolveThirdPartyAlertResponse422Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -148220,7 +153259,9 @@ func (r UnresolveThirdPartyAlertResponse) GetJSON200() *AlertUnresolveResponseSc
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r UnresolveThirdPartyAlertResponse) GetJSON422() *HTTPValidationError {
+func (r UnresolveThirdPartyAlertResponse) GetJSON422() *struct {
+	Detail APIError `json:"detail"`
+} {
 	return r.JSON422
 }
 
@@ -153141,6 +158182,54 @@ func (c *ClientWithResponses) GetAlertWithResponse(ctx context.Context, organiza
 	return ParseGetAlertResponse(rsp)
 }
 
+// GetOrCreateAlertCommentThreadWithResponse Get Or Create Alert Comment Thread
+//
+// Get the notes thread of a column finding, created on first use. Read and write it through the comment thread
+// routes of its `dataset_id`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/comment-thread (the `GetOrCreateAlertCommentThread` operationId).
+func (c *ClientWithResponses) GetOrCreateAlertCommentThreadWithResponse(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *GetOrCreateAlertCommentThreadParams, reqEditors ...RequestEditorFn) (*GetOrCreateAlertCommentThreadResponse, error) {
+	rsp, err := c.GetOrCreateAlertCommentThread(ctx, organizationID, alertItemID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOrCreateAlertCommentThreadResponse(rsp)
+}
+
+// ExplainAlertWithBodyWithResponse Explain Alert
+//
+// Explain an open column finding as the caller with `text`, on its stored values of pass 2 run `run_job_id`. The
+// finding moves to explained, and both totals of those values are kept under the returned `explanation_id`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/explain (the `ExplainAlert` operationId).
+func (c *ClientWithResponses) ExplainAlertWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExplainAlertResponse, error) {
+	rsp, err := c.ExplainAlertWithBody(ctx, organizationID, alertItemID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExplainAlertResponse(rsp)
+}
+
+// ExplainAlertWithResponse Explain Alert
+//
+// Explain an open column finding as the caller with `text`, on its stored values of pass 2 run `run_job_id`. The
+// finding moves to explained, and both totals of those values are kept under the returned `explanation_id`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/alerts/{alert_item_id}/explain (the `ExplainAlert` operationId).
+func (c *ClientWithResponses) ExplainAlertWithResponse(ctx context.Context, organizationID openapi_types.UUID, alertItemID int, params *ExplainAlertParams, body ExplainAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*ExplainAlertResponse, error) {
+	rsp, err := c.ExplainAlert(ctx, organizationID, alertItemID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExplainAlertResponse(rsp)
+}
+
 // GetAlertStatsWithResponse Get Alert Stats
 //
 // Count the live rows one issue affects: quarantined rows for a blocker, quarantined and clean rows for a
@@ -153317,6 +158406,101 @@ func (c *ClientWithResponses) GetOneBackupSettingsModelWithResponse(ctx context.
 	return ParseGetOneBackupSettingsModelResponse(rsp)
 }
 
+// GetBusinessUnitsWithResponse Get Business Units
+//
+// List the organization's business units, ordered by code. An external user is refused (403).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/orgs/{organization_id}/business-units (the `GetBusinessUnits` operationId).
+func (c *ClientWithResponses) GetBusinessUnitsWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *GetBusinessUnitsParams, reqEditors ...RequestEditorFn) (*GetBusinessUnitsResponse, error) {
+	rsp, err := c.GetBusinessUnits(ctx, organizationID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBusinessUnitsResponse(rsp)
+}
+
+// CreateBusinessUnitWithBodyWithResponse Create Business Unit
+//
+// Create a business unit in the organization.
+//
+// The name and the code are stored without surrounding whitespace; one that
+// is then empty is refused (422). The code must be unused in the
+// organization (409) and never changes afterwards. An external user is
+// refused (403).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/business-units (the `CreateBusinessUnit` operationId).
+func (c *ClientWithResponses) CreateBusinessUnitWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBusinessUnitResponse, error) {
+	rsp, err := c.CreateBusinessUnitWithBody(ctx, organizationID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBusinessUnitResponse(rsp)
+}
+
+// CreateBusinessUnitWithResponse Create Business Unit
+//
+// Create a business unit in the organization.
+//
+// The name and the code are stored without surrounding whitespace; one that
+// is then empty is refused (422). The code must be unused in the
+// organization (409) and never changes afterwards. An external user is
+// refused (403).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/business-units (the `CreateBusinessUnit` operationId).
+func (c *ClientWithResponses) CreateBusinessUnitWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *CreateBusinessUnitParams, body CreateBusinessUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBusinessUnitResponse, error) {
+	rsp, err := c.CreateBusinessUnit(ctx, organizationID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBusinessUnitResponse(rsp)
+}
+
+// RenameBusinessUnitWithBodyWithResponse Rename Business Unit
+//
+// Rename one of the organization's business units.
+//
+// The name is stored without surrounding whitespace; one that is then empty
+// is refused (422). The code does not change; a “code“ in the body is
+// ignored. An id that is not a business unit of the organization is refused
+// (404). An external user is refused (403).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/orgs/{organization_id}/business-units/{business_unit_id} (the `RenameBusinessUnit` operationId).
+func (c *ClientWithResponses) RenameBusinessUnitWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameBusinessUnitResponse, error) {
+	rsp, err := c.RenameBusinessUnitWithBody(ctx, organizationID, businessUnitID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameBusinessUnitResponse(rsp)
+}
+
+// RenameBusinessUnitWithResponse Rename Business Unit
+//
+// Rename one of the organization's business units.
+//
+// The name is stored without surrounding whitespace; one that is then empty
+// is refused (422). The code does not change; a “code“ in the body is
+// ignored. An id that is not a business unit of the organization is refused
+// (404). An external user is refused (403).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/orgs/{organization_id}/business-units/{business_unit_id} (the `RenameBusinessUnit` operationId).
+func (c *ClientWithResponses) RenameBusinessUnitWithResponse(ctx context.Context, organizationID openapi_types.UUID, businessUnitID openapi_types.UUID, params *RenameBusinessUnitParams, body RenameBusinessUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameBusinessUnitResponse, error) {
+	rsp, err := c.RenameBusinessUnit(ctx, organizationID, businessUnitID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameBusinessUnitResponse(rsp)
+}
+
 // ListChangeProposalsWithResponse List Change Proposals
 //
 // The proposals on tables the caller sees (an `external` user: on its granted data sources), newest first.
@@ -153340,7 +158524,7 @@ func (c *ClientWithResponses) ListChangeProposalsWithResponse(ctx context.Contex
 //
 // Propose a change to an issue: a draft, or a proposal pending review that holds its issues when `submit`.
 //
-// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value` or (on a warning)
+// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value`, `delete_row` or (on a warning)
 // `overwrite_rule_outputs` and that names `ids` holds only those rows of the target issue, so other rows of the
 // issue can take their own proposals. The caller must be allowed to propose every policy key of the payload. A
 // submitted proposal is refused with 409 `CHANGE_PROPOSAL_ACTIVE` when another active proposal holds one of its
@@ -153362,7 +158546,7 @@ func (c *ClientWithResponses) CreateChangeProposalWithBodyWithResponse(ctx conte
 //
 // Propose a change to an issue: a draft, or a proposal pending review that holds its issues when `submit`.
 //
-// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value` or (on a warning)
+// A payload whose `action` is `ignore_rule_for_row`, `overwrite_value`, `delete_row` or (on a warning)
 // `overwrite_rule_outputs` and that names `ids` holds only those rows of the target issue, so other rows of the
 // issue can take their own proposals. The caller must be allowed to propose every policy key of the payload. A
 // submitted proposal is refused with 409 `CHANGE_PROPOSAL_ACTIVE` when another active proposal holds one of its
@@ -154450,8 +159634,9 @@ func (c *ClientWithResponses) CreateConceptWithResponse(ctx context.Context, org
 // DeleteConceptWithResponse Delete Concept
 //
 // Delete one of the organization's concepts. Refused with 403 for a built-in
-// concept, and with 409 while a problem domain, report measure, column of an
-// active or disabled dataset, or rule revision field references it.
+// concept, and with 409 while a problem domain, report measure, report grouping
+// dimension, column of an active or disabled dataset, or rule revision field
+// references it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -155019,12 +160204,17 @@ func (c *ClientWithResponses) GetDataSourcesWithResponse(ctx context.Context, or
 // “table_series_id“, the table of “settings_model_id“ is not in that
 // series or an undeleted table of that series loads as composite, 422 when a
 // period key is not in the series frequency's format, and 403 unless the caller may
-// edit every undeleted table of the organization in that series. An active
+// edit every undeleted table of the organization in that series. Answers 404
+// when “business_unit_id“ names no business unit of the organization. An active
 // new source queues the validation of the pending rules and pending
 // revalidations of the tables it feeds. An active new series source with no
 // “start_period_key“ gets the key of the first period whose broker due
 // date is the organization's date or later; 400 when that period is after its
-// “end_period_key“.
+// “end_period_key“. A new source with a “business_unit_id“ marks the
+// analytics views of each series it feeds stale. Each entry of
+// “ignore_column_names_override“ and “ignore_column_ids“ gets an
+// “ignore_entry_provenance“ key naming the caller and the time, with origin
+// “intake_edit“.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -155050,12 +160240,17 @@ func (c *ClientWithResponses) PostDataSourceModelWithBodyWithResponse(ctx contex
 // “table_series_id“, the table of “settings_model_id“ is not in that
 // series or an undeleted table of that series loads as composite, 422 when a
 // period key is not in the series frequency's format, and 403 unless the caller may
-// edit every undeleted table of the organization in that series. An active
+// edit every undeleted table of the organization in that series. Answers 404
+// when “business_unit_id“ names no business unit of the organization. An active
 // new source queues the validation of the pending rules and pending
 // revalidations of the tables it feeds. An active new series source with no
 // “start_period_key“ gets the key of the first period whose broker due
 // date is the organization's date or later; 400 when that period is after its
-// “end_period_key“.
+// “end_period_key“. A new source with a “business_unit_id“ marks the
+// analytics views of each series it feeds stale. Each entry of
+// “ignore_column_names_override“ and “ignore_column_ids“ gets an
+// “ignore_entry_provenance“ key naming the caller and the time, with origin
+// “intake_edit“.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -155297,8 +160492,9 @@ func (c *ClientWithResponses) GetDataSourceWithResponse(ctx context.Context, org
 // Answers 400 when the request changes “table_series_id“ or leaves invalid
 // routing fields, an end period before the start period, or period keys on a
 // source outside a table series, and 422 when a period key is not in the
-// series frequency's format. External users may submit only parsing settings,
-// schedule, id and version_id; other fields answer 403. Changing
+// series frequency's format. Answers 404 when “business_unit_id“ names no
+// business unit of the organization. External users may submit only parsing
+// settings, schedule, id and version_id; other fields answer 403. Changing
 // “preload_row_drop_share“ or “preload_key_drop_share“ answers 403 for
 // every role but ops. A field the table's change review policy governs
 // answers 403 when the policy does not let the caller's role resolve it, and
@@ -155313,6 +160509,11 @@ func (c *ClientWithResponses) GetDataSourceWithResponse(ctx context.Context, org
 // draft migration or has never migrated and has stored items, the table is
 // queued for profiling.
 //
+// Each entry the update adds to “ignore_column_names_override“ or
+// “ignore_column_ids“ gets an “ignore_entry_provenance“ key naming the
+// caller and the time, with origin “intake_edit“; the key of each entry it
+// removes is dropped.
+//
 // When the update changes the value of “csv_delimiter“, “csv_quotechar“
 // or “csv_escapechar“, where clearing a value to null is a change and an
 // empty string equals null, the source's unresolved “cant_sniff_header“
@@ -155325,6 +160526,9 @@ func (c *ClientWithResponses) GetDataSourceWithResponse(ctx context.Context, org
 // series source with no “start_period_key“ gets the key of the first
 // period whose broker due date is the organization's date or later; 400 when
 // that period is after its “end_period_key“.
+//
+// When the update changes “business_unit_id“, the analytics views of each
+// series the source feeds are marked stale.
 //
 // Example request:
 //
@@ -155360,8 +160564,9 @@ func (c *ClientWithResponses) PatchDataSourceModelWithBodyWithResponse(ctx conte
 // Answers 400 when the request changes “table_series_id“ or leaves invalid
 // routing fields, an end period before the start period, or period keys on a
 // source outside a table series, and 422 when a period key is not in the
-// series frequency's format. External users may submit only parsing settings,
-// schedule, id and version_id; other fields answer 403. Changing
+// series frequency's format. Answers 404 when “business_unit_id“ names no
+// business unit of the organization. External users may submit only parsing
+// settings, schedule, id and version_id; other fields answer 403. Changing
 // “preload_row_drop_share“ or “preload_key_drop_share“ answers 403 for
 // every role but ops. A field the table's change review policy governs
 // answers 403 when the policy does not let the caller's role resolve it, and
@@ -155376,6 +160581,11 @@ func (c *ClientWithResponses) PatchDataSourceModelWithBodyWithResponse(ctx conte
 // draft migration or has never migrated and has stored items, the table is
 // queued for profiling.
 //
+// Each entry the update adds to “ignore_column_names_override“ or
+// “ignore_column_ids“ gets an “ignore_entry_provenance“ key naming the
+// caller and the time, with origin “intake_edit“; the key of each entry it
+// removes is dropped.
+//
 // When the update changes the value of “csv_delimiter“, “csv_quotechar“
 // or “csv_escapechar“, where clearing a value to null is a change and an
 // empty string equals null, the source's unresolved “cant_sniff_header“
@@ -155388,6 +160598,9 @@ func (c *ClientWithResponses) PatchDataSourceModelWithBodyWithResponse(ctx conte
 // series source with no “start_period_key“ gets the key of the first
 // period whose broker due date is the organization's date or later; 400 when
 // that period is after its “end_period_key“.
+//
+// When the update changes “business_unit_id“, the analytics views of each
+// series the source feeds are marked stale.
 //
 // Example request:
 //
@@ -155433,11 +160646,15 @@ func (c *ClientWithResponses) PatchDataSourceModelWithResponse(ctx context.Conte
 // caller needs a grant in the organization on an undeleted table of its series
 // or read access to its table), may edit the table of “settings_model_id“
 // and, with “table_series_id“, every undeleted table of the organization in
-// that series. An active copy queues the validation of the pending rules and
+// that series. Answers 404 when “business_unit_id“ names no business unit of
+// the organization. An active copy queues the validation of the pending rules and
 // pending revalidations of the tables it feeds, and an active series copy with
 // no “start_period_key“ gets the key of the first period whose broker due
 // date is the organization's date or later; 400 when that period is after its
-// “end_period_key“.
+// “end_period_key“. An entry of the copy's “ignore_column_names_override“
+// or “ignore_column_ids“ that the source lists there keeps the source's
+// “ignore_entry_provenance“ key; any other entry gets a key naming the
+// caller and the time, with origin “intake_edit“.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -155475,11 +160692,15 @@ func (c *ClientWithResponses) PostCopyDataSourceModelWithBodyWithResponse(ctx co
 // caller needs a grant in the organization on an undeleted table of its series
 // or read access to its table), may edit the table of “settings_model_id“
 // and, with “table_series_id“, every undeleted table of the organization in
-// that series. An active copy queues the validation of the pending rules and
+// that series. Answers 404 when “business_unit_id“ names no business unit of
+// the organization. An active copy queues the validation of the pending rules and
 // pending revalidations of the tables it feeds, and an active series copy with
 // no “start_period_key“ gets the key of the first period whose broker due
 // date is the organization's date or later; 400 when that period is after its
-// “end_period_key“.
+// “end_period_key“. An entry of the copy's “ignore_column_names_override“
+// or “ignore_column_ids“ that the source lists there keeps the source's
+// “ignore_entry_provenance“ key; any other entry gets a key naming the
+// caller and the time, with origin “intake_edit“.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -156123,10 +161344,20 @@ func (c *ClientWithResponses) GetDatasetsWithResponse(ctx context.Context, organ
 //
 // 409 when the sent `version_id` is stale, when
 // `settings_model.schema_overrides` sets `is_deleted: true` on a column a
-// live composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-// `context.dependents` names every composite table to edit first -- and
-// `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a table of
-// a series.
+// live composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+// `context.dependents` names every composite table to edit first --
+// `KEY_COLUMN_NOT_DROPPABLE` when it sets `is_deleted: true` on a column
+// that is not deleted and is a key column of the table as the request leaves
+// it, and `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a
+// table of a series.
+//
+// 422 `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a
+// column `settings_model.schema_overrides` sets `is_deleted: true` on, and
+// neither the stored overrides nor the table's schema already delete, has no
+// `column_deletions` entry, or when an entry names a column the request does
+// not newly delete. Each entry is kept in the column's deleted-column record,
+// which a later `settings_model.schema_overrides` that no longer deletes the
+// column ends.
 //
 // 403 when `pii_columns` drops an entry of the table's stored list and the
 // caller is not an organization admin or ops.
@@ -156181,10 +161412,20 @@ func (c *ClientWithResponses) PatchDatasetWithBodyWithResponse(ctx context.Conte
 //
 // 409 when the sent `version_id` is stale, when
 // `settings_model.schema_overrides` sets `is_deleted: true` on a column a
-// live composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-// `context.dependents` names every composite table to edit first -- and
-// `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a table of
-// a series.
+// live composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+// `context.dependents` names every composite table to edit first --
+// `KEY_COLUMN_NOT_DROPPABLE` when it sets `is_deleted: true` on a column
+// that is not deleted and is a key column of the table as the request leaves
+// it, and `TABLE_NAME_SET_BY_SERIES` when `name` differs from the name of a
+// table of a series.
+//
+// 422 `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a
+// column `settings_model.schema_overrides` sets `is_deleted: true` on, and
+// neither the stored overrides nor the table's schema already delete, has no
+// `column_deletions` entry, or when an entry names a column the request does
+// not newly delete. Each entry is kept in the column's deleted-column record,
+// which a later `settings_model.schema_overrides` that no longer deletes the
+// column ends.
 //
 // 403 when `pii_columns` drops an entry of the table's stored list and the
 // caller is not an organization admin or ops.
@@ -157292,8 +162533,8 @@ func (c *ClientWithResponses) GetNewDataSourceForDatasetWithResponse(ctx context
 
 // GetADataSourceCopyForDatasetWithResponse Get A Data Source Copy For Dataset
 //
-// Return a copy template with empty secrets, URL, table series, routing and intake periods, and original-held
-// field names.
+// Return a copy template with empty secrets, URL, table series, routing, intake periods and business unit, and
+// original-held field names.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -157755,6 +162996,65 @@ func (c *ClientWithResponses) DeleteRowsInDatasetWithResponse(ctx context.Contex
 	return ParseDeleteRowsInDatasetResponse(rsp)
 }
 
+// ListDatasetDeletedColumnsWithResponse List Dataset Deleted Columns
+//
+// List the table's deleted-column records by column name, then by when each was decided: the active ones, and the
+// ended ones too with `include_ended`. 404 when the table is not of the organization; 403 for an external user or
+// a user without access to the table.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns (the `ListDatasetDeletedColumns` operationId).
+func (c *ClientWithResponses) ListDatasetDeletedColumnsWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *ListDatasetDeletedColumnsParams, reqEditors ...RequestEditorFn) (*ListDatasetDeletedColumnsResponse, error) {
+	rsp, err := c.ListDatasetDeletedColumns(ctx, organizationID, datasetID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatasetDeletedColumnsResponse(rsp)
+}
+
+// PatchDatasetDeletedColumnWithBodyWithResponse Patch Dataset Deleted Column
+//
+// Set the reason, the future-files policy, or both, of an active deleted-column record of the table, keeping the
+// values they replace in its `edits` with who edited it and when, and return the record. The policy is what later
+// copies of the table get; a policy change also adds or removes the column's keep-out entry in the table's ignore
+// list when the record has applied and neither the table's schema nor its draft has the column. A request that
+// changes nothing adds no edit. 403 when the caller may not run schema changes on the table or the table's change
+// review policy does not let the caller's role resolve a schema change; 404 when the table is not of the
+// organization or the record not of the table; 409 when the record has ended; 422 when neither field is sent.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns/{record_id} (the `PatchDatasetDeletedColumn` operationId).
+func (c *ClientWithResponses) PatchDatasetDeletedColumnWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PatchDatasetDeletedColumnResponse, error) {
+	rsp, err := c.PatchDatasetDeletedColumnWithBody(ctx, organizationID, datasetID, recordID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePatchDatasetDeletedColumnResponse(rsp)
+}
+
+// PatchDatasetDeletedColumnWithResponse Patch Dataset Deleted Column
+//
+// Set the reason, the future-files policy, or both, of an active deleted-column record of the table, keeping the
+// values they replace in its `edits` with who edited it and when, and return the record. The policy is what later
+// copies of the table get; a policy change also adds or removes the column's keep-out entry in the table's ignore
+// list when the record has applied and neither the table's schema nor its draft has the column. A request that
+// changes nothing adds no edit. 403 when the caller may not run schema changes on the table or the table's change
+// review policy does not let the caller's role resolve a schema change; 404 when the table is not of the
+// organization or the record not of the table; 409 when the record has ended; 422 when neither field is sent.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/orgs/{organization_id}/datasets/{dataset_id}/deleted-columns/{record_id} (the `PatchDatasetDeletedColumn` operationId).
+func (c *ClientWithResponses) PatchDatasetDeletedColumnWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, recordID int, params *PatchDatasetDeletedColumnParams, body PatchDatasetDeletedColumnJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchDatasetDeletedColumnResponse, error) {
+	rsp, err := c.PatchDatasetDeletedColumn(ctx, organizationID, datasetID, recordID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePatchDatasetDeletedColumnResponse(rsp)
+}
+
 // ListDeletedRowsViewWithResponse List Deleted Rows View
 //
 // List the table's deleted rows, newest delete first: each row's source, the files and line numbers it came
@@ -158207,7 +163507,14 @@ func (c *ClientWithResponses) RetractDuplicateGroupWithResponse(ctx context.Cont
 // Free text about the erased rows (comment threads, earlier delete reasons, flagged-issue comments, review
 // comments, rule-ignore and waiver reasons, duplicate-group comments, change-proposal notes) becomes `[erased]`
 // when every row it is about is erased; text also about a row not erased is kept and listed in
-// `kept_shared_free_text`. `reason` is kept: give a request reference, not the person's name.
+// `kept_shared_free_text`. The values the period checks of this table, of a same-period table comparing with its
+// series and of its series' later periods quote from those columns (segment values, record keys, breakdown values
+// and marked message values) become `[erased]` when no row of the table still holds them; a finding's explanation
+// becomes `[erased]` when its segment or every key is, and is otherwise kept and listed in `kept_shared_free_text`
+// when the finding names an erased row or value. SQL statement log entries on the table's database whose
+// statement or error named an erased text value of at least 3 characters that no row of the table still holds
+// become `[erased]` and are listed in `erased_sql_statement_ids`. `reason` is kept: give a request reference, not
+// the person's name.
 //
 // 422 for a blank `reason` or a `row_ids` list that is empty or longer than 1000, 404 for an id with no row, and
 // 409 as listed; nothing changes on one of these errors.
@@ -158244,7 +163551,14 @@ func (c *ClientWithResponses) EraseRowsInDatasetWithBodyWithResponse(ctx context
 // Free text about the erased rows (comment threads, earlier delete reasons, flagged-issue comments, review
 // comments, rule-ignore and waiver reasons, duplicate-group comments, change-proposal notes) becomes `[erased]`
 // when every row it is about is erased; text also about a row not erased is kept and listed in
-// `kept_shared_free_text`. `reason` is kept: give a request reference, not the person's name.
+// `kept_shared_free_text`. The values the period checks of this table, of a same-period table comparing with its
+// series and of its series' later periods quote from those columns (segment values, record keys, breakdown values
+// and marked message values) become `[erased]` when no row of the table still holds them; a finding's explanation
+// becomes `[erased]` when its segment or every key is, and is otherwise kept and listed in `kept_shared_free_text`
+// when the finding names an erased row or value. SQL statement log entries on the table's database whose
+// statement or error named an erased text value of at least 3 characters that no row of the table still holds
+// become `[erased]` and are listed in `erased_sql_statement_ids`. `reason` is kept: give a request reference, not
+// the person's name.
 //
 // 422 for a blank `reason` or a `row_ids` list that is empty or longer than 1000, 404 for an id with no row, and
 // 409 as listed; nothing changes on one of these errors.
@@ -158258,6 +163572,24 @@ func (c *ClientWithResponses) EraseRowsInDatasetWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseEraseRowsInDatasetResponse(rsp)
+}
+
+// ListDatasetIgnoreEntriesWithResponse List Dataset Ignore Entries
+//
+// List the table's ignore entries: its ignored column names, then its ignore words, in list order, then each
+// intake's ignored column names, by intake. Each entry carries who added it, when and why, or null when that is
+// unknown, and `hidden_column` true when it names a column deleted from the table. 404 when the table is not of
+// the organization; 403 for an external user or a user without access to the table.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/orgs/{organization_id}/datasets/{dataset_id}/ignore-entries (the `ListDatasetIgnoreEntries` operationId).
+func (c *ClientWithResponses) ListDatasetIgnoreEntriesWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *ListDatasetIgnoreEntriesParams, reqEditors ...RequestEditorFn) (*ListDatasetIgnoreEntriesResponse, error) {
+	rsp, err := c.ListDatasetIgnoreEntries(ctx, organizationID, datasetID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatasetIgnoreEntriesResponse(rsp)
 }
 
 // GetDatasetJobActivityWithBodyWithResponse Get Dataset Job Activity
@@ -158391,13 +163723,22 @@ func (c *ClientWithResponses) GetFieldNotableValuesWithResponse(ctx context.Cont
 // A deleted column requires explicit `is_deleted: false` restoration before
 // another edit or reset. Repeating `is_deleted: true` is accepted.
 //
+// Each column `is_deleted: true` newly deletes needs its `column_deletions`
+// entry (a reason and a `future_files_policy`), kept in a deleted-column
+// record that `is_deleted: false` on the column ends.
+//
 // 409 when `settings_version_id` or `draft_version_id` is sent and does not
 // match, when the dataset's `migration_policy` is `frozen` and the overrides
 // would change the schema, when a confirmed schema change is still on its
-// way to the database, or when `is_deleted: true` names a column a live
-// composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-// `context.dependents` names every composite table to edit first. 422 names
-// the offending field in `loc`.
+// way to the database, when `is_deleted: true` names a column a live
+// composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+// `context.dependents` names every composite table to edit first -- or when
+// `is_deleted: true` names a key column that is not already deleted --
+// `KEY_COLUMN_NOT_DROPPABLE`. 422 names the offending field in `loc`; it is
+// `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a column
+// `is_deleted: true` names that neither the table's schema, its draft nor
+// the stored overrides already delete has no `column_deletions` entry, or
+// when an entry names any other column.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -158421,13 +163762,22 @@ func (c *ClientWithResponses) PatchMigrationWithBodyWithResponse(ctx context.Con
 // A deleted column requires explicit `is_deleted: false` restoration before
 // another edit or reset. Repeating `is_deleted: true` is accepted.
 //
+// Each column `is_deleted: true` newly deletes needs its `column_deletions`
+// entry (a reason and a `future_files_policy`), kept in a deleted-column
+// record that `is_deleted: false` on the column ends.
+//
 // 409 when `settings_version_id` or `draft_version_id` is sent and does not
 // match, when the dataset's `migration_policy` is `frozen` and the overrides
 // would change the schema, when a confirmed schema change is still on its
-// way to the database, or when `is_deleted: true` names a column a live
-// composite table still reads -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
-// `context.dependents` names every composite table to edit first. 422 names
-// the offending field in `loc`.
+// way to the database, when `is_deleted: true` names a column a live
+// composite table still reads or writes -- `ERR_FIELD_IN_USE_BY_COMPOSITE`, whose
+// `context.dependents` names every composite table to edit first -- or when
+// `is_deleted: true` names a key column that is not already deleted --
+// `KEY_COLUMN_NOT_DROPPABLE`. 422 names the offending field in `loc`; it is
+// `ERR_VALIDATION` at `["body", "column_deletions", COLUMN]` when a column
+// `is_deleted: true` names that neither the table's schema, its draft nor
+// the stored overrides already delete has no `column_deletions` entry, or
+// when an entry names any other column.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -158566,6 +163916,22 @@ func (c *ClientWithResponses) GetCleanCellInfoWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetCleanCellInfoResponse(rsp)
+}
+
+// StartTablePass2RunWithResponse Start Table Pass2 Run
+//
+// Queue a pass 2 run of a period table. Refused with 403 for an external user or a caller who may not start an
+// import on the table, and with 409 when the table is in no table series.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/datasets/{dataset_id}/pass2-runs (the `StartTablePass2Run` operationId).
+func (c *ClientWithResponses) StartTablePass2RunWithResponse(ctx context.Context, organizationID openapi_types.UUID, datasetID int, params *StartTablePass2RunParams, reqEditors ...RequestEditorFn) (*StartTablePass2RunResponse, error) {
+	rsp, err := c.StartTablePass2Run(ctx, organizationID, datasetID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartTablePass2RunResponse(rsp)
 }
 
 // ListPiiAccessRequestsViewWithResponse List Pii Access Requests View
@@ -160971,6 +166337,40 @@ func (c *ClientWithResponses) GetDestinationDatabaseNamesWithResponse(ctx contex
 	return ParseGetDestinationDatabaseNamesResponse(rsp)
 }
 
+// RunSQLStatementViewWithBodyWithResponse Run Sql Statement View
+//
+// Run one read statement on the database as the signed-in user, who reads only the rows of the series tables
+// granted to them, and return its columns, its rows as Postgres's text (cut at the row and byte caps) and its
+// statement log id. Leaving the request cancels the statement.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/destinations/{destination_id}/databases/{database_name}/sql (the `RunSQLStatementView` operationId).
+func (c *ClientWithResponses) RunSQLStatementViewWithBodyWithResponse(ctx context.Context, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RunSQLStatementViewResponse, error) {
+	rsp, err := c.RunSQLStatementViewWithBody(ctx, organizationID, destinationID, databaseName, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunSQLStatementViewResponse(rsp)
+}
+
+// RunSQLStatementViewWithResponse Run Sql Statement View
+//
+// Run one read statement on the database as the signed-in user, who reads only the rows of the series tables
+// granted to them, and return its columns, its rows as Postgres's text (cut at the row and byte caps) and its
+// statement log id. Leaving the request cancels the statement.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/destinations/{destination_id}/databases/{database_name}/sql (the `RunSQLStatementView` operationId).
+func (c *ClientWithResponses) RunSQLStatementViewWithResponse(ctx context.Context, organizationID openapi_types.UUID, destinationID int, databaseName string, params *RunSQLStatementViewParams, body RunSQLStatementViewJSONRequestBody, reqEditors ...RequestEditorFn) (*RunSQLStatementViewResponse, error) {
+	rsp, err := c.RunSQLStatementView(ctx, organizationID, destinationID, databaseName, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunSQLStatementViewResponse(rsp)
+}
+
 // LaunchDryRunJobWithBodyWithResponse Launch Dry Run Job
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -161731,9 +167131,11 @@ func (c *ClientWithResponses) CreateProblemDomainWithResponse(ctx context.Contex
 // organization. A missing one is created. An existing one gets the
 // document's name, and its description, aliases and expected field type
 // when the document gives a non-empty value. The problem domain's listed
-// concepts are linked to it and its other links are kept. A listed concept
-// slug that neither the document nor the organization defines is a 400.
-// Nothing is written when the request fails.
+// concepts are linked to it and its other links are kept. A link added to an
+// existing problem domain enqueues a “domain_changed“ pass 2 run for every
+// table tagged with it and marks its series' analytics views stale. A listed
+// concept slug that neither the document nor the organization defines is a
+// 400. Nothing is written when the request fails.
 //
 // Returns **201** when the problem domain is created and **200** when it is
 // updated.
@@ -161764,9 +167166,11 @@ func (c *ClientWithResponses) SubmitProblemDomainFromFileWithBodyWithResponse(ct
 // organization. A missing one is created. An existing one gets the
 // document's name, and its description, aliases and expected field type
 // when the document gives a non-empty value. The problem domain's listed
-// concepts are linked to it and its other links are kept. A listed concept
-// slug that neither the document nor the organization defines is a 400.
-// Nothing is written when the request fails.
+// concepts are linked to it and its other links are kept. A link added to an
+// existing problem domain enqueues a “domain_changed“ pass 2 run for every
+// table tagged with it and marks its series' analytics views stale. A listed
+// concept slug that neither the document nor the organization defines is a
+// 400. Nothing is written when the request fails.
 //
 // Returns **201** when the problem domain is created and **200** when it is
 // updated.
@@ -163171,11 +168575,11 @@ func (c *ClientWithResponses) LaunchRuleRunReplayJobWithResponse(ctx context.Con
 // The senders' notes waiting for the caller across the organization's files, oldest first.
 //
 // A note is listed when `GET /orgs/{organization_id}/stored-items/{stored_item_id}/walkthrough?answers_of=senders`
-// of one of its files shows it as the `answer` of an open card on which the caller is offered `keep_as_is` or
-// `fix_value`; `item` is that card. Each note is listed once, from the newest file showing it. The files read are
-// those counted toward their intake and table: not phantom, discarded, replaced, a partition slice or an
-// unconfirmed signed-URL upload with no ingestion job. Files the caller has no grant on are left out. An external
-// caller gets 403.
+// of one of its files shows it as the `answer` of an open card with `held_by_change_proposal_id` null and
+// `keep_as_is` or `fix_value` offered to the caller. `item` is that card. Each note is listed once, from the newest
+// file showing it. The files read are those counted toward their intake and table: not phantom, discarded,
+// replaced, a partition slice or an unconfirmed signed-URL upload with no ingestion job. Files the caller has no
+// grant on are left out. An external caller gets 403.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -163355,6 +168759,39 @@ func (c *ClientWithResponses) PutMyOrgSlackMemberWithResponse(ctx context.Contex
 	return ParsePutMyOrgSlackMemberResponse(rsp)
 }
 
+// ReadSQLCatalogViewWithResponse Read Sql Catalog View
+//
+// Each table series the signed-in user may read through SQL, per destination database: its views, why they
+// cannot be read now if so, the user's period tables with their lock state, and the view columns that read those
+// tables.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/orgs/{organization_id}/sql/catalog (the `ReadSQLCatalogView` operationId).
+func (c *ClientWithResponses) ReadSQLCatalogViewWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *ReadSQLCatalogViewParams, reqEditors ...RequestEditorFn) (*ReadSQLCatalogViewResponse, error) {
+	rsp, err := c.ReadSQLCatalogView(ctx, organizationID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadSQLCatalogViewResponse(rsp)
+}
+
+// ReadSQLStatementsViewWithResponse Read Sql Statements View
+//
+// The organization's statement log, newest first: an admin or ops user reads every statement of the
+// organization, any other user only their own.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/orgs/{organization_id}/sql/statements (the `ReadSQLStatementsView` operationId).
+func (c *ClientWithResponses) ReadSQLStatementsViewWithResponse(ctx context.Context, organizationID openapi_types.UUID, params *ReadSQLStatementsViewParams, reqEditors ...RequestEditorFn) (*ReadSQLStatementsViewResponse, error) {
+	rsp, err := c.ReadSQLStatementsView(ctx, organizationID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadSQLStatementsViewResponse(rsp)
+}
+
 // GetStoredItemsWithResponse Get Stored Items
 //
 // Get the list of stored items (files). An external user's list leaves out the files of each of its sources in a
@@ -163462,6 +168899,26 @@ func (c *ClientWithResponses) GetOneStoredItemWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetOneStoredItemResponse(rsp)
+}
+
+// GetStoredItemChangesWithResponse Get Stored Item Changes
+//
+// What a file of a keyed-mirror intake changes in the live rows of its period, by key: the keys it adds, removes
+// and changes, and for a changed key each changed cell's old and new value, a cell keeping a person's fix against
+// the file's value marked as a conflict. Once the file has loaded, the record its load stored (kind `load`), with
+// the issues it resolved, kept and added; before that, the preview computed when it was held as replacing the
+// loaded file of its period (kind `preview`). Counts cover every key; each list holds at most `detail_limit`. PII
+// columns are masked for a caller who may not see the table's PII unmasked. An external user reads only the files of the sources granted to them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/changes (the `GetStoredItemChanges` operationId).
+func (c *ClientWithResponses) GetStoredItemChangesWithResponse(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *GetStoredItemChangesParams, reqEditors ...RequestEditorFn) (*GetStoredItemChangesResponse, error) {
+	rsp, err := c.GetStoredItemChanges(ctx, organizationID, storedItemID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStoredItemChangesResponse(rsp)
 }
 
 // ListStoredItemCorrectedLinesWithResponse List Stored Item Corrected Lines
@@ -163588,6 +169045,26 @@ func (c *ClientWithResponses) GetDownloadLinkForOriginalStoredItemWithResponse(c
 	return ParseGetDownloadLinkForOriginalStoredItemResponse(rsp)
 }
 
+// ListStoredItemDroppedColumnsWithResponse List Stored Item Dropped Columns
+//
+// List the file's columns that were not loaded while they held data, in the file's column order: each column's
+// clean name, header, position and the rows holding a value, and for a user who is not external what dropped it
+// (the ignore entry with who added it, when and why, or the deleted column) and its alerts. `scanned` is false
+// when the file's columns were never counted. An external user reads only the files of the sources granted to
+// them. 404 when the file does not exist or is not of a table of the organization; 403 when the user may not
+// read it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/orgs/{organization_id}/stored-items/{stored_item_id}/dropped-columns (the `ListStoredItemDroppedColumns` operationId).
+func (c *ClientWithResponses) ListStoredItemDroppedColumnsWithResponse(ctx context.Context, organizationID openapi_types.UUID, storedItemID int, params *ListStoredItemDroppedColumnsParams, reqEditors ...RequestEditorFn) (*ListStoredItemDroppedColumnsResponse, error) {
+	rsp, err := c.ListStoredItemDroppedColumns(ctx, organizationID, storedItemID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListStoredItemDroppedColumnsResponse(rsp)
+}
+
 // ListStoredItemDroppedLinesWithResponse List Stored Item Dropped Lines
 //
 // List the file's lines that were not loaded because an earlier delete excluded their rows, ordered by row
@@ -163665,7 +169142,8 @@ func (c *ClientWithResponses) GetIssuesReportSendWithResponse(ctx context.Contex
 
 // GetStoredItemProgressWithResponse Get Stored Item Progress
 //
-// The steps of one file's way to its table, what stops it, how it ended and its latest import.
+// The steps of one file's way to its table, what stops it, how it ended, its latest import and, while it waits
+// for its reporting period, why and the caller's next step.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -163832,7 +169310,8 @@ func (c *ClientWithResponses) ListStoredItemSkippedTotalLinesWithResponse(ctx co
 // The issues of this file for the caller to answer, one card per issue and row.
 //
 // Without `include_decided`, only the open issues are listed. With `include_decided=true`, the issues closed on
-// their row after the caller answered them are listed too (`open` false, no `actions`, `current_values` set).
+// their row after the caller answered them are listed too (`open` false, no `actions`, `current_values` set),
+// including those on a row the answer deleted.
 // Blockers come first, then warnings; `severity` lists one of them only. Within each, cards are ordered
 // by the row's line in the file (rows with no known line last), then row id, then issue id. With
 // `unanswered_only=true`, only open cards the caller has not answered are listed. `total_items` counts the cards
@@ -163848,13 +169327,15 @@ func (c *ClientWithResponses) ListStoredItemSkippedTotalLinesWithResponse(ctx co
 // `progress.open_warnings` counts the open warnings, listed or not.
 //
 // A card's `answer` is the answerers' latest answer: a change proposal waiting for review, sent back or executing
-// when there is one, else the latest of their other proposals, their note and, on a closed card, a keep or fix
-// that applied without review. Withdrawn and draft proposals are left out; other users' answers never show.
-// `answer.answered_by` is who gave it and `answer.created_at` when; `answer.decided_by` is who approved, rejected
-// or sent back its proposal. A note added beside a proposal waiting for review fills `comment_thread_id`,
-// `note_text` and the agency's `last_reply_text` of the proposal's answer. `answer.state` `closed` means the issue
-// was closed on the row some other way than by the answer. A card whose latest answer is a rejected or failed
-// proposal is not `answered`. `senders` lists the users who gave the cards' answers, across all pages.
+// when there is one, else the latest of their other proposals, their note and, on a closed card, a keep, fix or
+// row delete that applied without review. A row delete answers every card of its row, and any delete of a row of
+// the file from quarantine by an answerer, made without review, counts as one. Withdrawn and draft proposals are
+// left out; other users' answers never show. `answer.answered_by` is who gave it and `answer.created_at` when;
+// `answer.decided_by` is who approved, rejected or sent back its proposal. A note added beside a proposal waiting
+// for review fills `comment_thread_id`, `note_text` and the agency's `last_reply_text` of the proposal's answer.
+// `answer.state` `closed` means the issue was closed on the row some other way than by the answer. A card whose
+// latest answer is a rejected or failed proposal is not `answered`. `senders` lists the users who gave the cards'
+// answers, across all pages.
 //
 // With `answers_of=senders`, `answer.can_change` is false, and `actions` stay the caller's own, so a reviewer can
 // act on an open note's row. To record that the change follows the sender's note, send the note's thread as
@@ -163870,13 +169351,16 @@ func (c *ClientWithResponses) ListStoredItemSkippedTotalLinesWithResponse(ctx co
 //   - `keep_as_is`: `POST /orgs/{organization_id}/alerts/resolve/{alert_item_id}` with `action` `ignore_rule_for_row`,
 //     `reason` and `ids` = `[row_id]`.
 //   - `fix_value`: the same route with `action` `overwrite_value`, `new_value` and `ids` = `[row_id]`.
+//   - `dont_use_row`, on a blocker of a quarantine row that is not a placeholder: the same route with `action`
+//     `delete_row`, an optional `reason` and `ids` = `[row_id]`. It answers every card of the row: once applied or
+//     approved, the row is deleted from quarantine, which closes each issue no other live row carries.
 //   - `note`: `POST /orgs/{organization_id}/datasets/{dataset_id}/comment-threads` with a target on the row naming
 //     the card's `alert_item_id`; the issue stays open and the card counts as answered.
 //
 // `held_by_change_proposal_id` names the change proposal holding the whole issue or the issue on the card's row:
 // the card's own `answer.change_proposal_id` while that proposal waits for review, is sent back or executes. Any
-// other hold refuses a proposed keep or fix of the row with 409 `CHANGE_PROPOSAL_ACTIVE`. When the hold is the
-// caller's own proposal holding the whole issue with the same action, add the row to its
+// other hold refuses a proposed keep, fix or row delete of the row with 409 `CHANGE_PROPOSAL_ACTIVE`. When the
+// hold is the caller's own proposal holding the whole issue with the same action, add the row to its
 // `payload.ids` with `PATCH /orgs/{organization_id}/change-proposals/{change_proposal_id}` instead. When
 // `answer.can_change` is true on a proposal waiting for review or sent back, replace its payload with the same
 // `PATCH`; after a rejection, give a new answer through `actions`.
@@ -164093,8 +169577,8 @@ func (c *ClientWithResponses) SuggestTableSeriesWithResponse(ctx context.Context
 //
 // List the table series the caller may upload a file into, ordered by name, each with the cloud source to upload
 // it through and, for a source routed by uploader_chooses, the unlocked periods the upload may name as period_key:
-// those with a table the caller may upload to, and those with no table yet that the upload creates. A series
-// routed by uploader_chooses with no such period is left out.
+// those with a table the caller may upload to, and expected periods whose table the upload creates. An internal
+// caller who can create a history period can also see the series with an empty period list.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -164109,8 +169593,9 @@ func (c *ClientWithResponses) ListUploadableTableSeriesWithResponse(ctx context.
 
 // DeleteTableSeriesWithResponse Delete Table Series
 //
-// Delete a table series. Refused with 409 while a table belongs to it, while an undeleted data source references
-// it, while a deliverable binding references it, or while it has rule-set approval audit records.
+// Delete a table series and drop its analytics views. Refused with 409 while a table belongs to it, while an
+// undeleted data source references it, while a deliverable binding references it, while it has rule-set approval
+// audit records, or while its analytics views stay busy with another change for five seconds.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -164273,7 +169758,8 @@ func (c *ClientWithResponses) PreviewTableSeriesDeadlineScheduleWithResponse(ctx
 //
 // Refused with 404 when the table is not an undeleted table of the organization, with 422 when the period key is not
 // in the format of the series frequency, and with 409 when the table already belongs to a series, another table of
-// the series holds the period key, or the table loads as composite and the series has an undeleted data source.
+// the series holds the period key, the table loads as composite and the series has an undeleted data source, or an
+// undeleted table of the series is in another destination or database.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -164293,7 +169779,8 @@ func (c *ClientWithResponses) AddTableSeriesMemberWithBodyWithResponse(ctx conte
 //
 // Refused with 404 when the table is not an undeleted table of the organization, with 422 when the period key is not
 // in the format of the series frequency, and with 409 when the table already belongs to a series, another table of
-// the series holds the period key, or the table loads as composite and the series has an undeleted data source.
+// the series holds the period key, the table loads as composite and the series has an undeleted data source, or an
+// undeleted table of the series is in another destination or database.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -164336,8 +169823,9 @@ func (c *ClientWithResponses) DeleteTableSeriesMemberWithResponse(ctx context.Co
 // A move or a period_key change is refused with 409 while the period is locked, with 422 when the key is not in the
 // format of the target series' frequency, and with 409 while a non-cancelled deliverable run reads the table or
 // another table of the target series holds the period key. A move is refused with 409 while the table
-// is the template of an undeleted data source of the series or holds a file of one, and when the table loads as
-// composite and the target series has an undeleted data source. Locking or unlocking is refused with 409 while the
+// is the template of an undeleted data source of the series or holds a file of one, when the table loads as
+// composite and the target series has an undeleted data source, and when an undeleted table of the target series is
+// in another destination or database. Locking or unlocking is refused with 409 while the
 // table stays busy with another change for about a second. Unlocking queues a rebuild of each composite writing to
 // the table and the validation of the table's pending rules and pending revalidations. Unlocking a mirror or append table then re-applies its duplicate-group decisions; a failure there leaves
 // the unlock in place.
@@ -164365,8 +169853,9 @@ func (c *ClientWithResponses) PatchTableSeriesMemberWithBodyWithResponse(ctx con
 // A move or a period_key change is refused with 409 while the period is locked, with 422 when the key is not in the
 // format of the target series' frequency, and with 409 while a non-cancelled deliverable run reads the table or
 // another table of the target series holds the period key. A move is refused with 409 while the table
-// is the template of an undeleted data source of the series or holds a file of one, and when the table loads as
-// composite and the target series has an undeleted data source. Locking or unlocking is refused with 409 while the
+// is the template of an undeleted data source of the series or holds a file of one, when the table loads as
+// composite and the target series has an undeleted data source, and when an undeleted table of the target series is
+// in another destination or database. Locking or unlocking is refused with 409 while the
 // table stays busy with another change for about a second. Unlocking queues a rebuild of each composite writing to
 // the table and the validation of the table's pending rules and pending revalidations. Unlocking a mirror or append table then re-applies its duplicate-group decisions; a failure there leaves
 // the unlock in place.
@@ -164380,6 +169869,23 @@ func (c *ClientWithResponses) PatchTableSeriesMemberWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParsePatchTableSeriesMemberResponse(rsp)
+}
+
+// StartSeriesPass2RunsWithResponse Start Series Pass2 Runs
+//
+// Queue a pass 2 run of each period table of a series that is not deleted, and return those tables in ascending
+// id order. Refused with 403 for an external user or a caller who may not start an import on every table of the
+// series, and with 404 when the organization has no such series.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/orgs/{organization_id}/table-series/{series_id}/pass2-runs (the `StartSeriesPass2Runs` operationId).
+func (c *ClientWithResponses) StartSeriesPass2RunsWithResponse(ctx context.Context, organizationID openapi_types.UUID, seriesID openapi_types.UUID, params *StartSeriesPass2RunsParams, reqEditors ...RequestEditorFn) (*StartSeriesPass2RunsResponse, error) {
+	rsp, err := c.StartSeriesPass2Runs(ctx, organizationID, seriesID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSeriesPass2RunsResponse(rsp)
 }
 
 // ListSubmissionPeriodsWithResponse List Submission Periods
@@ -164814,8 +170320,9 @@ func (c *ClientWithResponses) GetThirdPartyDatasetsWithResponse(ctx context.Cont
 //
 // Modify a third-party dataset (from another organization shared with the user).
 //
-// Uses the same body as “PATCH /orgs/{organization_id}/datasets“, and
-// refuses the same 409s. A “pii_columns“ other than the table's stored list
+// Uses the same body as “PATCH /orgs/{organization_id}/datasets“, refuses
+// the same 409s and “column_deletions“ 422s, and keeps the same
+// deleted-column records. A “pii_columns“ other than the table's stored list
 // is refused with a 403 for every role.
 // A PATCH that changes “migration_policy“ to “apply_asap“ is a 400; one that
 // re-sends the table's stored value is accepted.
@@ -164841,8 +170348,9 @@ func (c *ClientWithResponses) PatchThirdPartyDatasetWithBodyWithResponse(ctx con
 //
 // Modify a third-party dataset (from another organization shared with the user).
 //
-// Uses the same body as “PATCH /orgs/{organization_id}/datasets“, and
-// refuses the same 409s. A “pii_columns“ other than the table's stored list
+// Uses the same body as “PATCH /orgs/{organization_id}/datasets“, refuses
+// the same 409s and “column_deletions“ 422s, and keeps the same
+// deleted-column records. A “pii_columns“ other than the table's stored list
 // is refused with a 403 for every role.
 // A PATCH that changes “migration_policy“ to “apply_asap“ is a 400; one that
 // re-sends the table's stored value is accepted.
@@ -168739,7 +174247,9 @@ func ParseUnresolveDependentAlertResponse(rsp *http.Response) (*UnresolveDepende
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -168765,6 +174275,23 @@ func ParseUnresolveDependentAlertResponse(rsp *http.Response) (*UnresolveDepende
 			headers.XErrorID = &value
 		}
 		response.Headers403 = &headers
+	case rsp.StatusCode == 422:
+		var headers UnresolveDependentAlertResponse422Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers422 = &headers
 	}
 
 	return response, nil
@@ -168792,12 +174319,34 @@ func ParseUnresolveAlertResponse(rsp *http.Response) (*UnresolveAlertResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 422:
+		var headers UnresolveAlertResponse422Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers422 = &headers
 	}
 
 	return response, nil
@@ -168831,6 +174380,142 @@ func ParseGetAlertResponse(rsp *http.Response) (*GetAlertResponse, error) {
 		}
 		response.JSON422 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetOrCreateAlertCommentThreadResponse parses an HTTP response from a GetOrCreateAlertCommentThreadWithResponse call
+func ParseGetOrCreateAlertCommentThreadResponse(rsp *http.Response) (*GetOrCreateAlertCommentThreadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOrCreateAlertCommentThreadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ColumnFindingThreadSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 422:
+		var headers GetOrCreateAlertCommentThreadResponse422Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers422 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseExplainAlertResponse parses an HTTP response from a ExplainAlertWithResponse call
+func ParseExplainAlertResponse(rsp *http.Response) (*ExplainAlertResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExplainAlertResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ColumnFindingExplanationSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 409:
+		var headers ExplainAlertResponse409Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 422:
+		var headers ExplainAlertResponse422Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers422 = &headers
 	}
 
 	return response, nil
@@ -168890,12 +174575,34 @@ func ParseCreateSupportRequestResponse(rsp *http.Response) (*CreateSupportReques
 		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 422:
+		var headers CreateSupportRequestResponse422Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers422 = &headers
 	}
 
 	return response, nil
@@ -169082,6 +174789,105 @@ func ParseGetOneBackupSettingsModelResponse(rsp *http.Response) (*GetOneBackupSe
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest BackupSettingsSchemaFull
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBusinessUnitsResponse parses an HTTP response from a GetBusinessUnitsWithResponse call
+func ParseGetBusinessUnitsResponse(rsp *http.Response) (*GetBusinessUnitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBusinessUnitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BusinessUnitsListSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateBusinessUnitResponse parses an HTTP response from a CreateBusinessUnitWithResponse call
+func ParseCreateBusinessUnitResponse(rsp *http.Response) (*CreateBusinessUnitResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateBusinessUnitResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BusinessUnitSchemaFull
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRenameBusinessUnitResponse parses an HTTP response from a RenameBusinessUnitWithResponse call
+func ParseRenameBusinessUnitResponse(rsp *http.Response) (*RenameBusinessUnitResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenameBusinessUnitResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BusinessUnitSchemaFull
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -176803,6 +182609,127 @@ func ParseDeleteRowsInDatasetResponse(rsp *http.Response) (*DeleteRowsInDatasetR
 	return response, nil
 }
 
+// ParseListDatasetDeletedColumnsResponse parses an HTTP response from a ListDatasetDeletedColumnsWithResponse call
+func ParseListDatasetDeletedColumnsResponse(rsp *http.Response) (*ListDatasetDeletedColumnsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatasetDeletedColumnsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DeletedColumnRecordSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePatchDatasetDeletedColumnResponse parses an HTTP response from a PatchDatasetDeletedColumnWithResponse call
+func ParsePatchDatasetDeletedColumnResponse(rsp *http.Response) (*PatchDatasetDeletedColumnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PatchDatasetDeletedColumnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeletedColumnRecordSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 403:
+		var headers PatchDatasetDeletedColumnResponse403Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers PatchDatasetDeletedColumnResponse409Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers409 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListDeletedRowsViewResponse parses an HTTP response from a ListDeletedRowsViewWithResponse call
 func ParseListDeletedRowsViewResponse(rsp *http.Response) (*ListDeletedRowsViewResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -178637,6 +184564,39 @@ func ParseEraseRowsInDatasetResponse(rsp *http.Response) (*EraseRowsInDatasetRes
 	return response, nil
 }
 
+// ParseListDatasetIgnoreEntriesResponse parses an HTTP response from a ListDatasetIgnoreEntriesWithResponse call
+func ParseListDatasetIgnoreEntriesResponse(rsp *http.Response) (*ListDatasetIgnoreEntriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatasetIgnoreEntriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []TableIgnoreEntrySchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDatasetJobActivityResponse parses an HTTP response from a GetDatasetJobActivityWithResponse call
 func ParseGetDatasetJobActivityResponse(rsp *http.Response) (*GetDatasetJobActivityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -179229,6 +185189,120 @@ func ParseGetCleanCellInfoResponse(rsp *http.Response) (*GetCleanCellInfoRespons
 	switch {
 	case rsp.StatusCode == 409:
 		var headers GetCleanCellInfoResponse409Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers409 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseStartTablePass2RunResponse parses an HTTP response from a StartTablePass2RunWithResponse call
+func ParseStartTablePass2RunResponse(rsp *http.Response) (*StartTablePass2RunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartTablePass2RunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Pass2RunsEnqueuedSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 403:
+		var headers StartTablePass2RunResponse403Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers StartTablePass2RunResponse404Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 409:
+		var headers StartTablePass2RunResponse409Headers
 		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -183751,6 +189825,172 @@ func ParseGetDestinationDatabaseNamesResponse(rsp *http.Response) (*GetDestinati
 	return response, nil
 }
 
+// ParseRunSQLStatementViewResponse parses an HTTP response from a RunSQLStatementViewWithResponse call
+func ParseRunSQLStatementViewResponse(rsp *http.Response) (*RunSQLStatementViewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RunSQLStatementViewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SQLStatementAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 400:
+		var headers RunSQLStatementViewResponse400Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 403:
+		var headers RunSQLStatementViewResponse403Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers RunSQLStatementViewResponse404Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 409:
+		var headers RunSQLStatementViewResponse409Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers RunSQLStatementViewResponse429Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseLaunchDryRunJobResponse parses an HTTP response from a LaunchDryRunJobWithResponse call
 func ParseLaunchDryRunJobResponse(rsp *http.Response) (*LaunchDryRunJobResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -187816,6 +194056,130 @@ func ParsePutMyOrgSlackMemberResponse(rsp *http.Response) (*PutMyOrgSlackMemberR
 	return response, nil
 }
 
+// ParseReadSQLCatalogViewResponse parses an HTTP response from a ReadSQLCatalogViewWithResponse call
+func ParseReadSQLCatalogViewResponse(rsp *http.Response) (*ReadSQLCatalogViewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadSQLCatalogViewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SQLCatalog
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 403:
+		var headers ReadSQLCatalogViewResponse403Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers403 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReadSQLStatementsViewResponse parses an HTTP response from a ReadSQLStatementsViewWithResponse call
+func ParseReadSQLStatementsViewResponse(rsp *http.Response) (*ReadSQLStatementsViewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadSQLStatementsViewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SQLStatementLog
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 403:
+		var headers ReadSQLStatementsViewResponse403Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers403 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetStoredItemsResponse parses an HTTP response from a GetStoredItemsWithResponse call
 func ParseGetStoredItemsResponse(rsp *http.Response) (*GetStoredItemsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -188032,6 +194396,94 @@ func ParseGetOneStoredItemResponse(rsp *http.Response) (*GetOneStoredItemRespons
 	return response, nil
 }
 
+// ParseGetStoredItemChangesResponse parses an HTTP response from a GetStoredItemChangesWithResponse call
+func ParseGetStoredItemChangesResponse(rsp *http.Response) (*GetStoredItemChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStoredItemChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChanges
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 403:
+		var headers GetStoredItemChangesResponse403Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers GetStoredItemChangesResponse404Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers404 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListStoredItemCorrectedLinesResponse parses an HTTP response from a ListStoredItemCorrectedLinesWithResponse call
 func ParseListStoredItemCorrectedLinesResponse(rsp *http.Response) (*ListStoredItemCorrectedLinesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -188231,6 +194683,39 @@ func ParseGetDownloadLinkForOriginalStoredItemResponse(rsp *http.Response) (*Get
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest StoredItemURLSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListStoredItemDroppedColumnsResponse parses an HTTP response from a ListStoredItemDroppedColumnsWithResponse call
+func ParseListStoredItemDroppedColumnsResponse(rsp *http.Response) (*ListStoredItemDroppedColumnsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListStoredItemDroppedColumnsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DroppedColumnListSchema
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -190056,6 +196541,94 @@ func ParsePatchTableSeriesMemberResponse(rsp *http.Response) (*PatchTableSeriesM
 	return response, nil
 }
 
+// ParseStartSeriesPass2RunsResponse parses an HTTP response from a StartSeriesPass2RunsWithResponse call
+func ParseStartSeriesPass2RunsResponse(rsp *http.Response) (*StartSeriesPass2RunsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartSeriesPass2RunsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Pass2RunsEnqueuedSchema
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 403:
+		var headers StartSeriesPass2RunsResponse403Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers StartSeriesPass2RunsResponse404Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers404 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListSubmissionPeriodsResponse parses an HTTP response from a ListSubmissionPeriodsWithResponse call
 func ParseListSubmissionPeriodsResponse(rsp *http.Response) (*ListSubmissionPeriodsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -190618,7 +197191,9 @@ func ParseUnresolveThirdPartyDependentAlertResponse(rsp *http.Response) (*Unreso
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -190644,6 +197219,23 @@ func ParseUnresolveThirdPartyDependentAlertResponse(rsp *http.Response) (*Unreso
 			headers.XErrorID = &value
 		}
 		response.Headers403 = &headers
+	case rsp.StatusCode == 422:
+		var headers UnresolveThirdPartyDependentAlertResponse422Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers422 = &headers
 	}
 
 	return response, nil
@@ -190671,12 +197263,34 @@ func ParseUnresolveThirdPartyAlertResponse(rsp *http.Response) (*UnresolveThirdP
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest struct {
+			Detail APIError `json:"detail"`
+		}
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 422:
+		var headers UnresolveThirdPartyAlertResponse422Headers
+		if values := rsp.Header.Values("x-error-code"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-code", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorCode = &value
+		}
+		if values := rsp.Header.Values("x-error-id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-error-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XErrorID = &value
+		}
+		response.Headers422 = &headers
 	}
 
 	return response, nil

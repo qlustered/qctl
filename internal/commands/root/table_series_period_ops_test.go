@@ -218,7 +218,7 @@ func TestTableSeriesRecreatePeriodSendsTheFlagsAndReloadsEveryListedFile(t *test
 		t.Fatal(err)
 	}
 	for _, s := range []string{"table/501 recreated", "replacing table/9007199254740993", "cloud-source/7",
-		"2 unresolved alerts (now resolved), 1 row ignores, 3 cells with steward fixes", "Premium check (missing premium)",
+		"2 unresolved blocker alerts (now resolved, except column findings), 1 row ignores, 3 cells with steward fixes", "Premium check (missing premium)",
 		"file/90 reloaded ingestion-job/700", "file/91 held_until_first_migration ingestion-job/701",
 		"Next: qctl get alerts --table-id 501"} {
 		if !strings.Contains(out, s) {

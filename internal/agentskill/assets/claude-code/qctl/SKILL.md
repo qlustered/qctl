@@ -41,6 +41,9 @@ Org: `--org` > `QCTL_ORG` > context default.
 - A 403 "not authorized to access table N" means this account lacks a table grant.
   "View-only" needs an editor/owner grant. Role permissions apply.
   "Not associated with this organization" means wrong org.
+- A business unit (`get business-units`) groups the cloud sources one business
+  unit sends files through, across table series. It grants nothing: no access,
+  no permission.
 - A 404 or exit 3 can describe an existing table's state:
   `TABLE_SETUP_IN_PROGRESS`, empty data or a blocked table. Read the diagnostic.
 - Never probe another org (`auth switch-org`, `config set-context`) to work
@@ -94,6 +97,9 @@ Once access is granted, re-run the failed command first.
 - Default `get data`/`describe row` output is for agents; `get data -o json` has
   positional row arrays aligned with fields, `describe row -o json` rule evidence.
 - `get alerts` hides row-level blockers without `--is-row-level`.
+- A column mapping that drops a column (`operation: delete`) states why in that
+  entry's `reason`: what the column holds and why the table does not need it.
+  Do not invent one; ask the user if unsure.
 - `issue_pattern` can group many rows under one row's message: quote the
   affected cell values, not values inferred from it.
 

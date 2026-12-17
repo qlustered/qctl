@@ -99,7 +99,18 @@ func setupTableSchemaApplyEnvWithDetail(t *testing.T, detailJSON string) (*testu
 			testutil.RespondJSON(w, http.StatusOK, json.RawMessage(detailJSON))
 		})
 	registerTableRulesList(mock, 42)
+	registerStoredOverrides(mock, "{}")
 	return env, mock
+}
+
+// registerStoredOverrides answers GET /datasets/42 with a table whose stored
+// settings_model.schema_overrides are overridesJSON.
+func registerStoredOverrides(mock *testutil.MockAPIServer, overridesJSON string) {
+	mock.RegisterHandler("GET", "/api/orgs/"+testOrgID+"/datasets/42",
+		func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, json.RawMessage(
+				`{"id": 42, "name": "orders", "settings_model": {"schema_overrides": `+overridesJSON+`}}`))
+		})
 }
 
 // registerSchemaPatch answers the PATCH and captures its body.
@@ -819,6 +830,10 @@ spec:
       args: [64]
       is_nullable: true
       is_deleted: true
+  column_deletions:
+    amount:
+      reason: sender stopped sending it
+      future_files_policy: keep_out
 `
 
 // fieldInUseBody is the 409 _field_in_use_error builds (atlas
@@ -860,16 +875,24 @@ func fieldInUseDependent(tableID int, name, revision, state string, usages ...st
 // TestApplyTableSchema_FieldInUseByCompositeNamesTheLinkedTables: a delete a
 // linked table still reads is not a stale token, so the re-read advice the
 // other 409s get would send the reader round in a circle. The guidance names
-// each linked table from context.dependents instead, and the natural-key line
-// appears exactly when a dependent reads the column as one.
+// each linked table from context.dependents instead, under the header its
+// relation to this table earns: an entry whose downstream_dataset_id is the
+// context's dataset_id is this table's own setup writing the column. The
+// natural-key line appears exactly when a linked table built on this table
+// reads the column as one.
 func TestApplyTableSchema_FieldInUseByCompositeNamesTheLinkedTables(t *testing.T) {
 	const enabledRev = "5d0c2a4e-8b1f-4e3a-a6c9-7f2d1b0e4c33"
 	const reviewRev = "7a1e9c55-2b3d-4f60-8e21-9c0d3b4a5f16"
+	const draftRev = "9c3b7d21-6e4a-4b8f-9d10-2a5e8f1c7b44"
+	const ownHeader = "This table's own linked-table setup writes it as an output column:\n"
+	const readerHeader = "Linked tables built on this table read it:\n"
 	cases := []struct {
 		name       string
 		msg        string
 		dependents []map[string]any
 		wantLines  []string
+		own        bool
+		readers    bool
 		naturalKey bool
 	}{
 		{
@@ -879,8 +902,9 @@ func TestApplyTableSchema_FieldInUseByCompositeNamesTheLinkedTables(t *testing.T
 				fieldInUseDependent(12, "orders_enriched", enabledRev, "enabled", "output", "join"),
 			},
 			wantLines: []string{
-				"  orders_enriched (table 12), revision " + enabledRev + " (enabled): output column, matching key\n",
+				readerHeader + "  orders_enriched (table 12), revision " + enabledRev + " (enabled): output column, matching key\n",
 			},
+			readers: true,
 		},
 		{
 			name: "two tables, one on its natural key",
@@ -890,9 +914,42 @@ func TestApplyTableSchema_FieldInUseByCompositeNamesTheLinkedTables(t *testing.T
 				fieldInUseDependent(12, "orders_enriched", enabledRev, "enabled", "output"),
 			},
 			wantLines: []string{
-				"  claims_rollup (table 14), revision " + reviewRev + " (in_review): natural key\n",
-				"  orders_enriched (table 12), revision " + enabledRev + " (enabled): output column\n",
+				readerHeader + "  claims_rollup (table 14), revision " + reviewRev + " (in_review): natural key\n" +
+					"  orders_enriched (table 12), revision " + enabledRev + " (enabled): output column\n",
 			},
+			readers:    true,
+			naturalKey: true,
+		},
+		{
+			name: "this table's own setup",
+			msg:  "Column 'amount' is used by composite table 'orders'. Remove it from that table's output columns first.",
+			dependents: []map[string]any{
+				fieldInUseDependent(42, "orders", enabledRev, "enabled", "output"),
+			},
+			wantLines: []string{
+				ownHeader + "  orders (table 42), revision " + enabledRev + " (enabled): output column\n",
+				"Remove the column from the output columns of this table's own LinkedTable manifest and\n" +
+					"apply it with `qctl apply -f`,\n",
+			},
+			own: true,
+		},
+		{
+			name: "own setup and a linked table on its natural key",
+			msg:  "Column 'amount' is used by composite tables 'claims_rollup' and 'orders'. Remove it from their setup first.",
+			dependents: []map[string]any{
+				fieldInUseDependent(14, "claims_rollup", reviewRev, "in_review", "natural_key"),
+				fieldInUseDependent(42, "orders", enabledRev, "enabled", "output"),
+				fieldInUseDependent(42, "orders", draftRev, "draft", "output"),
+			},
+			wantLines: []string{
+				ownHeader + "  orders (table 42), revision " + enabledRev + " (enabled): output column\n" +
+					"  orders (table 42), revision " + draftRev + " (draft): output column\n" +
+					readerHeader + "  claims_rollup (table 14), revision " + reviewRev + " (in_review): natural key\n",
+				"Remove the column from the output columns of this table's own LinkedTable manifest and\n" +
+					"from each linked table's manifest, and apply them with `qctl apply -f`,\n",
+			},
+			own:        true,
+			readers:    true,
 			naturalKey: true,
 		},
 	}
@@ -925,10 +982,55 @@ func TestApplyTableSchema_FieldInUseByCompositeNamesTheLinkedTables(t *testing.T
 			if !strings.Contains(full, "qctl apply -f") {
 				t.Errorf("guidance does not say how to change the linked table; got:\n%s", full)
 			}
+			if got := strings.Contains(full, ownHeader); got != tc.own {
+				t.Errorf("own-setup header present = %v, want %v; got:\n%s", got, tc.own, full)
+			}
+			if got := strings.Contains(full, readerHeader); got != tc.readers {
+				t.Errorf("linked-tables header present = %v, want %v; got:\n%s", got, tc.readers, full)
+			}
+			for _, want := range []string{
+				"Column amount is still in use, so nothing was written",
+				"another column this\napply deletes may be refused the same way",
+			} {
+				if !strings.Contains(full, want) {
+					t.Errorf("guidance lacks %q; got:\n%s", want, full)
+				}
+			}
 			if got := strings.Contains(full, "refuses to change a linked\ntable's natural keys"); got != tc.naturalKey {
 				t.Errorf("natural-key line present = %v, want %v; got:\n%s", got, tc.naturalKey, full)
 			}
 		})
+	}
+}
+
+// TestApplyTableSchema_KeyColumnRefusalKeepsTheColumnAndDropsTheReread: the
+// 409 refuse_key_column_delete raises (atlas
+// cettings/cettings/controllers/schema_format_override_processor.py) names the
+// column in its message and loc; a re-read cannot clear it.
+func TestApplyTableSchema_KeyColumnRefusalKeepsTheColumnAndDropsTheReread(t *testing.T) {
+	_, mock := setupTableSchemaApplyEnv(t)
+	registerSchemaPatch(t, mock, http.StatusConflict,
+		`{"detail":{"msg":"Key column **amount** cannot be deleted.","title":"Error","severity":"error",`+
+			`"error_code":"KEY_COLUMN_NOT_DROPPABLE","error_id":"req-1","loc":["body","schema_overrides","amount"]}}`)
+	_, err := execApply(t, writeManifest(t, deleteAmount), "--yes")
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if code := qerrors.GetExitCode(err); code != 2 {
+		t.Errorf("GetExitCode = %d, want 2", code)
+	}
+	full := err.Error()
+	for _, want := range []string{
+		"Key column amount cannot be deleted.\nField: schema_overrides.amount\n(Code: KEY_COLUMN_NOT_DROPPABLE, ID: req-1)",
+		"\n\nA key column cannot be deleted, and re-reading the schema will not change that.\n" +
+			"Keep the column: remove `is_deleted: true` from its spec.fields block and apply again.\n",
+	} {
+		if !strings.Contains(full, want) {
+			t.Errorf("error lacks %q; got:\n%s", want, full)
+		}
+	}
+	if strings.Contains(full, "Another write") || strings.Contains(full, "qctl get table-schema") {
+		t.Errorf("a key column refusal gets the stale-token re-read:\n%s", full)
 	}
 }
 
@@ -1101,6 +1203,8 @@ spec:
       args: [64]
       is_nullable: true
       is_deleted: true
+  column_deletions:
+    amount: {reason: produced elsewhere now, future_files_policy: ask}
 `
 	named := "amount (type, args): produced by rule email_check (" + testTableRuleID + ")"
 	cases := []struct {

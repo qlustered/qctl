@@ -56,6 +56,8 @@ SCHEMA
     routing_mode: <string>             # Required for a series source: uploader_chooses, file_name, column or latest_unlocked
     routing_pattern: <string>          # file_name only; holds {period_key}, or {YYYY} and {MM}
     routing_column: <string>           # column only; the reporting-period column
+    business_unit: <string>            # Optional. The business unit's code; apply sends its id
+    business_unit_id: <uuid>           # Optional. The business unit's id; the export carries this
     <field>: <value>                   # Any writable field of the source
     settings_overrides:                # Optional. This source's overrides of table settings
       <setting>: <value>               # Keyed by the table setting's name, e.g. null_values

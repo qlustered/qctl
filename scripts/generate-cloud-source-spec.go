@@ -7,7 +7,9 @@
 // Every field of that schema lands in the manifest except the ones in excluded
 // below. A field whose key ends in _override goes to SettingsOverrides under the
 // key without the suffix; every other one goes to CloudSourceFields under its
-// own key. Each is a pointer with yaml and json tags.
+// own key. Each is a pointer with yaml and json tags. A generated api struct
+// in local below renders as the internal/cloud_sources type that carries its
+// json keys with yaml tags.
 //
 // Usage: go run scripts/generate-cloud-source-spec.go > internal/cloud_sources/spec.gen.go
 package main
@@ -16,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -56,6 +59,14 @@ var excluded = map[string]string{
 	"excluded_row_signatures_override": dropped,
 }
 
+// local maps each generated api struct a manifest field holds to the
+// hand-written internal/cloud_sources type that carries its json keys with
+// yaml tags, since yaml.v3 does not read json tags. An entry no field reaches
+// fails the generator.
+var local = map[reflect.Type]string{
+	reflect.TypeFor[api.HeaderCell](): "HeaderCell",
+}
+
 // field is one emitted struct field: the manifest key, the Go name and the
 // rendered type.
 type field struct {
@@ -67,8 +78,9 @@ type field struct {
 func main() {
 	rt := reflect.TypeOf(api.DataSourceModelPatchRequestSchema{})
 
-	var imports codegen.Imports
+	imports := codegen.Imports{Local: local}
 	var fields, overrides []field
+	var held []reflect.Type
 	seen := map[string]bool{}
 	for i := 0; i < rt.NumField(); i++ {
 		f := rt.Field(i)
@@ -80,6 +92,7 @@ func main() {
 		if _, skip := excluded[key]; skip {
 			continue
 		}
+		held = append(held, f.Type)
 		gt, err := imports.GoType(f.Type)
 		if err != nil {
 			fail("api.DataSourceModelPatchRequestSchema.%s (%s): %v", f.Name, key, err)
@@ -98,6 +111,11 @@ func main() {
 		overrides = append(overrides, field{key: name, name: goName, goType: gt})
 	}
 
+	for t, name := range local {
+		if !slices.ContainsFunc(held, func(h reflect.Type) bool { return holds(h, t) }) {
+			fail("%s is on the local list as %s but no manifest field holds it; delete the entry", t, name)
+		}
+	}
 	for key, where := range excluded {
 		if !seen[key] {
 			fail("%q is on the exclusion list (%s) but no longer on api.DataSourceModelPatchRequestSchema; delete the entry", key, where)
@@ -155,6 +173,19 @@ func main() {
 	b.WriteString("}\n")
 
 	fmt.Print(b.String())
+}
+
+// holds reports whether t is target or holds it as an element or map key.
+func holds(t, target reflect.Type) bool {
+	switch {
+	case t == target:
+		return true
+	case t.Kind() == reflect.Map:
+		return holds(t.Key(), target) || holds(t.Elem(), target)
+	case t.Kind() == reflect.Pointer, t.Kind() == reflect.Slice, t.Kind() == reflect.Array:
+		return holds(t.Elem(), target)
+	}
+	return false
 }
 
 func writeFields(b *strings.Builder, fields []field) {

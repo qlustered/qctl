@@ -38,7 +38,10 @@ alert type's entry changes that:
 
 --enabled and --delay-hours can be given together; a flag left out keeps that
 half of the entry as it is. The server refuses --enabled=true for a row-level
-alert type, and a type that pages ops never posts here, whatever its entry.
+alert type, and a type that pages ops never posts here, whatever its entry. A
+column finding never posts either, though the server accepts an entry for one;
+'qctl explain alert.issue_type' marks the column findings, and completion
+leaves them out.
 
 This is READ-MODIFY-WRITE. The server's write replaces the whole config, so
 this command reads it, changes the named entries, and writes all of it back.
@@ -158,6 +161,8 @@ func alertTypeLine(alertType string, before, after *slack_config.AlertTypeEntry)
 	return fmt.Sprintf("%s: %s (%s)", alertType, slack_config.Describe(after), change)
 }
 
+// completeAlertType completes an alert type from the keys of
+// api.IssueTypeAlertActions, which leave out the column findings.
 func completeAlertType(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	out := make([]string, 0, len(api.IssueTypeAlertActions))
 	for name := range api.IssueTypeAlertActions {
